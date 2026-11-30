@@ -619,18 +619,27 @@ class AudioResolver:
             sc_opts["noplaylist"] = not playlist
             sc_opts["socket_timeout"] = 5
             with yt_dlp.YoutubeDL(sc_opts) as sc_ydl:
-                sc_info = sc_ydl.extract_info(f"scsearch3:{sc_target}", download=False)
+                sc_info = sc_ydl.extract_info(f"scsearch5:{sc_target}", download=False)
                 if sc_info and "entries" in sc_info and sc_info["entries"]:
                     valid_sc = [e for e in sc_info["entries"] if e]
                     if valid_sc:
-                        # Check match score for top candidate
-                        top_sc = valid_sc[0]
+                        def _sc_score(entry: Dict[str, Any]) -> float:
+                            t = entry.get("title") or ""
+                            u = entry.get("uploader") or ""
+                            c = entry.get("channel") or ""
+                            if spotify_meta:
+                                return self.calculate_spotify_match_score(
+                                    spotify_meta, t, u, c, int(entry.get("duration") or 0)
+                                )
+                            return self.calculate_match_score(sc_target, t, u, c)
+
+                        ranked_sc = sorted(valid_sc, key=_sc_score, reverse=True)
+                        top_sc = ranked_sc[0]
                         sc_title = top_sc.get("title") or ""
-                        sc_uploader = top_sc.get("uploader") or ""
-                        sc_channel = top_sc.get("channel") or ""
-                        match_score = self.calculate_match_score(sc_target, sc_title, sc_uploader, sc_channel)
+                        match_score = _sc_score(top_sc)
                         if match_score >= 0.25 or not self.is_url(query):
-                            logger.info("SoundCloud resolved matching candidate '%s' (score: %.2f)", sc_title, match_score)
+                            sc_info["entries"] = ranked_sc
+                            logger.info("SoundCloud resolved best candidate '%s' (score: %.2f)", sc_title, match_score)
                             return sc_info, spotify_meta
         except Exception as sc_err:
             logger.warning("SoundCloud fallback failed for '%s': %s", sc_target, sc_err)

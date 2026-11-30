@@ -195,7 +195,7 @@ class DeathAudioSource(discord.PCMVolumeTransformer):
         # Standard browser User-Agent so streaming CDNs (SoundCloud, YouTube, Audius) do not block FFmpeg
         ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         before_opts = [
-            "-user_agent", ua,
+            "-user_agent", f'"{ua}"',
             "-reconnect", "1",
             "-reconnect_delay_max", "5",
         ]

@@ -626,3 +626,70 @@ async def test_playlist_name_autocomplete(mock_bot):
     assert "2 tracks" in choices[0].name
 
 
+def test_ffmpeg_before_options_quotes_user_agent(monkeypatch):
+    """Verify DeathAudioSource.create_stream quotes User-Agent so shlex.split does not break FFmpeg args."""
+    import shlex
+    import discord
+    from bot.services.music.source import DeathAudioSource
+
+    captured = {}
+
+    class DummyFFmpeg(discord.AudioSource):
+        def __init__(self, source, **kwargs):
+            captured.update(kwargs)
+
+        def read(self):
+            return b""
+
+        def cleanup(self):
+            pass
+
+    monkeypatch.setattr("discord.FFmpegPCMAudio", DummyFFmpeg)
+    DeathAudioSource.create_stream("https://example.com/audio.mp3")
+
+    tokens = shlex.split(captured["before_options"])
+    assert tokens[0] == "-user_agent"
+    assert "Mozilla/5.0" in tokens[1] and "(Windows" in tokens[1]
+
+
+def test_soundcloud_fallback_ranks_original_above_remix(monkeypatch):
+    """Verify SoundCloud fallback ranks non-remix original track above a remix candidate."""
+    from bot.services.music.resolver import AudioResolver
+
+    remix_entry = {
+        "title": "KALYANI (with Shreya Ghoshal) - Remix",
+        "uploader": "DJ Someone",
+        "channel": "",
+        "url": "https://sc.example/remix",
+        "duration": 210,
+    }
+    orig_entry = {
+        "title": "Kalyani (Official Audio)",
+        "uploader": "Shreya Ghoshal",
+        "channel": "",
+        "url": "https://sc.example/orig",
+        "duration": 225,
+    }
+
+    class FakeYDL:
+        def __init__(self, opts):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def extract_info(self, q, download=False):
+            if q.startswith("ytsearch"):
+                raise RuntimeError("Sign in to confirm you're not a bot")
+            return {"entries": [remix_entry, orig_entry]}
+
+    monkeypatch.setattr("yt_dlp.YoutubeDL", FakeYDL)
+    resolver = AudioResolver()
+    monkeypatch.setattr(resolver.spotify_client, "search_track", lambda q: None)
+    info, _ = resolver._extract_sync("kalyani")
+    assert info["entries"][0]["title"] == "Kalyani (Official Audio)"
+
+
