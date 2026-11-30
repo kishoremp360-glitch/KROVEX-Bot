@@ -99,6 +99,10 @@ def validate_fernet_key(key: bytes | str, source_label: str = "key") -> bytes:
     if not raw:
         raise InvalidVaultKeyError(f"Provided {source_label} is empty.")
 
+    # Auto-pad 43-char unpadded URL-safe base64 Fernet keys (common when env UIs strip trailing '=')
+    if len(raw) == 43:
+        raw = raw + b"="
+
     if len(raw) != 44:
         raise InvalidVaultKeyError(
             f"Invalid key length for {source_label}: expected 44 characters, got {len(raw)}."
@@ -349,12 +353,29 @@ class VaultCog(commands.Cog, name="vault"):
 
     # ── Backup Upload Engine ────────────────────────────────────────────────
 
+    async def _is_database_non_empty(self) -> bool:
+        """Return True if the active SQLite database contains persisted data."""
+        db_mgr = getattr(self.bot, "db_manager", None)
+        if not db_mgr or not getattr(db_mgr, "_conn", None):
+            return False
+        for table in ("guild_settings", "users", "guild_mimic_profiles", "mimic_templates"):
+            try:
+                async with db_mgr._conn.execute(f"SELECT 1 FROM {table} LIMIT 1") as cur:
+                    if await cur.fetchone() is not None:
+                        return True
+            except Exception:
+                continue
+        return False
+
     async def _startup_backup_after_ready(self) -> None:
         """Create and upload an initial encrypted backup 10 seconds after the bot is ready."""
         try:
             await self.bot.wait_until_ready()
             await asyncio.sleep(10)
             if hasattr(self.bot, "db_manager") and self.bot.db_manager:
+                if not await self._is_database_non_empty():
+                    logger.info("Skipping 10s post-ready Vault backup: database has no persisted user/guild data.")
+                    return
                 backup_path = await self.bot.db_manager.create_backup()
                 await self.bot.db_manager._prune_backups(keep=20)
                 await self._handle_db_backup(backup_path, "automatic")

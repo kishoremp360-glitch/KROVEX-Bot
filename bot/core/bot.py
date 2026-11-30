@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, List, Optional
@@ -518,6 +519,31 @@ class DeathBot(commands.AutoShardedBot):
     async def close(self) -> None:
         """Gracefully release network, database, and process resources upon shutdown."""
         logger.info("Shutting down Death Bot...")
+
+        # Flush a final encrypted Vault backup before closing HTTP/DB (important for ephemeral hosts like Render)
+        if getattr(self, "db_manager", None) and getattr(self.db_manager, "_conn", None):
+            vault_cog = next(
+                (cog for cog in self.cogs.values() if hasattr(cog, "upload_encrypted_backup")),
+                None,
+            )
+            if vault_cog is not None:
+                try:
+                    async def _flush_shutdown_backup() -> None:
+                        if hasattr(vault_cog, "_is_database_non_empty") and not await vault_cog._is_database_non_empty():
+                            logger.info("Skipping pre-shutdown Vault backup: database has no persisted user/guild data.")
+                            return
+                        backup_path = await self.db_manager.create_backup()
+                        await vault_cog.upload_encrypted_backup(
+                            source_path=backup_path,
+                            backup_type="pre-update",
+                            actor_id=self.user.id if self.user else 0,
+                        )
+
+                    await asyncio.wait_for(_flush_shutdown_backup(), timeout=8.0)
+                except asyncio.TimeoutError:
+                    logger.warning("Pre-shutdown Vault backup timed out after 8s; continuing shutdown.")
+                except Exception as err:
+                    logger.warning("Pre-shutdown Vault backup failed during shutdown: %s", err)
 
         if hasattr(self, "dm_queue_service") and self.dm_queue_service:
             try:

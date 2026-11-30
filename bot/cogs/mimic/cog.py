@@ -1675,6 +1675,47 @@ class Mimic(commands.Cog, name="Mimic"):
             logger.error("Error executing /mimic delete: %s", exc, exc_info=True)
             await ctx.send_error("Command Error", f"Failed to execute mimic delete: {exc}")
 
+    async def _template_name_autocomplete(
+        self,
+        interaction: discord.Interaction,
+        current: str,
+    ) -> List[app_commands.Choice[str]]:
+        """Autocomplete active mimic template names for the current guild."""
+        if not interaction.guild or not self.mimic_repo:
+            return []
+        try:
+            templates = await self.mimic_repo.list_templates(interaction.guild.id, active_only=True)
+        except Exception:
+            return []
+        query = (current or "").strip().lower()
+        choices: List[app_commands.Choice[str]] = []
+        for tpl in templates:
+            if query and query not in tpl.name.lower():
+                continue
+            label = f"{tpl.name} — {tpl.description[:50]}" if tpl.description else tpl.name
+            choices.append(app_commands.Choice(name=label[:100], value=tpl.name))
+            if len(choices) >= 25:
+                break
+        return choices
+
+    @mimic_slash_use.autocomplete("name")
+    async def mimic_slash_use_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> List[app_commands.Choice[str]]:
+        return await self._template_name_autocomplete(interaction, current)
+
+    @mimic_slash_edit.autocomplete("name")
+    async def mimic_slash_edit_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> List[app_commands.Choice[str]]:
+        return await self._template_name_autocomplete(interaction, current)
+
+    @mimic_slash_delete.autocomplete("name")
+    async def mimic_slash_delete_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> List[app_commands.Choice[str]]:
+        return await self._template_name_autocomplete(interaction, current)
+
     @mimic_slash.command(name="sync_templates", description="Sync mimic templates from a remote JSON endpoint")
     @app_commands.describe(
         source_url="HTTP/HTTPS URL returning a JSON array of templates",
