@@ -354,13 +354,21 @@ class VaultCog(commands.Cog, name="vault"):
     # ── Backup Upload Engine ────────────────────────────────────────────────
 
     async def _is_database_non_empty(self) -> bool:
-        """Return True if the active SQLite database contains persisted data."""
+        """Return True if any user table in the active SQLite database contains persisted data."""
         db_mgr = getattr(self.bot, "db_manager", None)
         if not db_mgr or not getattr(db_mgr, "_conn", None):
             return False
-        for table in ("guild_settings", "users", "guild_mimic_profiles", "mimic_templates"):
+        try:
+            async with db_mgr._conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            ) as cur:
+                tables = [row[0] for row in await cur.fetchall()]
+        except Exception:
+            return False
+
+        for table in tables:
             try:
-                async with db_mgr._conn.execute(f"SELECT 1 FROM {table} LIMIT 1") as cur:
+                async with db_mgr._conn.execute(f'SELECT 1 FROM "{table}" LIMIT 1') as cur:
                     if await cur.fetchone() is not None:
                         return True
             except Exception:
