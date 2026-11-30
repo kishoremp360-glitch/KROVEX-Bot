@@ -609,6 +609,24 @@ class AudioResolver:
                 if attempt < max_attempts:
                     time.sleep(0.3)
 
+        # 0b. Secondary YouTube client retry (tv_embedded / mweb / android_vr) when no cookies are configured
+        if bot_challenge_detected and not cookie_file:
+            try:
+                alt_opts = dict(opts)
+                alt_opts["extractor_args"] = {
+                    "youtube": {
+                        "player_client": ["tv_embedded", "mweb", "android_vr"],
+                        "skip": ["translated_subs"],
+                    }
+                }
+                with yt_dlp.YoutubeDL(alt_opts) as alt_ydl:
+                    alt_info = alt_ydl.extract_info(target, download=False)
+                    if alt_info:
+                        logger.info("YouTube secondary client succeeded for '%s'.", target)
+                        return alt_info, spotify_meta
+            except Exception as alt_err:
+                logger.debug("YouTube secondary client fallback failed for '%s': %s", target, alt_err)
+
         # Multi-provider resilient fallback cascade (SoundCloud -> Audius -> Jamendo)
         sc_target = spotify_meta["query"] if (spotify_meta and spotify_meta.get("query")) else (clean_q if not self.is_url(query) else query.strip())
 
