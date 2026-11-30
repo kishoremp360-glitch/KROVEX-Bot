@@ -117,9 +117,9 @@ class MusicService:
 
     @staticmethod
     def is_ffmpeg_available() -> bool:
-        """Check if FFmpeg executable exists on system PATH."""
-        import shutil
-        return shutil.which("ffmpeg") is not None
+        """Check if FFmpeg executable exists on system PATH or via imageio-ffmpeg."""
+        from bot.services.music.source import resolve_ffmpeg_executable
+        return resolve_ffmpeg_executable() is not None
 
     @staticmethod
     def is_ytdlp_available() -> bool:

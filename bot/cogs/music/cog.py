@@ -1055,6 +1055,52 @@ class Music(commands.Cog, name="Music System"):
     async def playlistdelete_slash(self, interaction: discord.Interaction, playlist_name: str) -> None:
         await self._execute_playlist_delete(UnifiedContext.from_interaction(interaction), playlist_name)
 
+    async def _playlist_name_autocomplete(
+        self,
+        interaction: discord.Interaction,
+        current: str,
+    ) -> list[app_commands.Choice[str]]:
+        """Autocomplete saved playlist names for the invoking user in the current guild."""
+        if not interaction.guild or not getattr(self.bot, "playlist_repo", None):
+            return []
+        try:
+            playlists = await self.bot.playlist_repo.list_playlists(
+                guild_id=interaction.guild.id,
+                user_id=interaction.user.id,
+            )
+        except Exception:
+            return []
+        query = (current or "").strip().lower()
+        choices: list[app_commands.Choice[str]] = []
+        for pl in playlists:
+            name = pl.get("name", "")
+            if not name or (query and query not in name.lower()):
+                continue
+            track_count = len(pl.get("tracks", []))
+            label = f"{name} ({track_count} tracks)"
+            choices.append(app_commands.Choice(name=label[:100], value=name))
+            if len(choices) >= 25:
+                break
+        return choices
+
+    @playlistadd_slash.autocomplete("playlist_name")
+    async def playlistadd_slash_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        return await self._playlist_name_autocomplete(interaction, current)
+
+    @playlistplay_slash.autocomplete("playlist_name")
+    async def playlistplay_slash_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        return await self._playlist_name_autocomplete(interaction, current)
+
+    @playlistdelete_slash.autocomplete("playlist_name")
+    async def playlistdelete_slash_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        return await self._playlist_name_autocomplete(interaction, current)
+
     # =========================================================================
     # 7. DJ ROLE & SETTINGS
     # =========================================================================

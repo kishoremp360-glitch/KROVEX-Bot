@@ -563,3 +563,66 @@ async def test_music_prefix_join_safe_without_interaction(mock_bot):
     ctx.send_error.assert_awaited_once()
 
 
+def test_resolve_ffmpeg_executable_falls_back_to_imageio(monkeypatch, tmp_path):
+    """Verify resolve_ffmpeg_executable falls back to imageio_ffmpeg when PATH has no ffmpeg."""
+    import sys
+    import types
+    from bot.services.music.source import resolve_ffmpeg_executable
+
+    fake_ffmpeg = tmp_path / "ffmpeg_bin"
+    fake_ffmpeg.write_text("stub", encoding="utf-8")
+
+    monkeypatch.setattr("shutil.which", lambda _: None)
+    fake_mod = types.SimpleNamespace(get_ffmpeg_exe=lambda: str(fake_ffmpeg))
+    monkeypatch.setitem(sys.modules, "imageio_ffmpeg", fake_mod)
+
+    assert resolve_ffmpeg_executable() == str(fake_ffmpeg)
+    assert MusicService.is_ffmpeg_available() is True
+
+
+def test_resolver_ytdlp_cookies_b64_env(monkeypatch):
+    """Verify AudioResolver decodes YTDLP_COOKIES_B64 into a temp Netscape cookie file."""
+    import base64
+    import os
+    from bot.services.music.resolver import AudioResolver
+
+    sample_cookies = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\ttest_val\n"
+    encoded = base64.b64encode(sample_cookies.encode("utf-8")).decode("utf-8")
+    monkeypatch.setenv("YTDLP_COOKIES_B64", encoded)
+
+    resolver = AudioResolver()
+    cookie_path = resolver._validate_and_get_cookie_file()
+    try:
+        assert cookie_path is not None
+        assert os.path.isfile(cookie_path)
+        with open(cookie_path, "r", encoding="utf-8") as f:
+            assert "SID\ttest_val" in f.read()
+    finally:
+        if cookie_path and os.path.exists(cookie_path):
+            os.unlink(cookie_path)
+
+
+@pytest.mark.asyncio
+async def test_playlist_name_autocomplete(mock_bot):
+    """Verify _playlist_name_autocomplete filters and formats user playlists."""
+    from bot.cogs.music.cog import Music
+
+    mock_bot.playlist_repo = MagicMock()
+    mock_bot.playlist_repo.list_playlists = AsyncMock(
+        return_value=[
+            {"name": "Chill Vibes", "tracks": [{}, {}]},
+            {"name": "Workout Mix", "tracks": [{}]},
+        ]
+    )
+    cog = Music(mock_bot)
+
+    interaction = MagicMock()
+    interaction.guild = MagicMock(id=111)
+    interaction.user = MagicMock(id=222)
+
+    choices = await cog._playlist_name_autocomplete(interaction, "chill")
+    assert len(choices) == 1
+    assert choices[0].value == "Chill Vibes"
+    assert "2 tracks" in choices[0].name
+
+

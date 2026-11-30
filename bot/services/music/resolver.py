@@ -129,12 +129,23 @@ class AudioResolver:
             logger.info("Detected project root cookies.txt (%d bytes).", root_cookie.stat().st_size)
             return str(root_cookie)
 
-        # 3. Cookies content string (e.g. from environment variable)
-        if self.cookies_content and self.cookies_content.strip():
+        # 3. Cookies content string (raw or base64-encoded from environment variable)
+        cookies_raw = self.cookies_content
+        if not (cookies_raw and cookies_raw.strip()):
+            b64_val = os.getenv("YTDLP_COOKIES_B64") or os.getenv("YOUTUBE_COOKIES_B64")
+            if b64_val and b64_val.strip():
+                try:
+                    import base64
+                    cookies_raw = base64.b64decode(b64_val.strip()).decode("utf-8")
+                except Exception as exc:
+                    logger.warning("Failed to decode YTDLP_COOKIES_B64: %s", exc)
+                    cookies_raw = None
+
+        if cookies_raw and cookies_raw.strip():
             if not self._temp_cookie_file or not os.path.exists(self._temp_cookie_file):
                 try:
                     tmp = tempfile.NamedTemporaryFile("w", delete=False, suffix=".txt", encoding="utf-8")
-                    tmp.write(self.cookies_content.strip())
+                    tmp.write(cookies_raw.strip())
                     tmp.flush()
                     tmp.close()
                     # Secure permissions on POSIX systems
@@ -143,7 +154,7 @@ class AudioResolver:
                     except Exception:
                         pass
                     self._temp_cookie_file = tmp.name
-                    logger.info("Wrote secure temporary cookie file (%d bytes).", len(self.cookies_content.encode("utf-8")))
+                    logger.info("Wrote secure temporary cookie file (%d bytes).", len(cookies_raw.encode("utf-8")))
                 except Exception as exc:
                     logger.warning("Failed to create temporary cookie file: %s", exc)
                     return None

@@ -136,6 +136,21 @@ class Track:
         return self.source_info.thumbnail_url
 
 
+def resolve_ffmpeg_executable() -> Optional[str]:
+    """Return the system FFmpeg path, or fall back to bundled imageio-ffmpeg binary."""
+    system_ffmpeg = shutil.which("ffmpeg")
+    if system_ffmpeg:
+        return system_ffmpeg
+    try:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if exe and os.path.isfile(exe):
+            return exe
+    except Exception:
+        pass
+    return None
+
+
 class DeathAudioSource(discord.PCMVolumeTransformer):
     """FFmpeg PCM audio source with volume control and live playback tracking."""
 
@@ -174,8 +189,8 @@ class DeathAudioSource(discord.PCMVolumeTransformer):
         start_offset: float = 0.0,
     ) -> DeathAudioSource:
         """Instantiate an FFmpeg audio source with reconnection parameters and DSP filters."""
-        # Find ffmpeg executable
-        ffmpeg_bin = shutil.which("ffmpeg") or "ffmpeg"
+        # Find ffmpeg executable (system PATH or imageio-ffmpeg fallback)
+        ffmpeg_bin = resolve_ffmpeg_executable() or "ffmpeg"
 
         # Standard browser User-Agent so streaming CDNs (SoundCloud, YouTube, Audius) do not block FFmpeg
         ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
