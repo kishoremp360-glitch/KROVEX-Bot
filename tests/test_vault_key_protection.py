@@ -197,3 +197,17 @@ def test_vault_cog_fails_closed_when_key_unconfigured(monkeypatch, tmp_path):
     cog = VaultCog(bot)
     assert cog._key == b""
     assert cog._fernet is None
+
+
+def test_43_char_unpadded_key_auto_padded(temp_keys):
+    """43-char unpadded URL-safe base64 Fernet keys from env UIs are auto-padded to 44 bytes."""
+    unpadded = temp_keys["key1"].decode("utf-8").rstrip("=")
+    assert len(unpadded) == 43
+
+    resolved = resolve_vault_key(
+        allow_generate=False,
+        custom_key_file=temp_keys["key_file"],
+        custom_env_val=unpadded,
+    )
+    assert resolved == temp_keys["key1"]
+    assert len(resolved) == 44

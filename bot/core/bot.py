@@ -521,7 +521,9 @@ class DeathBot(commands.AutoShardedBot):
         logger.info("Shutting down Death Bot...")
 
         # Flush a final encrypted Vault backup before closing HTTP/DB (important for ephemeral hosts like Render)
-        if getattr(self, "db_manager", None) and getattr(self.db_manager, "_conn", None):
+        if getattr(self, "db_manager", None) and (
+            getattr(self.db_manager, "_connection", None) or getattr(self.db_manager, "conn", None)
+        ):
             vault_cog = next(
                 (cog for cog in self.cogs.values() if hasattr(cog, "upload_encrypted_backup")),
                 None,

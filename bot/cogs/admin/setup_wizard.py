@@ -724,6 +724,150 @@ class SetupWizard(commands.GroupCog, group_name="setup", group_description="Inte
     async def setuprollback_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_setuprollback(UnifiedContext.from_interaction(interaction))
 
+    # ── 8. autosetup (Server Owner One-Click Baseline) ──────────────────────
+
+    async def _execute_autosetup(self, ctx: UnifiedContext, create_channels: bool = True) -> None:
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+
+        guild = ctx.guild
+        owner_ids = getattr(getattr(self.bot, "config", None), "owner_ids", []) or []
+        if ctx.author.id != guild.owner_id and ctx.author.id not in owner_ids:
+            await ctx.send_error(
+                "Server Owner Only",
+                "Only the **Discord Server Owner** (or Bot Owner) may run `/setup auto`.",
+            )
+            return
+
+        actions_done: list[str] = []
+        warnings: list[str] = []
+        me = guild.me
+
+        # 1. Ensure guild record exists
+        if hasattr(self.bot, "guild_repo") and self.bot.guild_repo:
+            try:
+                await self.bot.guild_repo.get_or_create(guild.id, guild.name)
+                actions_done.append("✅ Initialized server database profile")
+            except Exception as err:
+                logger.debug("Auto-setup guild_repo init note for %s: %s", guild.id, err)
+
+        # 2. Provision / sync KROVEX dedicated roles
+        if hasattr(self.bot, "bot_role_service") and self.bot.bot_role_service:
+            try:
+                active_roles, failed_roles, role_err = await self.bot.bot_role_service.setup_bot_roles(guild)
+                if role_err:
+                    warnings.append(f"⚠️ Role setup: {role_err}")
+                else:
+                    actions_done.append(f"✅ Synchronized **{len(active_roles)}** KROVEX dedicated role(s)")
+                if failed_roles:
+                    warnings.append(f"⚠️ Could not create roles: {', '.join(failed_roles)}")
+                if me and getattr(me, "top_role", None) and any(
+                    getattr(r, "position", 0) >= getattr(me.top_role, "position", 0) for r in active_roles
+                ):
+                    warnings.append(
+                        "⚠️ Role hierarchy hold: Drag the bot's managed role above custom KROVEX roles in **Server Settings → Roles**."
+                    )
+            except Exception as err:
+                warnings.append(f"⚠️ Role sync skipped: {err}")
+
+        # 3. Configure audit logging channel (#krovex-logs) if not already set
+        if hasattr(self.bot, "logging_repo") and self.bot.logging_repo:
+            try:
+                settings = await self.bot.logging_repo.get_settings(guild.id)
+                existing_log_id = getattr(settings, "mod_log_channel", None) if settings else None
+                log_ch = guild.get_channel(existing_log_id) if existing_log_id else None
+                if log_ch is None:
+                    log_ch = discord.utils.find(
+                        lambda c: isinstance(c, discord.TextChannel) and c.name in ("krovex-logs", "mod-logs", "audit-logs"),
+                        guild.channels,
+                    )
+                    if log_ch is None and create_channels and me and me.guild_permissions.manage_channels:
+                        overwrites = {
+                            guild.default_role: discord.PermissionOverwrite(view_channel=False),
+                            me: discord.PermissionOverwrite(view_channel=True, send_messages=True, embed_links=True),
+                        }
+                        log_ch = await guild.create_text_channel(
+                            name="krovex-logs",
+                            overwrites=overwrites,
+                            topic="KROVEX Automated Audit & Security Logs",
+                            reason="KROVEX Server Owner Auto-Setup",
+                        )
+                    if isinstance(log_ch, discord.TextChannel):
+                        await self.bot.logging_repo.update_settings(
+                            guild.id,
+                            mod_log_channel=log_ch.id,
+                            message_log_channel=log_ch.id,
+                            member_log_channel=log_ch.id,
+                            server_log_channel=log_ch.id,
+                            voice_log_channel=log_ch.id,
+                        )
+                        actions_done.append(f"✅ Routed all audit logs to {log_ch.mention}")
+                    else:
+                        warnings.append("⚠️ Logging channel not configured (missing `Manage Channels` or existing `#krovex-logs`).")
+                else:
+                    actions_done.append(f"♻️ Reused existing audit log channel {log_ch.mention}")
+            except Exception as err:
+                warnings.append(f"⚠️ Logging auto-setup skipped: {err}")
+
+        # 4. Configure welcome channel if not already set
+        if hasattr(self.bot, "welcome_repo") and self.bot.welcome_repo:
+            try:
+                w_settings = await self.bot.welcome_repo.get_settings(guild.id)
+                existing_w_id = getattr(w_settings, "welcome_channel_id", None) if w_settings else None
+                w_ch = guild.get_channel(existing_w_id) if existing_w_id else None
+                if w_ch is None:
+                    w_ch = discord.utils.find(
+                        lambda c: isinstance(c, discord.TextChannel) and c.name in ("welcome", "welcomes", "general"),
+                        guild.channels,
+                    ) or guild.system_channel
+                    if w_ch is None and create_channels and me and me.guild_permissions.manage_channels:
+                        w_ch = await guild.create_text_channel(
+                            name="welcome",
+                            topic="Welcome to the server!",
+                            reason="KROVEX Server Owner Auto-Setup",
+                        )
+                    if isinstance(w_ch, discord.TextChannel):
+                        await self.bot.welcome_repo.update_settings(
+                            guild.id,
+                            welcome_channel_id=w_ch.id,
+                            welcome_enabled=True,
+                        )
+                        actions_done.append(f"✅ Configured welcome messages in {w_ch.mention}")
+                else:
+                    actions_done.append(f"♻️ Reused existing welcome channel {w_ch.mention}")
+            except Exception as err:
+                warnings.append(f"⚠️ Welcome auto-setup skipped: {err}")
+
+        summary_parts = []
+        if actions_done:
+            summary_parts.append("**Configured / Verified:**\n" + "\n".join(actions_done))
+        if warnings:
+            summary_parts.append("**Server Owner Action Items:**\n" + "\n".join(warnings))
+        summary_parts.append(
+            "**Next Suggestions:**\n"
+            "• `/setup server` — Customize prefix, system & AFK channels\n"
+            "• `/mimic setup` — Customize KROVEX's per-server persona\n"
+            "• `/ownerpanel` — Open the Sovereign Owner Control Panel"
+        )
+
+        embed = EmbedBuilder.base(
+            title=f"⚡ KROVEX Server Owner Auto-Setup — {guild.name}",
+            description="\n\n".join(summary_parts),
+            color=BRAND_COLOR,
+        )
+        await ctx.reply(embed=embed)
+
+    @commands.command(name="autosetup", aliases=["ownerssetup", "quicksetup"], help="Server Owner one-click automatic server setup.")
+    async def autosetup_prefix(self, ctx: commands.Context, create_channels: bool = True) -> None:
+        await self._execute_autosetup(UnifiedContext.from_prefix(ctx), create_channels=create_channels)
+
+    @app_commands.command(name="auto", description="Server Owner one-click automatic setup (roles, logs, welcome).")
+    @app_commands.describe(create_channels="Create missing #krovex-logs / #welcome channels automatically (default: True)")
+    async def autosetup_slash(self, interaction: discord.Interaction, create_channels: bool = True) -> None:
+        await self._execute_autosetup(UnifiedContext.from_interaction(interaction), create_channels=create_channels)
+
 
 async def setup(bot: "DeathBot") -> None:
     await bot.add_cog(SetupWizard(bot))

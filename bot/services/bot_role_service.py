@@ -197,7 +197,7 @@ class BotRoleService(commands.Cog, name="Bot Role Management"):
                                     logger.warning("Could not rename legacy role '%s': %s", legacy.name, fallback_err)
 
             if existing_role is not None:
-                logger.info("Found pre-existing KROVEX role '%s' in guild '%s'. Reusing.", role_name, guild.name)
+                logger.debug("Found pre-existing KROVEX role '%s' in guild '%s'. Reusing.", role_name, guild.name)
                 role = existing_role
                 edit_kwargs = {}
                 if not role.permissions.administrator:
@@ -367,7 +367,7 @@ class BotRoleService(commands.Cog, name="Bot Role Management"):
 
         # If a role belonging to the bot had its position elevated
         if after in getattr(me, "roles", []) and after.position > before.position:
-            logger.info("Bot role '%s' position elevated to %d in '%s'. Re-checking dedicated roles...", after.name, after.position, guild.name)
+            logger.debug("Bot role '%s' position elevated to %d in '%s'. Re-checking dedicated roles...", after.name, after.position, guild.name)
             try:
                 await self.setup_bot_roles(guild)
             except Exception as e:

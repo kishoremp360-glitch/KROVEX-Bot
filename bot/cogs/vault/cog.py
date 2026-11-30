@@ -356,10 +356,11 @@ class VaultCog(commands.Cog, name="vault"):
     async def _is_database_non_empty(self) -> bool:
         """Return True if any user table in the active SQLite database contains persisted data."""
         db_mgr = getattr(self.bot, "db_manager", None)
-        if not db_mgr or not getattr(db_mgr, "_conn", None):
+        conn = getattr(db_mgr, "_connection", None) or getattr(db_mgr, "conn", None) if db_mgr else None
+        if conn is None:
             return False
         try:
-            async with db_mgr._conn.execute(
+            async with conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ) as cur:
                 tables = [row[0] for row in await cur.fetchall()]
@@ -368,7 +369,7 @@ class VaultCog(commands.Cog, name="vault"):
 
         for table in tables:
             try:
-                async with db_mgr._conn.execute(f'SELECT 1 FROM "{table}" LIMIT 1') as cur:
+                async with conn.execute(f'SELECT 1 FROM "{table}" LIMIT 1') as cur:
                     if await cur.fetchone() is not None:
                         return True
             except Exception:

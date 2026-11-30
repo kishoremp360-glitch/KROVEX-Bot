@@ -82,3 +82,37 @@ def test_secrets_exclusion_policy():
     assert "credentials.key" not in safe_backups
     assert "death_bot.sqlite" in safe_backups
     assert "death_bot_20261116.sqlite" in safe_backups
+
+
+def test_is_database_non_empty_and_startup_backup_guard(tmp_path, monkeypatch):
+    """_is_database_non_empty returns False for empty DBs and True once any user table has a row."""
+    import asyncio
+    from pathlib import Path
+    from bot.database.sqlite_manager import SQLiteDatabaseManager
+
+    monkeypatch.setattr("bot.cogs.vault.cog.KEY_FILE", Path(tmp_path) / "nonexistent.key")
+
+    async def _run():
+        db_file = Path(tmp_path) / "vault_guard_test.sqlite"
+        mgr = SQLiteDatabaseManager(db_path=db_file)
+        await mgr.connect()
+        try:
+            bot = MagicMock()
+            bot.config = MagicMock()
+            bot.config.owner_ids = [12345]
+            bot.config.vault_encryption_key = Fernet.generate_key().decode("utf-8")
+            bot.db_manager = mgr
+
+            cog = VaultCog(bot)
+            assert await cog._is_database_non_empty() is False
+
+            await mgr._connection.execute(
+                "INSERT INTO guild_settings (guild_id, prefix) VALUES (?, ?)",
+                (999999, "!"),
+            )
+            await mgr._connection.commit()
+            assert await cog._is_database_non_empty() is True
+        finally:
+            await mgr.close()
+
+    asyncio.run(_run())
