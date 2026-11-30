@@ -141,13 +141,23 @@ class SpotifyClient:
         if not query or not query.strip():
             return None
         encoded = urllib.parse.quote(query.strip())
-        data = self._make_api_request(f"search?q={encoded}&type=track&limit=1")
+        data = self._make_api_request(f"search?q={encoded}&type=track&limit=5")
         if not data:
             return None
         items = data.get("tracks", {}).get("items", [])
         if not items:
             return None
+
+        # Prefer original track over remixes/variants unless user explicitly asked for one
+        q_lower = query.lower()
+        variant_keywords = ("remix", "slowed", "sped up", "nightcore", "8d", "karaoke", "instrumental", "lofi")
         track = items[0]
+        for candidate in items:
+            c_name = (candidate.get("name") or "").lower()
+            is_unwanted_variant = any(kw in c_name and kw not in q_lower for kw in variant_keywords)
+            if not is_unwanted_variant:
+                track = candidate
+                break
         track_id = track.get("id", "")
         title = track.get("name", "")
         artists = [a.get("name") for a in track.get("artists", []) if a.get("name")]

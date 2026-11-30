@@ -693,3 +693,37 @@ def test_soundcloud_fallback_ranks_original_above_remix(monkeypatch):
     assert info["entries"][0]["title"] == "Kalyani (Official Audio)"
 
 
+def test_spotify_search_track_prefers_original_over_remix(monkeypatch):
+    """Verify SpotifyClient.search_track skips remix results when user did not ask for a remix."""
+    from bot.services.music.spotify_client import SpotifyClient
+
+    client = SpotifyClient(client_id="id", client_secret="secret")
+    monkeypatch.setattr(
+        client,
+        "_make_api_request",
+        lambda endpoint: {
+            "tracks": {
+                "items": [
+                    {
+                        "id": "1",
+                        "name": "KALYANI (with Shreya Ghoshal) - Remix",
+                        "artists": [{"name": "ARJN"}],
+                        "album": {"name": "Remix", "images": []},
+                        "duration_ms": 200000,
+                    },
+                    {
+                        "id": "2",
+                        "name": "Kalyani",
+                        "artists": [{"name": "ARJN"}, {"name": "Shreya Ghoshal"}],
+                        "album": {"name": "Original", "images": []},
+                        "duration_ms": 220000,
+                    },
+                ]
+            }
+        },
+    )
+    res = client.search_track("kalyani")
+    assert res is not None
+    assert res["title"] == "Kalyani"
+
+
