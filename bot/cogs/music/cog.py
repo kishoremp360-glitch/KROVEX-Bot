@@ -14,12 +14,18 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot.core.context import UnifiedContext
+from bot.services.music.lavalink_manager import LavalinkManager
 from bot.services.music.lyrics import LyricsService
 from bot.services.music.player import GuildAudioPlayer
 from bot.services.music.source import AudioFilter, LoopMode, Track
 from bot.services.music.views import PaginatedQueueView, SongSelectView
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.logger import get_logger
+
+try:
+    import wavelink
+except ImportError:
+    wavelink = None  # type: ignore
 
 if TYPE_CHECKING:
     from bot.core.bot import DeathBot
@@ -36,6 +42,54 @@ class Music(commands.Cog, name="Music System"):
 
     def __init__(self, bot: DeathBot) -> None:
         self.bot = bot
+        self.lavalink = LavalinkManager()
+        self._lavalink_task: Optional[asyncio.Task] = None
+
+    async def cog_load(self) -> None:
+        """Connect Wavelink to configured or public Lavalink v4 nodes in the background."""
+        if self.lavalink.enabled and (not self._lavalink_task or self._lavalink_task.done()):
+            self._lavalink_task = asyncio.create_task(self._connect_lavalink_on_ready())
+
+    def cog_unload(self) -> None:
+        if self._lavalink_task and not self._lavalink_task.done():
+            self._lavalink_task.cancel()
+
+    async def _connect_lavalink_on_ready(self) -> None:
+        try:
+            await self.bot.wait_until_ready()
+            ok, msg = await self.lavalink.connect(self.bot)
+            if ok:
+                logger.info("Lavalink ready: %s", msg)
+            else:
+                logger.info("Lavalink standby (%s); local FFmpeg engine remains active.", msg)
+        except asyncio.CancelledError:
+            pass
+        except Exception as err:
+            logger.debug("Lavalink background connect skipped: %s", err)
+
+    def _get_wavelink_player(self, guild: Optional[discord.Guild]) -> Optional[Any]:
+        if not guild or wavelink is None:
+            return None
+        vc = getattr(guild, "voice_client", None)
+        if vc is not None and isinstance(vc, wavelink.Player):
+            return vc
+        return None
+
+    @commands.Cog.listener()
+    async def on_wavelink_track_end(self, payload: Any) -> None:
+        """Advance Wavelink queue when a track finishes."""
+        wl_player = getattr(payload, "player", None)
+        if not wl_player:
+            return
+        reason = str(getattr(payload, "reason", "")).lower()
+        if reason in ("replaced", "stopped", "cleanup"):
+            return
+        if not wl_player.queue.is_empty:
+            try:
+                next_track = wl_player.queue.get()
+                await wl_player.play(next_track)
+            except Exception as err:
+                logger.warning("Wavelink failed to advance queue: %s", err)
 
     def _get_player(self, guild_id: int) -> GuildAudioPlayer:
         """Helper to retrieve or initialize a guild audio player."""
@@ -136,6 +190,12 @@ class Music(commands.Cog, name="Music System"):
 
         query = query.strip()
 
+        # Route through Lavalink v4 / Wavelink if a node is connected
+        if self.lavalink.is_ready() and wavelink is not None and isinstance(ctx.author, discord.Member) and ctx.author.voice and ctx.author.voice.channel:
+            handled = await self._execute_lavalink_play(ctx, query, ctx.author.voice.channel)
+            if handled:
+                return
+
         # Check for Spotify playlist or album collections
         if "spotify.com" in query.lower() and ("album" in query.lower() or "playlist" in query.lower()):
             try:
@@ -226,6 +286,71 @@ class Music(commands.Cog, name="Music System"):
             if track.source_info.thumbnail_url:
                 embed.set_thumbnail(url=track.source_info.thumbnail_url)
             await ctx.reply(embed=embed)
+
+    async def _execute_lavalink_play(
+        self,
+        ctx: UnifiedContext,
+        query: str,
+        user_channel: discord.abc.Connectable,
+    ) -> bool:
+        """Attempt playback via connected Lavalink v4 node. Returns True if handled."""
+        if wavelink is None or not ctx.guild:
+            return False
+        try:
+            wl_player = self._get_wavelink_player(ctx.guild)
+            if wl_player is None:
+                if ctx.guild.voice_client is not None:
+                    try:
+                        await ctx.guild.voice_client.disconnect(force=True)
+                    except Exception:
+                        pass
+                wl_player = await user_channel.connect(cls=wavelink.Player)  # type: ignore[arg-type]
+            elif wl_player.channel != user_channel:
+                await wl_player.move_to(user_channel)
+
+            tracks = await wavelink.Playable.search(query)
+            if not tracks:
+                return False
+
+            if isinstance(tracks, wavelink.Playlist):
+                added = await wl_player.queue.put_wait(tracks)
+                if not wl_player.playing:
+                    await wl_player.play(wl_player.queue.get())
+                await ctx.send_success(
+                    "Lavalink Playlist Loaded",
+                    f"Added **{added}** tracks from **{tracks.name}** *(via Lavalink)*.",
+                )
+                return True
+
+            q_lower = query.lower()
+            variant_kws = ("remix", "slowed", "sped up", "nightcore", "8d", "karaoke", "instrumental", "lofi")
+            chosen = tracks[0]
+            for cand in tracks[:5]:
+                c_title = (getattr(cand, "title", "") or "").lower()
+                if not any(kw in c_title and kw not in q_lower for kw in variant_kws):
+                    chosen = cand
+                    break
+
+            if not wl_player.playing:
+                await wl_player.play(chosen)
+                await wl_player.set_volume(self._get_player(ctx.guild.id).volume)
+                uri = getattr(chosen, "uri", None) or query
+                await ctx.send_success(
+                    "Now Playing",
+                    f"Playing **[{chosen.title}]({uri})** *(via Lavalink)*.",
+                )
+            else:
+                await wl_player.queue.put_wait(chosen)
+                pos = len(wl_player.queue)
+                uri = getattr(chosen, "uri", None) or query
+                await ctx.send_success(
+                    "Track Enqueued",
+                    f"Added **[{chosen.title}]({uri})** to Lavalink queue at `#{pos}`.",
+                )
+            return True
+        except Exception as err:
+            logger.warning("Lavalink playback fallback to local engine for '%s': %s", query, err)
+            return False
 
     @commands.command(name="play", aliases=["p"], help="Play a song by name, URL, or playlist.")
     async def play_prefix(self, ctx: commands.Context, *, query: str) -> None:
@@ -321,6 +446,15 @@ class Music(commands.Cog, name="Music System"):
     async def _execute_pause(self, ctx: UnifiedContext) -> None:
         """Pause playback."""
         player = self._get_player(ctx.guild.id)
+        wl_player = self._get_wavelink_player(ctx.guild)
+        if wl_player and wl_player.playing:
+            has_perm, reason = await player.can_control(ctx.author)
+            if not has_perm:
+                await ctx.send_error("Permission Denied", reason)
+                return
+            await wl_player.pause(True)
+            await ctx.send_success("Paused", "Audio playback has been paused *(via Lavalink)*.")
+            return
         if not player.current_track:
             await ctx.send_error("Not Playing", "There is no audio currently playing.")
             return
@@ -351,6 +485,12 @@ class Music(commands.Cog, name="Music System"):
             await ctx.send_error("Permission Denied", reason)
             return
 
+        wl_player = self._get_wavelink_player(ctx.guild)
+        if wl_player and wl_player.paused:
+            await wl_player.pause(False)
+            await ctx.send_success("Resumed", "Audio playback has been resumed *(via Lavalink)*.")
+            return
+
         if await player.resume():
             await ctx.send_success("Resumed", "Audio playback has been resumed.")
         else:
@@ -371,6 +511,20 @@ class Music(commands.Cog, name="Music System"):
     async def _execute_skip(self, ctx: UnifiedContext, force: bool = False) -> None:
         """Skip the current track, handling DJ check or vote skip."""
         player = self._get_player(ctx.guild.id)
+        wl_player = self._get_wavelink_player(ctx.guild)
+        if wl_player and wl_player.playing:
+            has_perm, reason = await player.can_control(ctx.author)
+            if has_perm or force:
+                await wl_player.skip(force=True)
+                await ctx.send_success("Skipped", "Skipped to the next track *(via Lavalink)*.")
+                return
+            passed, voted, required = player.vote_skip(ctx.author.id)
+            if passed:
+                await wl_player.skip(force=True)
+                await ctx.send_success("Vote Skip Passed", f"Skip threshold reached (`{voted}/{required}`). Skipping!")
+            else:
+                await ctx.reply(f"🗳️ Skip vote added! (`{voted}/{required}` votes needed)")
+            return
         if not player.current_track:
             await ctx.send_error("Not Playing", "No audio is currently playing to skip.")
             return
@@ -444,6 +598,10 @@ class Music(commands.Cog, name="Music System"):
             return
 
         await player.stop(clear_queue=True)
+        wl_player = self._get_wavelink_player(ctx.guild)
+        if wl_player:
+            wl_player.queue.clear()
+            await wl_player.stop()
         await ctx.send_success("Playback Stopped", "Audio playback stopped and queue has been cleared.")
 
     @commands.command(name="stop", help="Stop playback and clear queue.")
@@ -463,6 +621,9 @@ class Music(commands.Cog, name="Music System"):
             return
 
         await player.disconnect()
+        wl_player = self._get_wavelink_player(ctx.guild)
+        if wl_player:
+            await wl_player.disconnect()
         self.bot.music_service.cleanup_guild(ctx.guild.id)
         await ctx.send_success("Disconnected", "Left the voice channel and cleaned up audio player.")
 
@@ -525,6 +686,9 @@ class Music(commands.Cog, name="Music System"):
             return
 
         new_vol = player.set_volume(volume)
+        wl_player = self._get_wavelink_player(ctx.guild)
+        if wl_player:
+            await wl_player.set_volume(new_vol)
         await ctx.send_success("Volume Updated", f"Playback volume set to `{new_vol}%`.")
 
     @commands.command(name="volume", aliases=["vol", "v"], help="View or adjust volume (1-150%).")
@@ -1218,6 +1382,17 @@ class Music(commands.Cog, name="Music System"):
             value=f"`{len(self.bot.music_service._players)}` active",
             inline=True,
         )
+        ll_status = self.lavalink.get_status_summary()
+        ll_text = (
+            f"🟢 Connected (`{ll_status['identifier']}`)"
+            if ll_status["connected"]
+            else f"⚪ Standby ({ll_status['last_error'] or 'Local FFmpeg'})"
+        )
+        embed.add_field(
+            name="Lavalink v4 Node",
+            value=ll_text,
+            inline=False,
+        )
         embed.add_field(
             name="Audio Pipeline Status",
             value=(
@@ -1236,6 +1411,41 @@ class Music(commands.Cog, name="Music System"):
     @music.command(name="status", description="Display music engine status and audio subsystem diagnostics.")
     async def musicstatus_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_musicstatus(UnifiedContext.from_interaction(interaction))
+
+    async def _execute_lavalink(self, ctx: UnifiedContext, reconnect: bool = False) -> None:
+        """Inspect or reconnect Lavalink v4 node pool."""
+        await ctx.defer()
+        if reconnect:
+            ok, msg = await self.lavalink.connect(self.bot)
+            if ok:
+                await ctx.send_success("Lavalink Connected", msg)
+            else:
+                await ctx.send_error("Lavalink Unavailable", msg)
+            return
+
+        status = self.lavalink.get_status_summary()
+        if status["connected"]:
+            await ctx.send_success(
+                "Lavalink v4 Node Active",
+                f"• **Identifier:** `{status['identifier']}`\n"
+                f"• **URI:** `{status['uri']}`\n"
+                f"• **Active Players:** `{status['players']}`",
+            )
+        else:
+            await ctx.send_error(
+                "Lavalink Node Standby",
+                f"No Lavalink v4 node is currently connected (`{status['last_error'] or 'not connected'}`).\n"
+                "Run `/music lavalink reconnect:True` to retry or set `LAVALINK_URI` + `LAVALINK_PASSWORD`.",
+            )
+
+    @commands.command(name="lavalink", aliases=["ll"], help="Check or reconnect Lavalink v4 audio node.")
+    async def lavalink_prefix(self, ctx: commands.Context, reconnect: bool = False) -> None:
+        await self._execute_lavalink(UnifiedContext.from_prefix(ctx), reconnect=reconnect)
+
+    @music.command(name="lavalink", description="Check or reconnect Lavalink v4 audio node.")
+    @app_commands.describe(reconnect="Attempt to reconnect to configured/public Lavalink v4 nodes")
+    async def lavalink_slash(self, interaction: discord.Interaction, reconnect: bool = False) -> None:
+        await self._execute_lavalink(UnifiedContext.from_interaction(interaction), reconnect=reconnect)
 
     async def _execute_musicsettings(self, ctx: UnifiedContext) -> None:
         """Shared logic for viewing music settings."""

@@ -741,3 +741,19 @@ async def test_direct_audio_url_resolves_instantly():
     assert len(candidates) == 1
 
 
+def test_lavalink_manager_configured_and_status(monkeypatch):
+    """Verify LavalinkManager reads private node env vars and reports standby status safely."""
+    from bot.services.music.lavalink_manager import LavalinkManager
+
+    monkeypatch.setenv("LAVALINK_URI", "https://my-lavalink.example:443")
+    monkeypatch.setenv("LAVALINK_PASSWORD", "secret123")
+    mgr = LavalinkManager()
+    specs = mgr.get_configured_node_specs()
+    assert len(specs) == 1
+    assert specs[0]["uri"] == "https://my-lavalink.example:443"
+    assert specs[0]["password"] == "secret123"
+    assert specs[0]["identifier"] == "krovex-primary"
+    summary = mgr.get_status_summary()
+    assert summary["connected"] is False
+
+
