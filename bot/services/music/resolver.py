@@ -50,6 +50,11 @@ URL_REGEX = re.compile(
     re.IGNORECASE,
 )
 
+DIRECT_AUDIO_URL_REGEX = re.compile(
+    r"^https?://\S+\.(mp3|wav|ogg|flac|m4a|opus|aac)(\?\S*)?$",
+    re.IGNORECASE,
+)
+
 
 class ResolverError(Exception):
     """Base error for audio resolution."""
@@ -707,7 +712,7 @@ class AudioResolver:
     async def resolve(
         self,
         query: str,
-        timeout: float = 16.0,
+        timeout: float = 25.0,
         min_confidence: float = 0.35,
     ) -> Tuple[AudioSourceInfo, List[AudioSourceInfo]]:
         """Resolve a search query or URL asynchronously.
@@ -715,6 +720,21 @@ class AudioResolver:
         Returns:
             Tuple of (primary_candidate, all_ranked_candidates)
         """
+        clean_q = query.strip()
+        if DIRECT_AUDIO_URL_REGEX.match(clean_q):
+            from urllib.parse import urlparse
+            path_name = urlparse(clean_q).path.rsplit("/", 1)[-1] or "Direct Audio Stream"
+            direct = AudioSourceInfo(
+                title=path_name,
+                url=clean_q,
+                webpage_url=clean_q,
+                duration_seconds=0,
+                uploader="Direct Stream",
+                confidence_score=1.0,
+                source_provider="direct",
+            )
+            return direct, [direct]
+
         try:
             loop = asyncio.get_running_loop()
             raw_res = await asyncio.wait_for(

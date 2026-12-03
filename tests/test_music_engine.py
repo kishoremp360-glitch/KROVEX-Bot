@@ -727,3 +727,17 @@ def test_spotify_search_track_prefers_original_over_remix(monkeypatch):
     assert res["title"] == "Kalyani"
 
 
+@pytest.mark.asyncio
+async def test_direct_audio_url_resolves_instantly():
+    """Verify direct .mp3/.ogg/.wav URLs resolve immediately without yt-dlp search timeout."""
+    from bot.services.music.resolver import AudioResolver
+
+    resolver = AudioResolver()
+    url = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+    primary, candidates = await resolver.resolve(url)
+    assert primary.url == url
+    assert primary.title == "SoundHelix-Song-1.mp3"
+    assert primary.source_provider == "direct"
+    assert len(candidates) == 1
+
+
