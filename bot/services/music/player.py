@@ -378,6 +378,20 @@ class GuildAudioPlayer:
                 logger.error("Voice client playback exception in guild %s: %s", self.guild_id, error)
             elif source.frames_read == 0:
                 logger.warning("Stream ended immediately with 0 audio frames for '%s'", next_track.title)
+                if self.text_channel:
+                    async def _notify_zero_frames() -> None:
+                        try:
+                            emb = EmbedBuilder.error(
+                                title="Audio Stream Empty",
+                                description=(
+                                    f"FFmpeg read **0 audio frames** for **{next_track.title}**.\n"
+                                    "Run `/music status` and check Render logs for FFmpeg/Opus details."
+                                ),
+                            )
+                            await self.text_channel.send(embed=emb)
+                        except Exception:
+                            pass
+                    asyncio.run_coroutine_threadsafe(_notify_zero_frames(), self.bot.loop)
             fut = asyncio.run_coroutine_threadsafe(self.play_next(), self.bot.loop)
             try:
                 fut.result(timeout=1.0)

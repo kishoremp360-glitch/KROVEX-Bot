@@ -1175,8 +1175,13 @@ class Music(commands.Cog, name="Music System"):
     async def _execute_musicstatus(self, ctx: UnifiedContext) -> None:
         """Shared logic for music engine diagnostics."""
         has_nacl = discord.voice_client.has_nacl
+        has_opus = discord.opus.is_loaded()
         has_ffmpeg = self.bot.music_service.is_ffmpeg_available()
         has_ytdlp = self.bot.music_service.is_ytdlp_available()
+        player = self.bot.music_service._players.get(ctx.guild.id) if ctx.guild else None
+        frames_read = getattr(getattr(player, "current_source", None), "frames_read", 0) if player else 0
+        player_state = getattr(getattr(player, "state", None), "value", "idle") if player else "none"
+        vc_connected = bool(player and player.voice_client and player.voice_client.is_connected())
 
         embed = EmbedBuilder.base(
             title="🎵 Music Engine Architecture & Status",
@@ -1184,8 +1189,8 @@ class Music(commands.Cog, name="Music System"):
             color=0x9D4EDD,
         )
         embed.add_field(
-            name="Voice Native Libraries (PyNaCl)",
-            value="🟢 Available" if has_nacl else "🔴 Missing PyNaCl",
+            name="Voice Native Libraries (PyNaCl / Opus)",
+            value=f"{'🟢' if has_nacl else '🔴'} PyNaCl • {'🟢' if has_opus else '🔴'} Opus",
             inline=True,
         )
         embed.add_field(
@@ -1215,7 +1220,10 @@ class Music(commands.Cog, name="Music System"):
         )
         embed.add_field(
             name="Audio Pipeline Status",
-            value="🟢 Fully operational (Phase 2 Premium Audio Active)",
+            value=(
+                f"State: `{player_state}` • VC: `{'Connected' if vc_connected else 'Disconnected'}` • "
+                f"Frames Read: `{frames_read}`"
+            ),
             inline=False,
         )
 
