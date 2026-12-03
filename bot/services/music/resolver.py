@@ -141,7 +141,9 @@ class AudioResolver:
             if b64_val and b64_val.strip():
                 try:
                     import base64
-                    cookies_raw = base64.b64decode(b64_val.strip()).decode("utf-8")
+                    cleaned_b64 = "".join(b64_val.split())
+                    cleaned_b64 += "=" * (-len(cleaned_b64) % 4)
+                    cookies_raw = base64.b64decode(cleaned_b64).decode("utf-8")
                 except Exception as exc:
                     logger.warning("Failed to decode YTDLP_COOKIES_B64: %s", exc)
                     cookies_raw = None
