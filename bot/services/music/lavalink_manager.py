@@ -19,11 +19,13 @@ except ImportError:
     wavelink = None  # type: ignore
     HAS_WAVELINK = False
 
-PUBLIC_NODE_LIST_URL = "https://lavalink-list.ajieblogs.eu.org/SSL"
+PUBLIC_NODE_LIST_URL = "https://lavalink-list.ajieblogs.eu.org/All"
 
 CURATED_PUBLIC_V4_NODES: List[Dict[str, str]] = [
     {"uri": "https://v4.lavalink.rocks:443", "password": "horizxon.tech", "identifier": "public-lavalink-rocks"},
-    {"uri": "https://lavalinkv4.serenetia.com:443", "password": "https://dsc.gg/ajidevserver", "identifier": "public-serenetia"},
+    {"uri": "https://lavalinkv4.serenetia.com:443", "password": "https://dsc.gg/ajidevserver", "identifier": "public-serenetia-ssl"},
+    {"uri": "http://lavalinkv4.serenetia.com:80", "password": "https://dsc.gg/ajidevserver", "identifier": "public-serenetia-http"},
+    {"uri": "http://free-lava.heavencloud.in:4000", "password": "heavencloud.in", "identifier": "public-heavencloud"},
     {"uri": "https://lavalink-v4.huntolls-bot.xyz:443", "password": "youshallnotpass", "identifier": "public-huntolls"},
 ]
 
@@ -87,7 +89,7 @@ class LavalinkManager:
                                 host = item.get("host")
                                 port = item.get("port", 443)
                                 pwd = item.get("password")
-                                secure = bool(item.get("secure", True))
+                                secure = bool(item.get("secure", False))
                                 if host and pwd:
                                     scheme = "https" if secure else "http"
                                     nodes.append({
