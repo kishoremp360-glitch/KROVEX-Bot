@@ -110,11 +110,11 @@ class AudioResolver:
             "source_address": "0.0.0.0",
             "extract_flat": False,
             "skip_download": True,
-            "socket_timeout": 6,
+            "socket_timeout": 4,
             "retries": 0,
             "extractor_args": {
                 "youtube": {
-                    "player_client": ["android", "ios", "web"],
+                    "player_client": ["android_vr", "web"],
                     "skip": ["translated_subs"]
                 }
             },
@@ -617,29 +617,12 @@ class AudioResolver:
                     )
                 ):
                     bot_challenge_detected = True
+                    if not cookie_file:
+                        self._yt_blocked_until = time.time() + 300.0
                     logger.warning("YouTube anti-bot or access restriction detected on attempt %d: %s", attempt, yt_err)
                     break
                 if attempt < max_attempts:
-                    time.sleep(0.3)
-
-        # 0b. Secondary YouTube client retry (tv_embedded / mweb / android_vr) when no cookies are configured
-        if bot_challenge_detected and not cookie_file and not skip_yt_due_to_block:
-            try:
-                alt_opts = dict(opts)
-                alt_opts["extractor_args"] = {
-                    "youtube": {
-                        "player_client": ["tv_embedded", "mweb", "android_vr"],
-                        "skip": ["translated_subs"],
-                    }
-                }
-                with yt_dlp.YoutubeDL(alt_opts) as alt_ydl:
-                    alt_info = alt_ydl.extract_info(target, download=False)
-                    if alt_info:
-                        logger.info("YouTube secondary client succeeded for '%s'.", target)
-                        return alt_info, spotify_meta
-            except Exception as alt_err:
-                self._yt_blocked_until = time.time() + 300.0
-                logger.debug("YouTube secondary client fallback failed for '%s': %s", target, alt_err)
+                    time.sleep(0.2)
 
         # Multi-provider resilient fallback cascade (SoundCloud -> Audius -> Jamendo)
         sc_target = spotify_meta["query"] if (spotify_meta and spotify_meta.get("query")) else (clean_q if not self.is_url(query) else query.strip())
