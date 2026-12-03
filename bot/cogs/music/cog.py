@@ -301,14 +301,17 @@ class Music(commands.Cog, name="Music System"):
             if wl_player is None:
                 if ctx.guild.voice_client is not None:
                     try:
-                        await ctx.guild.voice_client.disconnect(force=True)
+                        await asyncio.wait_for(ctx.guild.voice_client.disconnect(force=True), timeout=3.0)
                     except Exception:
                         pass
-                wl_player = await user_channel.connect(cls=wavelink.Player)  # type: ignore[arg-type]
+                wl_player = await asyncio.wait_for(
+                    user_channel.connect(cls=wavelink.Player),  # type: ignore[arg-type]
+                    timeout=8.0,
+                )
             elif wl_player.channel != user_channel:
-                await wl_player.move_to(user_channel)
+                await asyncio.wait_for(wl_player.move_to(user_channel), timeout=5.0)
 
-            tracks = await wavelink.Playable.search(query)
+            tracks = await asyncio.wait_for(wavelink.Playable.search(query), timeout=8.0)
             if not tracks:
                 return False
 

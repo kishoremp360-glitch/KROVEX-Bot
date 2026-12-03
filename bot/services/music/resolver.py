@@ -99,6 +99,7 @@ class AudioResolver:
         self.po_token = po_token
         self.visitor_data = visitor_data
         self._temp_cookie_file: Optional[str] = None
+        self._yt_blocked_until: float = 0.0
 
         self.ydl_opts: Dict[str, Any] = {
             "format": "bestaudio/best",
@@ -578,10 +579,15 @@ class AudioResolver:
             else:
                 target = f"ytsearch2:{clean_q or query.strip()}"
 
-        # Attempt YouTube extraction with bounded retry (1 attempt for search queries, 2 for direct URLs)
+        # Attempt YouTube extraction with bounded retry (skip if IP was recently bot-blocked and no cookies)
         bot_challenge_detected = False
         last_yt_error: Optional[Exception] = None
-        max_attempts = 1 if target.startswith("ytsearch") else 2
+        skip_yt_due_to_block = (not cookie_file) and (time.time() < self._yt_blocked_until)
+        if skip_yt_due_to_block:
+            bot_challenge_detected = True
+            max_attempts = 0
+        else:
+            max_attempts = 1 if target.startswith("ytsearch") else 2
 
         for attempt in range(1, max_attempts + 1):
             try:
@@ -617,7 +623,7 @@ class AudioResolver:
                     time.sleep(0.3)
 
         # 0b. Secondary YouTube client retry (tv_embedded / mweb / android_vr) when no cookies are configured
-        if bot_challenge_detected and not cookie_file:
+        if bot_challenge_detected and not cookie_file and not skip_yt_due_to_block:
             try:
                 alt_opts = dict(opts)
                 alt_opts["extractor_args"] = {
@@ -632,6 +638,7 @@ class AudioResolver:
                         logger.info("YouTube secondary client succeeded for '%s'.", target)
                         return alt_info, spotify_meta
             except Exception as alt_err:
+                self._yt_blocked_until = time.time() + 300.0
                 logger.debug("YouTube secondary client fallback failed for '%s': %s", target, alt_err)
 
         # Multi-provider resilient fallback cascade (SoundCloud -> Audius -> Jamendo)
