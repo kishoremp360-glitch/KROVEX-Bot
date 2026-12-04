@@ -378,6 +378,44 @@ class GuildAudioPlayer:
                 logger.error("Voice client playback exception in guild %s: %s", self.guild_id, error)
             elif source.frames_read == 0:
                 logger.warning("Stream ended immediately with 0 audio frames for '%s'", next_track.title)
+                music_svc = getattr(self.bot, "music_service", None)
+                webpage_url = getattr(next_track.source_info, "webpage_url", None)
+                provider = getattr(next_track.source_info, "source_provider", "")
+                if (
+                    music_svc is not None
+                    and getattr(music_svc, "resolver", None) is not None
+                    and webpage_url
+                    and provider != "direct"
+                    and not getattr(next_track, "_url_refreshed", False)
+                ):
+                    async def _refresh_and_replay() -> None:
+                        try:
+                            refreshed, _ = await music_svc.resolver.resolve(webpage_url)
+                            next_track.source_info = refreshed
+                            setattr(next_track, "_url_refreshed", True)
+                            async with self.lock:
+                                self.queue.insert(0, next_track)
+                            logger.info("Re-resolved expired stream URL for '%s'; retrying playback.", next_track.title)
+                            await self.play_next()
+                            return
+                        except Exception as ref_err:
+                            logger.warning("Failed to re-resolve expired stream URL for '%s': %s", next_track.title, ref_err)
+                        if self.text_channel:
+                            try:
+                                emb = EmbedBuilder.error(
+                                    title="Audio Stream Empty",
+                                    description=(
+                                        f"FFmpeg read **0 audio frames** for **{next_track.title}**.\n"
+                                        "Run `/music status` and check Render logs for FFmpeg/Opus details."
+                                    ),
+                                )
+                                await self.text_channel.send(embed=emb)
+                            except Exception:
+                                pass
+
+                    asyncio.run_coroutine_threadsafe(_refresh_and_replay(), self.bot.loop)
+                    return
+
                 if self.text_channel:
                     async def _notify_zero_frames() -> None:
                         try:

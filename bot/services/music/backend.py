@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import random
-from typing import Any, Dict, List, Optional, Protocol, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Tuple
 
 import discord
 
-from bot.services.music.player import GuildAudioPlayer
 from bot.services.music.source import AudioFilter, LoopMode
 from bot.utils.embeds import EmbedBuilder
+
+if TYPE_CHECKING:
+    from bot.services.music.player import GuildAudioPlayer
 
 try:
     import wavelink

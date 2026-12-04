@@ -7,10 +7,16 @@ from typing import TYPE_CHECKING, Any, List, Optional
 
 import discord
 
+from bot.services.music.backend import LavalinkPlaybackAdapter, LocalPlaybackAdapter, PlaybackBackend
 from bot.services.music.source import AudioFilter, AudioSourceInfo, LoopMode, PlayerState, Track
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
+
+try:
+    import wavelink
+except ImportError:
+    wavelink = None  # type: ignore
 
 if TYPE_CHECKING:
     from bot.services.music.player import GuildAudioPlayer
@@ -21,10 +27,26 @@ logger = get_logger("death_bot.music.views")
 class MusicPlayerView(discord.ui.View):
     """Interactive control board attached to the active guild music player embed."""
 
-    def __init__(self, player: GuildAudioPlayer, timeout: Optional[float] = None) -> None:
+    def __init__(
+        self,
+        player: GuildAudioPlayer,
+        timeout: Optional[float] = None,
+        backend: Optional[PlaybackBackend] = None,
+    ) -> None:
         super().__init__(timeout=timeout)
         self.player = player
+        self.backend = backend
         self._update_button_states()
+
+    def _active_backend(self, interaction: Optional[discord.Interaction] = None) -> PlaybackBackend:
+        """Return the active PlaybackBackend for this guild without breaking legacy callers."""
+        if self.backend is not None:
+            return self.backend
+        guild = interaction.guild if interaction else None
+        vc = getattr(guild, "voice_client", None) if guild else None
+        if wavelink is not None and vc is not None and isinstance(vc, wavelink.Player):
+            return LavalinkPlaybackAdapter(vc, self.player)
+        return LocalPlaybackAdapter(self.player, getattr(self.player.bot, "music_service", None))
 
     def _update_button_states(self) -> None:
         """Synchronize button labels and colors with current player state."""
@@ -89,11 +111,12 @@ class MusicPlayerView(discord.ui.View):
     @discord.ui.button(emoji="⏸️", style=discord.ButtonStyle.secondary, row=0)
     async def btn_pause_resume(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         """Pause / Resume toggle"""
-        if self.player.state == PlayerState.PAUSED:
-            await self.player.resume()
+        backend = self._active_backend(interaction)
+        if backend.is_paused() or self.player.state == PlayerState.PAUSED:
+            await backend.resume()
             await interaction.response.send_message("▶️ Playback resumed.", ephemeral=True)
         else:
-            await self.player.pause()
+            await backend.pause()
             await interaction.response.send_message("⏸️ Playback paused.", ephemeral=True)
         self._update_button_states()
         await self.player.update_player_message()
@@ -101,28 +124,32 @@ class MusicPlayerView(discord.ui.View):
     @discord.ui.button(emoji=KrovexEmoji.PURPLE_ARROW.partial, style=discord.ButtonStyle.secondary, row=0)
     async def btn_skip(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         """Skip Track"""
-        skipped = await self.player.skip()
-        if skipped:
-            await interaction.response.send_message(f"⏭️ Skipped **{skipped.title}**.", ephemeral=True)
-        else:
+        backend = self._active_backend(interaction)
+        if not backend.has_active_track():
             await interaction.response.send_message("⚠️ No track currently playing to skip.", ephemeral=True)
+            return
+        title = getattr(self.player.current_track, "title", None) or "current track"
+        await backend.skip()
+        await interaction.response.send_message(f"⏭️ Skipped **{title}**.", ephemeral=True)
 
     @discord.ui.button(emoji="⏹️", style=discord.ButtonStyle.danger, row=0)
     async def btn_stop(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         """Stop Playback and Clear Queue"""
-        await self.player.stop()
+        backend = self._active_backend(interaction)
+        await backend.stop(clear_queue=True)
         await interaction.response.send_message("⏹️ Playback stopped and queue cleared.", ephemeral=True)
 
     @discord.ui.button(label="🔁 Loop", style=discord.ButtonStyle.secondary, row=0)
     async def btn_loop(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         """Cycle Loop Mode (Off -> Track -> Queue -> Off)"""
+        backend = self._active_backend(interaction)
         current = self.player.loop_mode
         if current == LoopMode.OFF:
-            new_mode = self.player.set_loop_mode(LoopMode.TRACK)
+            new_mode = await backend.set_loop(LoopMode.TRACK)
         elif current == LoopMode.TRACK:
-            new_mode = self.player.set_loop_mode(LoopMode.QUEUE)
+            new_mode = await backend.set_loop(LoopMode.QUEUE)
         else:
-            new_mode = self.player.set_loop_mode(LoopMode.OFF)
+            new_mode = await backend.set_loop(LoopMode.OFF)
 
         self._update_button_states()
         await self.player.update_player_message()
@@ -131,28 +158,32 @@ class MusicPlayerView(discord.ui.View):
     @discord.ui.button(emoji="🔀", label="Shuffle", style=discord.ButtonStyle.secondary, row=1)
     async def btn_shuffle(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         """Shuffle Queue"""
-        count = self.player.shuffle()
+        backend = self._active_backend(interaction)
+        count = await backend.shuffle()
         await interaction.response.send_message(f"🔀 Shuffled **{count}** tracks in the queue.", ephemeral=True)
 
     @discord.ui.button(emoji="🔉", label="-10%", style=discord.ButtonStyle.secondary, row=1)
     async def btn_vol_down(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         """Volume Down"""
-        new_vol = self.player.set_volume(self.player.volume - 10)
+        backend = self._active_backend(interaction)
+        new_vol = await backend.set_volume(backend.get_volume() - 10)
         await self.player.update_player_message()
         await interaction.response.send_message(f"🔉 Volume reduced to **{new_vol}%**.", ephemeral=True)
 
     @discord.ui.button(emoji="🔊", label="+10%", style=discord.ButtonStyle.secondary, row=1)
     async def btn_vol_up(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         """Volume Up"""
-        new_vol = self.player.set_volume(self.player.volume + 10)
+        backend = self._active_backend(interaction)
+        new_vol = await backend.set_volume(backend.get_volume() + 10)
         await self.player.update_player_message()
         await interaction.response.send_message(f"🔊 Volume increased to **{new_vol}%**.", ephemeral=True)
 
     @discord.ui.button(emoji="📜", label="Queue", style=discord.ButtonStyle.secondary, row=1)
     async def btn_queue(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         """Inspect Queue"""
-        embed = self.player.build_queue_embed(page=1)
-        view = PaginatedQueueView(self.player)
+        backend = self._active_backend(interaction)
+        embed = backend.build_queue_embed(page=1)
+        view = PaginatedQueueView(self.player) if backend.backend_name == "local" else None
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     @discord.ui.button(emoji="♾️", label="Autoplay", style=discord.ButtonStyle.secondary, row=1)

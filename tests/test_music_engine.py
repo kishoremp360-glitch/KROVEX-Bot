@@ -848,3 +848,35 @@ def test_resolver_uses_bounded_executor():
     assert resolver._executor._max_workers == 4
 
 
+@pytest.mark.asyncio
+async def test_music_player_view_routes_through_backend(mock_bot):
+    """Verify MusicPlayerView delegates button controls to the provided PlaybackBackend."""
+    from bot.services.music.player import GuildAudioPlayer
+    from bot.services.music.views import MusicPlayerView
+
+    player = GuildAudioPlayer(mock_bot, guild_id=888)
+    player.update_player_message = AsyncMock()
+    backend = MagicMock()
+    backend.backend_name = "lavalink"
+    backend.is_paused.return_value = False
+    backend.has_active_track.return_value = True
+    backend.pause = AsyncMock(return_value=True)
+    backend.skip = AsyncMock(return_value=True)
+    backend.get_volume.return_value = 80
+    backend.set_volume = AsyncMock(return_value=90)
+
+    view = MusicPlayerView(player, backend=backend)
+    interaction = MagicMock()
+    interaction.response = MagicMock()
+    interaction.response.send_message = AsyncMock()
+
+    await view.btn_pause_resume.callback(interaction)
+    backend.pause.assert_awaited_once()
+
+    await view.btn_vol_up.callback(interaction)
+    backend.set_volume.assert_awaited_with(90)
+
+    await view.btn_skip.callback(interaction)
+    backend.skip.assert_awaited_once()
+
+
