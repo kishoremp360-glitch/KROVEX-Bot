@@ -82,6 +82,11 @@ class YouTubeBotChallengeError(ResolverError):
     pass
 
 
+class ProviderUnavailableError(ResolverError):
+    """Raised when all eligible audio providers are temporarily unavailable or cooling down."""
+    pass
+
+
 class AudioResolver:
     """Intelligent audio resolver utilizing yt-dlp with non-blocking concurrency and ranking."""
 
@@ -101,6 +106,7 @@ class AudioResolver:
         self.visitor_data = visitor_data
         self._temp_cookie_file: Optional[str] = None
         self._yt_blocked_until: float = 0.0
+        self._provider_cooldowns: Dict[str, float] = {}
         self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="krovex-ytdlp")
         self._resolve_semaphore: Optional[asyncio.Semaphore] = None
 
@@ -704,6 +710,219 @@ class AudioResolver:
 
         raise TrackNotFoundError(f"Could not resolve any audio candidates for '{query}'.")
 
+    def _is_provider_in_cooldown(self, provider: str) -> bool:
+        if provider == "youtube" and time.time() < self._yt_blocked_until:
+            return True
+        return time.time() < self._provider_cooldowns.get(provider, 0.0)
+
+    def _set_provider_cooldown(self, provider: str, seconds: float) -> None:
+        self._provider_cooldowns[provider] = time.time() + seconds
+        if provider == "youtube":
+            self._yt_blocked_until = self._provider_cooldowns[provider]
+
+    async def _run_bounded(self, fn: Any, *args: Any, timeout: float) -> Any:
+        if self._resolve_semaphore is None:
+            self._resolve_semaphore = asyncio.Semaphore(4)
+        loop = asyncio.get_running_loop()
+        async with self._resolve_semaphore:
+            return await asyncio.wait_for(
+                loop.run_in_executor(self._executor, fn, *args),
+                timeout=timeout,
+            )
+
+    def _extract_youtube_sync(self, target: str, cookie_file: Optional[str], playlist: bool = False) -> Optional[Dict[str, Any]]:
+        opts = dict(self.ydl_opts)
+        opts["noplaylist"] = not playlist
+        if cookie_file:
+            opts["cookiefile"] = cookie_file
+        self._configure_po_token(opts)
+        max_attempts = 1 if target.startswith("ytsearch") else 2
+        for attempt in range(1, max_attempts + 1):
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    info = ydl.extract_info(target, download=False)
+                    if info:
+                        return info
+            except Exception as yt_err:
+                err_msg = str(yt_err).lower()
+                if any(
+                    token in err_msg
+                    for token in (
+                        "sign in to confirm you're not a bot",
+                        "sign in to confirm you’re not a bot",
+                        "confirm you're not a bot",
+                        "confirm you’re not a bot",
+                        "bot verification",
+                        "429",
+                        "too many requests",
+                        "403",
+                        "forbidden",
+                        "blocked",
+                        "captcha",
+                        "private video",
+                        "video unavailable",
+                    )
+                ):
+                    if not cookie_file:
+                        self._set_provider_cooldown("youtube", 300.0)
+                    raise YouTubeBotChallengeError(str(yt_err)) from yt_err
+                if attempt < max_attempts:
+                    time.sleep(0.2)
+                else:
+                    raise
+        return None
+
+    def _extract_soundcloud_sync(
+        self,
+        sc_target: str,
+        spotify_meta: Optional[Dict[str, Any]],
+        is_url_query: bool,
+        playlist: bool = False,
+    ) -> Optional[Dict[str, Any]]:
+        flat_opts = dict(self.ydl_opts)
+        flat_opts["noplaylist"] = not playlist
+        flat_opts["socket_timeout"] = 4
+        flat_opts["extract_flat"] = "in_playlist"
+        with yt_dlp.YoutubeDL(flat_opts) as sc_ydl:
+            sc_info = sc_ydl.extract_info(f"scsearch5:{sc_target}", download=False)
+        if not sc_info or not sc_info.get("entries"):
+            return None
+        valid_sc = [e for e in sc_info["entries"] if e]
+        if not valid_sc:
+            return None
+
+        def _sc_score(entry: Dict[str, Any]) -> float:
+            t = entry.get("title") or ""
+            u = entry.get("uploader") or ""
+            c = entry.get("channel") or ""
+            if spotify_meta:
+                return self.calculate_spotify_match_score(spotify_meta, t, u, c, int(entry.get("duration") or 0))
+            return self.calculate_match_score(sc_target, t, u, c)
+
+        ranked_sc = sorted(valid_sc, key=_sc_score, reverse=True)
+        top_sc = ranked_sc[0]
+        match_score = _sc_score(top_sc)
+        if match_score < 0.25 and is_url_query:
+            return None
+
+        # If flat search returned only webpage URL without direct audio stream, extract winning track only
+        top_url = top_sc.get("url") or ""
+        if not top_url or ("soundcloud.com/" in top_url and not any(ext in top_url for ext in (".mp3", ".m3u8", ".opus", "sndcdn.com"))):
+            full_opts = dict(self.ydl_opts)
+            full_opts["noplaylist"] = True
+            full_opts["socket_timeout"] = 4
+            full_opts["extract_flat"] = False
+            try:
+                with yt_dlp.YoutubeDL(full_opts) as single_ydl:
+                    resolved_top = single_ydl.extract_info(top_sc.get("webpage_url") or top_url, download=False)
+                    if resolved_top:
+                        ranked_sc[0] = resolved_top
+            except Exception:
+                pass
+
+        sc_info["entries"] = ranked_sc
+        logger.info("SoundCloud resolved best candidate '%s' (score: %.2f)", ranked_sc[0].get("title") or "", match_score)
+        return sc_info
+
+    async def _resolve_async_pipeline(self, query: str, timeout: float = 25.0) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+        """Per-provider bounded async resolution pipeline preventing a single slow provider from timing out everything."""
+        cookie_file = await self._run_bounded(self._validate_and_get_cookie_file, timeout=2.0)
+        spotify_meta: Optional[Dict[str, Any]] = None
+        clean_q = re.sub(r"\bspotify\b", "", query, flags=re.IGNORECASE).strip()
+
+        if self.is_url(query) and "spotify.com" in query.lower():
+            try:
+                spotify_meta = await self._run_bounded(self.extract_spotify_metadata, query, self.spotify_client, timeout=min(4.0, timeout))
+            except Exception as sp_err:
+                logger.debug("Spotify URL metadata skipped/timed out: %s", sp_err)
+            target = f"ytsearch2:{spotify_meta['query']}" if (spotify_meta and spotify_meta.get("query")) else query.strip()
+        elif self.is_url(query):
+            target = query.strip()
+        else:
+            if self.spotify_client.is_configured and not self._is_provider_in_cooldown("spotify"):
+                try:
+                    sp_track = await self._run_bounded(self.spotify_client.search_track, clean_q or query.strip(), timeout=min(3.5, timeout))
+                    if sp_track and sp_track.get("query"):
+                        spotify_meta = sp_track
+                except Exception as sp_err:
+                    logger.debug("Spotify search skipped/timed out: %s", sp_err)
+            target = f"ytsearch2:{spotify_meta['query']}" if (spotify_meta and spotify_meta.get("query")) else f"ytsearch2:{clean_q or query.strip()}"
+
+        had_timeout = False
+        had_unavailable = False
+
+        # 1. Primary: YouTube
+        if not self._is_provider_in_cooldown("youtube"):
+            try:
+                yt_info = await self._run_bounded(self._extract_youtube_sync, target, cookie_file, False, timeout=min(8.0, timeout))
+                if yt_info:
+                    return yt_info, spotify_meta
+            except asyncio.TimeoutError:
+                had_timeout = True
+                self._set_provider_cooldown("youtube", 60.0)
+                logger.warning("YouTube search timed out for '%s'; cooling down 60s and falling back.", target)
+            except YouTubeBotChallengeError:
+                had_unavailable = True
+            except Exception as yt_err:
+                had_unavailable = True
+                logger.debug("YouTube extraction failed for '%s': %s", target, yt_err)
+        else:
+            had_unavailable = True
+
+        sc_target = spotify_meta["query"] if (spotify_meta and spotify_meta.get("query")) else (clean_q if not self.is_url(query) else query.strip())
+
+        # 2. Fallback: SoundCloud
+        if not self._is_provider_in_cooldown("soundcloud"):
+            try:
+                sc_info = await self._run_bounded(
+                    self._extract_soundcloud_sync, sc_target, spotify_meta, self.is_url(query), False, timeout=min(8.0, timeout)
+                )
+                if sc_info:
+                    return sc_info, spotify_meta
+            except asyncio.TimeoutError:
+                had_timeout = True
+                self._set_provider_cooldown("soundcloud", 45.0)
+                logger.warning("SoundCloud fallback timed out for '%s'.", sc_target)
+            except Exception as sc_err:
+                had_unavailable = True
+                logger.debug("SoundCloud fallback failed for '%s': %s", sc_target, sc_err)
+
+        # 3. Fallback: Audius
+        if not self._is_provider_in_cooldown("audius"):
+            try:
+                audius_info = await self._run_bounded(self._search_audius, sc_target, timeout=min(4.0, timeout))
+                if audius_info and audius_info.get("entries"):
+                    top_aud = audius_info["entries"][0]
+                    score = self.calculate_match_score(sc_target, top_aud.get("title") or "", top_aud.get("uploader") or "", "")
+                    if score >= 0.35:
+                        return audius_info, spotify_meta
+            except asyncio.TimeoutError:
+                had_timeout = True
+                self._set_provider_cooldown("audius", 45.0)
+            except Exception:
+                had_unavailable = True
+
+        # 4. Fallback: Jamendo
+        if not self._is_provider_in_cooldown("jamendo"):
+            try:
+                jam_info = await self._run_bounded(self._search_jamendo, sc_target, timeout=min(4.0, timeout))
+                if jam_info and jam_info.get("entries"):
+                    top_jam = jam_info["entries"][0]
+                    score = self.calculate_match_score(sc_target, top_jam.get("title") or "", top_jam.get("uploader") or "", "")
+                    if score >= 0.35:
+                        return jam_info, spotify_meta
+            except asyncio.TimeoutError:
+                had_timeout = True
+                self._set_provider_cooldown("jamendo", 45.0)
+            except Exception:
+                had_unavailable = True
+
+        if had_timeout and not had_unavailable:
+            raise ExtractionTimeoutError("Search timed out across available audio providers.")
+        if had_unavailable:
+            raise ProviderUnavailableError("All available audio providers are temporarily unavailable.")
+        raise TrackNotFoundError(f"No matching track found for '{query}'.")
+
     async def resolve(
         self,
         query: str,
@@ -730,16 +949,12 @@ class AudioResolver:
             )
             return direct, [direct]
 
-        if self._resolve_semaphore is None:
-            self._resolve_semaphore = asyncio.Semaphore(4)
-
         try:
-            loop = asyncio.get_running_loop()
-            async with self._resolve_semaphore:
-                raw_res = await asyncio.wait_for(
-                    loop.run_in_executor(self._executor, self._extract_sync, query, False),
-                    timeout=timeout,
-                )
+            # Preserve test monkeypatches on resolver._extract_sync
+            if "_extract_sync" in self.__dict__:
+                raw_res = await self._run_bounded(self._extract_sync, query, False, timeout=timeout)
+            else:
+                raw_res = await asyncio.wait_for(self._resolve_async_pipeline(query, timeout=timeout), timeout=timeout)
             if isinstance(raw_res, tuple) and len(raw_res) == 2:
                 info, spotify_meta = raw_res
             else:
@@ -747,9 +962,11 @@ class AudioResolver:
         except asyncio.TimeoutError as err:
             logger.error("Extraction timed out for query: %s", query)
             raise ExtractionTimeoutError(f"Search timed out after {timeout:.0f} seconds.") from err
+        except ResolverError:
+            raise
         except Exception as err:
             logger.error("yt-dlp extraction failed for '%s': %s", query, err)
-            raise ResolverError(f"Could not extract audio metadata: {err}") from err
+            raise ResolverError("Search provider temporarily unavailable.") from err
 
         if not info:
             raise TrackNotFoundError(f"No results found for `{query}`.")

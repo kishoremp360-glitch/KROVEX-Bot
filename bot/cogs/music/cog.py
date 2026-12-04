@@ -18,6 +18,13 @@ from bot.services.music.backend import LavalinkPlaybackAdapter, LocalPlaybackAda
 from bot.services.music.lavalink_manager import LavalinkManager
 from bot.services.music.lyrics import LyricsService
 from bot.services.music.player import GuildAudioPlayer
+from bot.services.music.resolver import (
+    ExtractionTimeoutError,
+    ProviderUnavailableError,
+    ResolverError,
+    TrackNotFoundError,
+    YouTubeBotChallengeError,
+)
 from bot.services.music.source import AudioFilter, LoopMode, Track
 from bot.services.music.views import PaginatedQueueView, SongSelectView
 from bot.utils.embeds import EmbedBuilder
@@ -293,8 +300,24 @@ class Music(commands.Cog, name="Music System"):
 
         try:
             primary, candidates = await self.bot.music_service.resolver.resolve(query)
+        except ExtractionTimeoutError:
+            await ctx.send_error("Search Timed Out", "Search timed out while contacting audio providers. Please try again in a moment.")
+            return
+        except ProviderUnavailableError:
+            await ctx.send_error("Providers Unavailable", "All available audio providers are temporarily unavailable. Please try again shortly.")
+            return
+        except YouTubeBotChallengeError:
+            await ctx.send_error("Provider Unavailable", "Search provider temporarily unavailable for this track. Please try another query or URL.")
+            return
+        except TrackNotFoundError:
+            await ctx.send_error("No Matching Track", f"No matching track found for `{query}`.")
+            return
+        except ResolverError as exc:
+            await ctx.send_error("Resolution Error", str(exc))
+            return
         except Exception as exc:
-            await ctx.send_error("Resolution Error", f"Could not find or resolve track: `{exc}`")
+            logger.warning("Unexpected resolution error for '%s': %s", query, exc)
+            await ctx.send_error("Resolution Error", "Search provider temporarily unavailable. Please try again.")
             return
 
         track = Track(

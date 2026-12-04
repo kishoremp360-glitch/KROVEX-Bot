@@ -880,3 +880,136 @@ async def test_music_player_view_routes_through_backend(mock_bot):
     backend.skip.assert_awaited_once()
 
 
+@pytest.mark.asyncio
+async def test_resolver_normal_youtube_search_pipeline(monkeypatch):
+    """Scenario 1: Normal YouTube search resolves cleanly through per-provider pipeline."""
+    from bot.services.music.resolver import AudioResolver
+
+    resolver = AudioResolver()
+    monkeypatch.setattr(resolver.spotify_client, "search_track", lambda q: None)
+    monkeypatch.setattr(
+        resolver,
+        "_extract_youtube_sync",
+        lambda target, cookie, pl=False: {
+            "title": "Test Track",
+            "url": "https://stream.example/yt.webm",
+            "webpage_url": "https://youtube.com/watch?v=abc",
+            "duration": 200,
+            "uploader": "Official Artist",
+        },
+    )
+    primary, candidates = await resolver.resolve("test track")
+    assert primary.title == "Test Track"
+    assert primary.source_provider == "youtube"
+    assert len(candidates) == 1
+
+
+@pytest.mark.asyncio
+async def test_resolver_yt_timeout_falls_back_to_soundcloud_and_sets_cooldown(monkeypatch):
+    """Scenarios 2, 4, 7: YouTube timeout sets cooldown and falls back to SoundCloud."""
+    import asyncio
+    from bot.services.music.resolver import AudioResolver
+
+    resolver = AudioResolver()
+    monkeypatch.setattr(resolver.spotify_client, "search_track", lambda q: None)
+
+    async def fake_run_bounded(fn, *args, timeout):
+        if fn == resolver._extract_youtube_sync:
+            raise asyncio.TimeoutError()
+        if fn == resolver._extract_soundcloud_sync:
+            return {
+                "entries": [
+                    {
+                        "title": "Kalyani",
+                        "url": "https://sc.example/kalyani.mp3",
+                        "webpage_url": "https://soundcloud.com/test/kalyani",
+                        "duration": 210,
+                        "uploader": "Artist",
+                    }
+                ]
+            }
+        return None
+
+    monkeypatch.setattr(resolver, "_run_bounded", fake_run_bounded)
+    primary, _ = await resolver.resolve("kalyani")
+    assert primary.title == "Kalyani"
+    assert resolver._is_provider_in_cooldown("youtube") is True
+
+
+@pytest.mark.asyncio
+async def test_resolver_all_providers_unavailable_raises_error(monkeypatch):
+    """Scenarios 3, 8: All providers failing raises ProviderUnavailableError or ExtractionTimeoutError."""
+    from bot.services.music.resolver import AudioResolver, ProviderUnavailableError, YouTubeBotChallengeError
+
+    resolver = AudioResolver()
+    monkeypatch.setattr(resolver.spotify_client, "search_track", lambda q: None)
+
+    async def fake_run_bounded(fn, *args, timeout):
+        if fn == resolver._extract_youtube_sync:
+            raise YouTubeBotChallengeError("bot check")
+        if fn in (resolver._extract_soundcloud_sync, resolver._search_audius, resolver._search_jamendo):
+            raise RuntimeError("network down")
+        return None
+
+    monkeypatch.setattr(resolver, "_run_bounded", fake_run_bounded)
+    with pytest.raises(ProviderUnavailableError):
+        await resolver.resolve("unavailable song")
+
+
+@pytest.mark.asyncio
+async def test_resolver_concurrent_searches_and_queue_integrity(mock_bot, monkeypatch):
+    """Scenarios 9, 10, 13: Concurrent searches respect semaphore and failed resolve preserves queue."""
+    import asyncio
+    from bot.cogs.music.cog import Music
+    from bot.core.context import UnifiedContext
+    from bot.services.music.resolver import AudioResolver, TrackNotFoundError
+    from bot.services.music.source import AudioSourceInfo, Track
+
+    resolver = AudioResolver()
+    monkeypatch.setattr(resolver.spotify_client, "search_track", lambda q: None)
+
+    active = 0
+    max_active = 0
+
+    def slow_yt(target, cookie, pl=False):
+        nonlocal active, max_active
+        import time
+        active += 1
+        max_active = max(max_active, active)
+        time.sleep(0.05)
+        active -= 1
+        return {
+            "title": target,
+            "url": "https://stream.example/a.mp3",
+            "webpage_url": "https://youtube.com/watch?v=1",
+            "duration": 100,
+            "uploader": "Artist",
+        }
+
+    monkeypatch.setattr(resolver, "_extract_youtube_sync", slow_yt)
+    results = await asyncio.gather(*(resolver.resolve(f"song {i}") for i in range(6)))
+    assert len(results) == 6
+    assert max_active <= 4
+
+    # Queue integrity after failed /play
+    mock_bot.music_service = MusicService(bot=mock_bot)
+    cog = Music(mock_bot)
+    player = mock_bot.music_service.get_player(999)
+    existing = Track(
+        source_info=AudioSourceInfo("Existing", "https://s/1.mp3", "https://w/1", 120, "A"),
+        requester_id=1,
+        requester_name="U",
+    )
+    player.queue.append(existing)
+
+    monkeypatch.setattr(cog, "_ensure_voice", AsyncMock(return_value=MagicMock(is_connected=lambda: True)))
+    monkeypatch.setattr(mock_bot.music_service.resolver, "resolve", AsyncMock(side_effect=TrackNotFoundError("none")))
+    ctx = UnifiedContext.from_prefix(MagicMock(guild=MagicMock(id=999), author=MagicMock(id=1, display_name="U")))
+    ctx.defer = AsyncMock()
+    ctx.send_error = AsyncMock()
+    await cog._execute_play(ctx, "missing song")
+    assert len(player.queue) == 1
+    assert player.queue[0].title == "Existing"
+    ctx.send_error.assert_awaited_once()
+
+
