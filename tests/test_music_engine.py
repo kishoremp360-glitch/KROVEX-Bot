@@ -1013,3 +1013,39 @@ async def test_resolver_concurrent_searches_and_queue_integrity(mock_bot, monkey
     ctx.send_error.assert_awaited_once()
 
 
+@pytest.mark.asyncio
+async def test_radio_select_view_and_autoplay_mix(mock_bot, monkeypatch):
+    """Verify RadioSelectView populates stations and GuildAudioPlayer autoplay supports RD mix."""
+    from bot.services.music.player import GuildAudioPlayer
+    from bot.services.music.source import AudioSourceInfo, Track
+    from bot.services.music.views import RadioSelectView
+
+    stations = [
+        {"name": "Lofi Chill", "countrycode": "US", "tags": "lofi,chill", "url_resolved": "https://radio.example/lofi"},
+        {"name": "Tamil Beats", "countrycode": "IN", "tags": "tamil,hits", "url_resolved": "https://radio.example/tamil"},
+    ]
+    view = RadioSelectView(user_id=123, stations=stations)
+    assert len(view.select_menu.options) == 2
+    assert view.select_menu.options[0].label == "Lofi Chill"
+
+    player = GuildAudioPlayer(mock_bot, guild_id=444)
+    player.current_track = Track(
+        source_info=AudioSourceInfo("Song A", "https://stream/a", "https://youtube.com/watch?v=dQw4w9WgXcQ", 200, "Artist"),
+        requester_id=1,
+        requester_name="User",
+    )
+
+    async def fake_run_bounded(fn, *args, timeout):
+        return {"entries": [{"id": "abc12345678", "url": "https://youtube.com/watch?v=abc12345678"}]}
+
+    monkeypatch.setattr(player.resolver, "_run_bounded", fake_run_bounded)
+    monkeypatch.setattr(
+        player.resolver,
+        "resolve",
+        AsyncMock(return_value=(AudioSourceInfo("Mix Song", "https://stream/mix", "https://youtube.com/watch?v=abc12345678", 210, "Mix Artist"), [])),
+    )
+    next_track = await player._resolve_autoplay_track()
+    assert next_track is not None
+    assert next_track.title == "Mix Song"
+
+

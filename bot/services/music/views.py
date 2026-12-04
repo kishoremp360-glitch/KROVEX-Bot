@@ -269,3 +269,47 @@ class PaginatedQueueView(discord.ui.View):
         embed = self.player.build_queue_embed(page=self.current_page)
         await interaction.response.edit_message(embed=embed, view=self)
 
+
+class RadioSelectView(discord.ui.View):
+    """Interactive select menu for browsing and tuning into live internet radio stations."""
+
+    def __init__(self, user_id: int, stations: List[dict], timeout: float = 60.0) -> None:
+        super().__init__(timeout=timeout)
+        self.user_id = user_id
+        self.stations = stations[:25]
+        self.selected_station: Optional[dict] = None
+
+        options: List[discord.SelectOption] = []
+        for idx, st in enumerate(self.stations):
+            name = (st.get("name") or "Unknown Station").strip()[:95]
+            country = (st.get("countrycode") or st.get("country") or "INTL")[:20]
+            tags = (st.get("tags") or "Radio").split(",")[0][:30]
+            options.append(
+                discord.SelectOption(
+                    label=name or f"Station {idx + 1}",
+                    description=f"{country} • {tags}"[:100],
+                    value=str(idx),
+                )
+            )
+
+        self.select_menu = discord.ui.Select(
+            placeholder="📻 Choose a live radio station...",
+            min_values=1,
+            max_values=1,
+            options=options,
+        )
+        self.select_menu.callback = self._on_select
+        self.add_item(self.select_menu)
+
+    async def _on_select(self, interaction: discord.Interaction) -> None:
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message("❌ Only the command invoker can select a radio station.", ephemeral=True)
+            return
+        idx = int(self.select_menu.values[0])
+        self.selected_station = self.stations[idx]
+        self.stop()
+        await interaction.response.defer()
+
+    async def on_timeout(self) -> None:
+        self.stop()
+

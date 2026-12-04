@@ -124,7 +124,8 @@ class AudioResolver:
             "extractor_args": {
                 "youtube": {
                     "player_client": ["android_vr", "web"],
-                    "skip": ["translated_subs"]
+                    "skip": ["translated_subs"],
+                    "player_skip": ["webpage"],
                 }
             },
         }

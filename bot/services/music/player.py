@@ -439,12 +439,6 @@ class GuildAudioPlayer:
         try:
             if vc.is_playing() or vc.is_paused():
                 vc.stop()
-            # Explicitly speak to initiate Discord voice router speaking state
-            try:
-                if hasattr(vc, "ws") and vc.ws:
-                    asyncio.create_task(vc.ws.speak(discord.SpeakingState.voice))
-            except Exception:
-                pass
             vc.play(source, after=_after)
             await self.update_player_message()
         except Exception as err:
@@ -460,17 +454,51 @@ class GuildAudioPlayer:
                 await self.text_channel.send(embed=embed)
 
     async def _resolve_autoplay_track(self) -> Optional[Track]:
-        """Fetch an automatic song recommendation based on the current track."""
+        """Fetch an automatic song recommendation via YouTube Radio Mix or keyword search."""
         if not self.current_track:
             return None
+        played_uris = {t.uri for t in self.history[-10:]}
+        played_uris.add(self.current_track.uri)
+
+        # 1. Try YouTube Radio Mix (RD{video_id}) when current track has a YouTube video ID
+        import re
+        import random
+        vid_match = re.search(r"(?:v=|youtu\.be/)([0-9A-Za-z_-]{11})", self.current_track.uri or "")
+        if vid_match and not self.resolver._is_provider_in_cooldown("youtube"):
+            vid = vid_match.group(1)
+            try:
+                def _fetch_mix():
+                    import yt_dlp
+                    mix_opts = dict(self.resolver.ydl_opts)
+                    mix_opts["extract_flat"] = True
+                    mix_opts["noplaylist"] = False
+                    mix_opts["playlist_end"] = 10
+                    with yt_dlp.YoutubeDL(mix_opts) as ydl:
+                        return ydl.extract_info(f"https://www.youtube.com/watch?v={vid}&list=RD{vid}", download=False)
+
+                mix_info = await self.resolver._run_bounded(_fetch_mix, timeout=6.0)
+                entries = [
+                    e for e in (mix_info or {}).get("entries", [])
+                    if e and e.get("id") and e.get("id") != vid
+                ]
+                random.shuffle(entries)
+                for entry in entries[:3]:
+                    mix_url = entry.get("url") or f"https://www.youtube.com/watch?v={entry['id']}"
+                    if mix_url in played_uris:
+                        continue
+                    primary, _ = await self.resolver.resolve(mix_url, timeout=8.0)
+                    return Track(
+                        source_info=primary,
+                        requester_id=self.bot.user.id if self.bot.user else 0,
+                        requester_name="Autoplay Engine",
+                    )
+            except Exception as mix_err:
+                logger.debug("YouTube Mix autoplay skipped for '%s': %s", vid, mix_err)
+
+        # 2. Fallback: keyword search across all providers
         query = f"{self.current_track.title} {self.current_track.uploader}"
         try:
             _, candidates = await self.resolver.resolve(query, timeout=10.0)
-            # Find candidate not recently played
-            played_uris = {t.uri for t in self.history[-10:]}
-            if self.current_track:
-                played_uris.add(self.current_track.uri)
-
             for c in candidates:
                 if c.webpage_url not in played_uris:
                     return Track(

@@ -25,8 +25,8 @@ from bot.services.music.resolver import (
     TrackNotFoundError,
     YouTubeBotChallengeError,
 )
-from bot.services.music.source import AudioFilter, LoopMode, Track
-from bot.services.music.views import PaginatedQueueView, SongSelectView
+from bot.services.music.source import AudioFilter, AudioSourceInfo, LoopMode, Track
+from bot.services.music.views import PaginatedQueueView, RadioSelectView, SongSelectView
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.logger import get_logger
 
@@ -1510,6 +1510,92 @@ class Music(commands.Cog, name="Music System"):
     @app_commands.describe(reconnect="Attempt to reconnect to configured/public Lavalink v4 nodes")
     async def lavalink_slash(self, interaction: discord.Interaction, reconnect: bool = False) -> None:
         await self._execute_lavalink(UnifiedContext.from_interaction(interaction), reconnect=reconnect)
+
+    async def _execute_radio(self, ctx: UnifiedContext, query: Optional[str] = None) -> None:
+        """Browse and stream live internet radio stations via radio-browser.info."""
+        await ctx.defer()
+        vc = await self._ensure_voice(ctx)
+        if not vc or not ctx.guild:
+            return
+
+        import aiohttp
+        params: dict[str, str | int] = {
+            "limit": 15,
+            "order": "clickcount",
+            "reverse": "true",
+            "hidebroken": "true",
+        }
+        if query and query.strip():
+            params["name"] = query.strip()
+
+        stations: list[dict] = []
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8.0)) as session:
+                async with session.get(
+                    "https://de1.api.radio-browser.info/json/stations/search",
+                    params=params,
+                    headers={"User-Agent": "KROVEX-Bot/2.0"},
+                ) as resp:
+                    if resp.status == 200:
+                        raw = await resp.json()
+                        if isinstance(raw, list):
+                            stations = [s for s in raw if s.get("url_resolved") or s.get("url")]
+        except Exception as err:
+            logger.warning("Radio station lookup failed: %s", err)
+
+        if not stations:
+            await ctx.send_error("No Radio Stations", "Could not fetch live radio stations right now. Try another genre or try again.")
+            return
+
+        view = RadioSelectView(ctx.author.id, stations)
+        embed = EmbedBuilder.base(
+            title="📻 Live Internet Radio",
+            description="Select a live station below to start streaming in voice chat:",
+            color=0x9D4EDD,
+        )
+        msg = await ctx.reply(embed=embed, view=view)
+        await view.wait()
+
+        if not view.selected_station:
+            if msg:
+                try:
+                    await msg.edit(content="⌛ Radio selection timed out.", embed=None, view=None)
+                except Exception:
+                    pass
+            return
+
+        st = view.selected_station
+        stream_url = st.get("url_resolved") or st.get("url")
+        station_name = (st.get("name") or "Live Radio").strip()
+        src = AudioSourceInfo(
+            title=f"📻 {station_name}",
+            url=stream_url,
+            webpage_url=st.get("homepage") or stream_url,
+            duration_seconds=0,
+            uploader=st.get("country") or "Internet Radio",
+            thumbnail_url=st.get("favicon") or None,
+            is_live=True,
+            confidence_score=1.0,
+            source_provider="radio",
+        )
+        player = self._get_player(ctx.guild.id)
+        if ctx.channel and isinstance(ctx.channel, discord.TextChannel):
+            player.text_channel = ctx.channel
+        track = Track(source_info=src, requester_id=ctx.author.id, requester_name=ctx.author.display_name)
+        pos, started = await player.enqueue(track)
+        if started:
+            await ctx.send_success("Radio Tuned In", f"Now streaming **{station_name}** *(Live Radio)*.")
+        else:
+            await ctx.send_success("Radio Enqueued", f"Added **{station_name}** to queue at `#{pos}`.")
+
+    @commands.command(name="radio", aliases=["fm"], help="Browse and stream live internet radio stations.")
+    async def radio_prefix(self, ctx: commands.Context, *, query: Optional[str] = None) -> None:
+        await self._execute_radio(UnifiedContext.from_prefix(ctx), query=query)
+
+    @music.command(name="radio", description="Browse and stream live internet radio stations.")
+    @app_commands.describe(query="Optional station name or genre filter (e.g. lofi, pop, tamil)")
+    async def radio_slash(self, interaction: discord.Interaction, query: Optional[str] = None) -> None:
+        await self._execute_radio(UnifiedContext.from_interaction(interaction), query=query)
 
     async def _execute_musicsettings(self, ctx: UnifiedContext) -> None:
         """Shared logic for viewing music settings."""
