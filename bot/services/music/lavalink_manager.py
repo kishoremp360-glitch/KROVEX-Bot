@@ -50,13 +50,16 @@ class LavalinkManager:
     def get_configured_node_specs(self) -> List[Dict[str, str]]:
         """Return configured private node specs from environment variables."""
         specs: List[Dict[str, str]] = []
-        uri = (os.getenv("LAVALINK_URI") or "").strip()
+        uri = (os.getenv("LAVALINK_URI") or "").strip().rstrip("/")
         host = (os.getenv("LAVALINK_HOST") or "").strip()
         port = (os.getenv("LAVALINK_PORT") or "2333").strip()
         password = (os.getenv("LAVALINK_PASSWORD") or "youshallnotpass").strip()
         secure = _env_truthy("LAVALINK_SECURE", default=False)
 
         if uri:
+            if "://" not in uri:
+                scheme = "https" if (secure or uri.endswith(":443") or ".railway.app" in uri) else "http"
+                uri = f"{scheme}://{uri}"
             specs.append({
                 "uri": uri,
                 "password": password,
@@ -140,19 +143,30 @@ class LavalinkManager:
                         identifier=node_id,
                         uri=spec["uri"],
                         password=spec["password"],
-                        retries=1,
+                        retries=2,
                     )
                     await asyncio.wait_for(
                         wavelink.Pool.connect(nodes=[node], client=bot, cache_capacity=100),
-                        timeout=6.0,
+                        timeout=15.0,
                     )
                     if node.status == wavelink.NodeStatus.CONNECTED:
                         self._last_error = None
                         logger.info("Wavelink connected to Lavalink v4 node '%s' (%s)", node_id, spec["uri"])
                         return True, f"Connected to `{node_id}` ({spec['uri']})"
+                    err_msg = f"status={node.status}"
+                    self._last_error = f"{node_id}: {err_msg}"
+                    logger.warning("Lavalink node '%s' (%s) connection failed: %s", node_id, spec["uri"], err_msg)
+                    try:
+                        await wavelink.Pool.close()
+                    except Exception:
+                        pass
                 except Exception as node_err:
-                    self._last_error = f"{node_id}: {node_err}"
-                    logger.debug("Lavalink node '%s' unavailable: %s", node_id, node_err)
+                    err_msg = str(node_err) or type(node_err).__name__
+                    self._last_error = f"{node_id}: {err_msg}"
+                    if node_id == "krovex-primary":
+                        logger.warning("Lavalink node '%s' (%s) connection failed: %s", node_id, spec["uri"], err_msg)
+                    else:
+                        logger.debug("Lavalink node '%s' unavailable: %s", node_id, err_msg)
                     try:
                         await wavelink.Pool.close()
                     except Exception:
