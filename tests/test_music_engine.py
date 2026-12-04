@@ -757,3 +757,94 @@ def test_lavalink_manager_configured_and_status(monkeypatch):
     assert summary["connected"] is False
 
 
+def test_lavalink_safe_defaults_when_unconfigured(monkeypatch):
+    """Verify LAVALINK_ENABLED and LAVALINK_PUBLIC_FALLBACK default to False when no private node is set."""
+    from bot.services.music.lavalink_manager import LavalinkManager
+
+    monkeypatch.delenv("LAVALINK_URI", raising=False)
+    monkeypatch.delenv("LAVALINK_HOST", raising=False)
+    monkeypatch.delenv("LAVALINK_ENABLED", raising=False)
+    monkeypatch.delenv("LAVALINK_PUBLIC_FALLBACK", raising=False)
+
+    mgr = LavalinkManager()
+    assert mgr.enabled is False
+    assert mgr.use_public_fallback is False
+
+
+@pytest.mark.asyncio
+async def test_guild_backend_lock_and_release(mock_bot):
+    """Verify per-guild backend lock prevents mid-session switching and releases on stop/disconnect."""
+    from bot.cogs.music.cog import Music
+
+    mock_bot.music_service = MusicService(bot=mock_bot)
+    cog = Music(mock_bot)
+
+    cog._guild_backends[12345] = "local"
+    backend = cog._get_backend(None, 12345)
+    assert backend.backend_name == "local"
+
+    cog._release_backend(12345)
+    assert 12345 not in cog._guild_backends
+
+
+@pytest.mark.asyncio
+async def test_lavalink_playback_adapter_parity(mock_bot):
+    """Verify LavalinkPlaybackAdapter supports queue, volume, loop, filters, and embeds."""
+    from bot.services.music.backend import LavalinkPlaybackAdapter
+    from bot.services.music.player import GuildAudioPlayer
+    from bot.services.music.source import AudioFilter, LoopMode
+
+    local_player = GuildAudioPlayer(mock_bot, guild_id=555)
+    wl_player = MagicMock()
+    wl_player.playing = True
+    wl_player.paused = False
+    wl_player.volume = 100
+    wl_player.position = 15000
+    wl_player.current = MagicMock(title="Test Song", uri="https://example.com", author="Artist", length=180000)
+    wl_player.queue = [MagicMock(title="Next Song"), MagicMock(title="Third Song")]
+    wl_player.pause = AsyncMock()
+    wl_player.skip = AsyncMock()
+    wl_player.set_volume = AsyncMock()
+    wl_player.set_filters = AsyncMock()
+
+    adapter = LavalinkPlaybackAdapter(wl_player, local_player)
+    assert adapter.backend_name == "lavalink"
+    assert await adapter.pause() is True
+    wl_player.pause.assert_awaited_with(True)
+    assert await adapter.set_volume(180) == 150
+    wl_player.set_volume.assert_awaited_with(150)
+    assert await adapter.set_loop(LoopMode.TRACK) == LoopMode.TRACK
+    assert await adapter.set_filter(AudioFilter.NIGHTCORE) == AudioFilter.NIGHTCORE
+    wl_player.set_filters.assert_awaited_once()
+    assert "Test Song" in adapter.build_nowplaying_embed().description
+    assert "Lavalink Queue" in adapter.build_queue_embed().title
+
+
+def test_spotify_429_sets_cooldown(monkeypatch):
+    """Verify SpotifyClient handles HTTP 429 Retry-After by setting a cooldown."""
+    import urllib.error
+    from email.message import Message
+    from bot.services.music.spotify_client import SpotifyClient
+
+    client = SpotifyClient(client_id="id", client_secret="secret")
+    monkeypatch.setattr(client, "_get_access_token", lambda: "mock_token")
+
+    headers = Message()
+    headers["Retry-After"] = "12"
+
+    def raise_429(req, timeout=6):
+        raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", headers, None)
+
+    monkeypatch.setattr("urllib.request.urlopen", raise_429)
+    assert client._make_api_request("search?q=test&type=track") is None
+    assert client._rate_limited_until > 0
+
+
+def test_resolver_uses_bounded_executor():
+    """Verify AudioResolver uses a bounded ThreadPoolExecutor (max_workers=4)."""
+    from bot.services.music.resolver import AudioResolver
+
+    resolver = AudioResolver()
+    assert resolver._executor._max_workers == 4
+
+

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -100,6 +101,8 @@ class AudioResolver:
         self.visitor_data = visitor_data
         self._temp_cookie_file: Optional[str] = None
         self._yt_blocked_until: float = 0.0
+        self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="krovex-ytdlp")
+        self._resolve_semaphore: Optional[asyncio.Semaphore] = None
 
         self.ydl_opts: Dict[str, Any] = {
             "format": "bestaudio/best",
@@ -727,12 +730,16 @@ class AudioResolver:
             )
             return direct, [direct]
 
+        if self._resolve_semaphore is None:
+            self._resolve_semaphore = asyncio.Semaphore(4)
+
         try:
             loop = asyncio.get_running_loop()
-            raw_res = await asyncio.wait_for(
-                loop.run_in_executor(None, self._extract_sync, query, False),
-                timeout=timeout,
-            )
+            async with self._resolve_semaphore:
+                raw_res = await asyncio.wait_for(
+                    loop.run_in_executor(self._executor, self._extract_sync, query, False),
+                    timeout=timeout,
+                )
             if isinstance(raw_res, tuple) and len(raw_res) == 2:
                 info, spotify_meta = raw_res
             else:

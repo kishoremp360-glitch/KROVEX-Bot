@@ -14,6 +14,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot.core.context import UnifiedContext
+from bot.services.music.backend import LavalinkPlaybackAdapter, LocalPlaybackAdapter, PlaybackBackend
 from bot.services.music.lavalink_manager import LavalinkManager
 from bot.services.music.lyrics import LyricsService
 from bot.services.music.player import GuildAudioPlayer
@@ -44,6 +45,7 @@ class Music(commands.Cog, name="Music System"):
         self.bot = bot
         self.lavalink = LavalinkManager()
         self._lavalink_task: Optional[asyncio.Task] = None
+        self._guild_backends: dict[int, str] = {}
 
     async def cog_load(self) -> None:
         """Connect Wavelink to configured or public Lavalink v4 nodes in the background."""
@@ -74,6 +76,34 @@ class Music(commands.Cog, name="Music System"):
         if vc is not None and isinstance(vc, wavelink.Player):
             return vc
         return None
+
+    def _get_backend(self, guild: Optional[discord.Guild], guild_id: int) -> PlaybackBackend:
+        """Return the active unified playback adapter for a guild without switching mid-session."""
+        local_player = self._get_player(guild_id)
+        locked = self._guild_backends.get(guild_id)
+        wl_player = self._get_wavelink_player(guild)
+        if locked == "lavalink" and wl_player is not None:
+            return LavalinkPlaybackAdapter(wl_player, local_player)
+        if locked == "local":
+            return LocalPlaybackAdapter(local_player, self.bot.music_service)
+        if wl_player is not None:
+            self._guild_backends[guild_id] = "lavalink"
+            return LavalinkPlaybackAdapter(wl_player, local_player)
+        return LocalPlaybackAdapter(local_player, self.bot.music_service)
+
+    def _release_backend(self, guild_id: int) -> None:
+        self._guild_backends.pop(guild_id, None)
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(
+        self,
+        member: discord.Member,
+        before: discord.VoiceState,
+        after: discord.VoiceState,
+    ) -> None:
+        """Release per-guild backend lock if the bot leaves voice."""
+        if self.bot.user and member.id == self.bot.user.id and before.channel and not after.channel:
+            self._release_backend(member.guild.id)
 
     @commands.Cog.listener()
     async def on_wavelink_track_end(self, payload: Any) -> None:
@@ -190,11 +220,21 @@ class Music(commands.Cog, name="Music System"):
 
         query = query.strip()
 
-        # Route through Lavalink v4 / Wavelink if a node is connected
-        if self.lavalink.is_ready() and wavelink is not None and isinstance(ctx.author, discord.Member) and ctx.author.voice and ctx.author.voice.channel:
+        # Route through Lavalink v4 / Wavelink only if not locked to local backend
+        locked_backend = self._guild_backends.get(ctx.guild.id)
+        if (
+            locked_backend != "local"
+            and self.lavalink.is_ready()
+            and wavelink is not None
+            and isinstance(ctx.author, discord.Member)
+            and ctx.author.voice
+            and ctx.author.voice.channel
+        ):
             handled = await self._execute_lavalink_play(ctx, query, ctx.author.voice.channel)
             if handled:
+                self._guild_backends[ctx.guild.id] = "lavalink"
                 return
+        self._guild_backends.setdefault(ctx.guild.id, "local")
 
         # Check for Spotify playlist or album collections
         if "spotify.com" in query.lower() and ("album" in query.lower() or "playlist" in query.lower()):
@@ -600,11 +640,8 @@ class Music(commands.Cog, name="Music System"):
             await ctx.send_error("Permission Denied", reason)
             return
 
-        await player.stop(clear_queue=True)
-        wl_player = self._get_wavelink_player(ctx.guild)
-        if wl_player:
-            wl_player.queue.clear()
-            await wl_player.stop()
+        await backend.stop(clear_queue=True) if (backend := self._get_backend(ctx.guild, ctx.guild.id)) else None
+        self._release_backend(ctx.guild.id)
         await ctx.send_success("Playback Stopped", "Audio playback stopped and queue has been cleared.")
 
     @commands.command(name="stop", help="Stop playback and clear queue.")
@@ -623,11 +660,9 @@ class Music(commands.Cog, name="Music System"):
             await ctx.send_error("Permission Denied", reason)
             return
 
-        await player.disconnect()
-        wl_player = self._get_wavelink_player(ctx.guild)
-        if wl_player:
-            await wl_player.disconnect()
-        self.bot.music_service.cleanup_guild(ctx.guild.id)
+        backend = self._get_backend(ctx.guild, ctx.guild.id)
+        await backend.disconnect()
+        self._release_backend(ctx.guild.id)
         await ctx.send_success("Disconnected", "Left the voice channel and cleaned up audio player.")
 
     @commands.command(name="disconnect", aliases=["leave", "dc"], help="Disconnect the bot from voice.")
@@ -661,11 +696,12 @@ class Music(commands.Cog, name="Music System"):
         """Display detailed now playing embed with live progress and neon design."""
         player = self._get_player(ctx.guild.id)
         player.sync_state()
-        if not player.current_track:
+        backend = self._get_backend(ctx.guild, ctx.guild.id)
+        if not backend.has_active_track():
             await ctx.send_error("Nothing Playing", "No audio is currently playing in this server.")
             return
 
-        embed = player.build_player_embed()
+        embed = backend.build_nowplaying_embed()
         await ctx.reply(embed=embed)
 
     @commands.command(name="nowplaying", aliases=["np", "current"], help="Show currently playing track.")
@@ -710,13 +746,14 @@ class Music(commands.Cog, name="Music System"):
     async def _execute_queue(self, ctx: UnifiedContext) -> None:
         """Display paginated interactive queue view."""
         player = self._get_player(ctx.guild.id)
-        if not player.current_track and len(player.queue) == 0:
+        backend = self._get_backend(ctx.guild, ctx.guild.id)
+        if not backend.has_active_track() and backend.queue_length() == 0:
             await ctx.send_error("Empty Queue", "The queue is completely empty. Use `/play` to add songs!")
             return
 
-        embed = player.build_queue_embed(page=1)
-        view = PaginatedQueueView(player=player, current_page=1, timeout=60.0)
-        await ctx.reply(embed=embed, view=view if len(player.queue) > 10 else None)
+        embed = backend.build_queue_embed(page=1)
+        view = PaginatedQueueView(player=player, current_page=1, timeout=60.0) if backend.backend_name == "local" and backend.queue_length() > 10 else None
+        await ctx.reply(embed=embed, view=view)
 
     @commands.command(name="queue", aliases=["q"], help="View the current playback queue.")
     async def queue_prefix(self, ctx: commands.Context) -> None:
@@ -734,8 +771,8 @@ class Music(commands.Cog, name="Music System"):
             await ctx.send_error("Permission Denied", reason)
             return
 
-        count = len(player.queue)
-        player.queue.clear()
+        backend = self._get_backend(ctx.guild, ctx.guild.id)
+        count = await backend.clear_queue()
         await ctx.send_success("Queue Cleared", f"Removed `{count}` tracks from the queue.")
 
     @commands.command(name="clear", aliases=["clearqueue", "cq"], help="Clear all queued songs.")
@@ -754,12 +791,12 @@ class Music(commands.Cog, name="Music System"):
             await ctx.send_error("Permission Denied", reason)
             return
 
-        idx = position - 1
-        if 0 <= idx < len(player.queue):
-            removed = player.queue.pop(idx)
-            await ctx.send_success("Track Removed", f"Removed **{removed.title}** from position `#{position}`.")
+        backend = self._get_backend(ctx.guild, ctx.guild.id)
+        removed_title = await backend.remove_track(position)
+        if removed_title is not None:
+            await ctx.send_success("Track Removed", f"Removed **{removed_title}** from position `#{position}`.")
         else:
-            await ctx.send_error("Invalid Position", f"Position `#{position}` is out of range. Current queue size: `{len(player.queue)}`.")
+            await ctx.send_error("Invalid Position", f"Position `#{position}` is out of range. Current queue size: `{backend.queue_length()}`.")
 
     @commands.command(name="remove", aliases=["rm"], help="Remove a song from queue by position.")
     async def remove_prefix(self, ctx: commands.Context, position: int) -> None:
@@ -778,12 +815,13 @@ class Music(commands.Cog, name="Music System"):
             await ctx.send_error("Permission Denied", reason)
             return
 
-        if len(player.queue) < 2:
+        backend = self._get_backend(ctx.guild, ctx.guild.id)
+        if backend.queue_length() < 2:
             await ctx.send_error("Queue Too Small", "Need at least 2 tracks in the queue to shuffle.")
             return
 
-        player.shuffle()
-        await ctx.send_success("Queue Shuffled", f"🔀 Shuffled `{len(player.queue)}` tracks.")
+        count = await backend.shuffle()
+        await ctx.send_success("Queue Shuffled", f"🔀 Shuffled `{count}` tracks.")
 
     @commands.command(name="shuffle", aliases=["sh"], help="Randomly shuffle the playback queue.")
     async def shuffle_prefix(self, ctx: commands.Context) -> None:
@@ -801,27 +839,27 @@ class Music(commands.Cog, name="Music System"):
             await ctx.send_error("Permission Denied", reason)
             return
 
+        backend = self._get_backend(ctx.guild, ctx.guild.id)
         if mode is None:
-            # Cycle through off -> track -> queue -> off
             transitions = {
                 LoopMode.OFF: LoopMode.TRACK,
                 LoopMode.TRACK: LoopMode.QUEUE,
                 LoopMode.QUEUE: LoopMode.OFF,
             }
-            player.set_loop_mode(transitions.get(player.loop_mode, LoopMode.OFF))
+            new_mode = await backend.set_loop(transitions.get(player.loop_mode, LoopMode.OFF))
         else:
             mode_lower = mode.lower().strip()
             if mode_lower in ("off", "none", "disable"):
-                player.set_loop_mode(LoopMode.OFF)
+                new_mode = await backend.set_loop(LoopMode.OFF)
             elif mode_lower in ("track", "song", "current", "1"):
-                player.set_loop_mode(LoopMode.TRACK)
+                new_mode = await backend.set_loop(LoopMode.TRACK)
             elif mode_lower in ("queue", "all"):
-                player.set_loop_mode(LoopMode.QUEUE)
+                new_mode = await backend.set_loop(LoopMode.QUEUE)
             else:
                 await ctx.send_error("Invalid Mode", "Valid loop modes are: `off`, `track`, `queue`.")
                 return
 
-        await ctx.send_success("Loop Mode Updated", f"Loop mode set to: **`{player.loop_mode.value.upper()}`**")
+        await ctx.send_success("Loop Mode Updated", f"Loop mode set to: **`{new_mode.value.upper()}`**")
 
     @commands.command(name="loop", aliases=["repeat"], help="Toggle loop mode (off, track, queue).")
     async def loop_prefix(self, ctx: commands.Context, mode: Optional[str] = None) -> None:
@@ -844,13 +882,12 @@ class Music(commands.Cog, name="Music System"):
             await ctx.send_error("Permission Denied", reason)
             return
 
-        if position < 1 or position > len(player.queue):
-            await ctx.send_error("Out of Range", f"Position `#{position}` is out of range (`1 - {len(player.queue)}`).")
+        backend = self._get_backend(ctx.guild, ctx.guild.id)
+        if position < 1 or position > backend.queue_length():
+            await ctx.send_error("Out of Range", f"Position `#{position}` is out of range (`1 - {backend.queue_length()}`).")
             return
 
-        # Pop all tracks prior to target position
-        del player.queue[:position - 1]
-        await player.skip()
+        await backend.skipto(position)
         await ctx.send_success("Skipped To", f"Skipped directly to track `#{position}`.")
 
     @commands.command(name="skipto", aliases=["jump"], help="Skip directly to a track in queue.")
@@ -924,7 +961,8 @@ class Music(commands.Cog, name="Music System"):
             return
 
         await ctx.defer()
-        await player.set_filter(audio_filter)
+        backend = self._get_backend(ctx.guild, ctx.guild.id)
+        await backend.set_filter(audio_filter)
         name = audio_filter.value.upper()
         if audio_filter == AudioFilter.OFF:
             await ctx.send_success("Filter Reset", "All audio filters have been removed. Normal playback resumed.")

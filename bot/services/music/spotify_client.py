@@ -33,6 +33,7 @@ class SpotifyClient:
 
         self._token: Optional[str] = None
         self._token_expires_at: float = 0.0
+        self._rate_limited_until: float = 0.0
 
     @property
     def is_configured(self) -> bool:
@@ -79,26 +80,45 @@ class SpotifyClient:
         return None
 
     def _make_api_request(self, endpoint: str) -> Optional[Dict[str, Any]]:
-        """Make an authenticated GET request to the Spotify Web API."""
+        """Make an authenticated GET request to the Spotify Web API with 429 Retry-After handling."""
+        if time.time() < self._rate_limited_until:
+            return None
+
         token = self._get_access_token()
         if not token:
             return None
 
         url = f"https://api.spotify.com/v1/{endpoint.lstrip('/')}"
-        req = urllib.request.Request(
-            url,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "User-Agent": "KROVEX-DiscordBot/1.0",
-            },
-        )
-
-        try:
-            with urllib.request.urlopen(req, timeout=6) as resp:
-                if resp.status == 200:
-                    return json.loads(resp.read().decode("utf-8"))
-        except Exception as err:
-            logger.warning("Spotify API request failed for endpoint '%s': %s", endpoint, err)
+        for attempt in range(2):
+            req = urllib.request.Request(
+                url,
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "User-Agent": "KROVEX-DiscordBot/1.0",
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=6) as resp:
+                    if resp.status == 200:
+                        return json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as http_err:
+                if http_err.code == 429:
+                    retry_hdr = http_err.headers.get("Retry-After") if http_err.headers else None
+                    try:
+                        retry_after = float(retry_hdr) if retry_hdr else 2.0
+                    except ValueError:
+                        retry_after = 2.0
+                    if retry_after <= 3.0 and attempt == 0:
+                        time.sleep(max(0.5, retry_after))
+                        continue
+                    self._rate_limited_until = time.time() + min(max(retry_after, 5.0), 60.0)
+                    logger.warning("Spotify API rate-limited (429) for '%s'; cooling down for %.1fs.", endpoint, min(max(retry_after, 5.0), 60.0))
+                    return None
+                logger.warning("Spotify API request failed for endpoint '%s': %s", endpoint, http_err)
+                return None
+            except Exception as err:
+                logger.warning("Spotify API request failed for endpoint '%s': %s", endpoint, err)
+                return None
 
         return None
 

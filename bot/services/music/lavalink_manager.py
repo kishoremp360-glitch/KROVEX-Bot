@@ -41,8 +41,9 @@ class LavalinkManager:
     """Manages Wavelink v3 connections to private and/or public Lavalink v4 nodes."""
 
     def __init__(self) -> None:
-        self.enabled: bool = HAS_WAVELINK and _env_truthy("LAVALINK_ENABLED", default=True)
-        self.use_public_fallback: bool = _env_truthy("LAVALINK_PUBLIC_FALLBACK", default=True)
+        has_private = bool((os.getenv("LAVALINK_URI") or "").strip() or (os.getenv("LAVALINK_HOST") or "").strip())
+        self.enabled: bool = HAS_WAVELINK and _env_truthy("LAVALINK_ENABLED", default=has_private)
+        self.use_public_fallback: bool = _env_truthy("LAVALINK_PUBLIC_FALLBACK", default=False)
         self._connecting: bool = False
         self._last_error: Optional[str] = None
 
