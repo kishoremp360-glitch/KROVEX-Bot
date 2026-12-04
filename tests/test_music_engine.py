@@ -627,7 +627,7 @@ async def test_playlist_name_autocomplete(mock_bot):
 
 
 def test_ffmpeg_before_options_quotes_user_agent(monkeypatch):
-    """Verify DeathAudioSource.create_stream quotes User-Agent so shlex.split does not break FFmpeg args."""
+    """Verify DeathAudioSource.create_stream uses clean FFmpeg reconnect before_options."""
     import shlex
     import discord
     from bot.services.music.source import DeathAudioSource
@@ -648,8 +648,7 @@ def test_ffmpeg_before_options_quotes_user_agent(monkeypatch):
     DeathAudioSource.create_stream("https://example.com/audio.mp3")
 
     tokens = shlex.split(captured["before_options"])
-    assert tokens[0] == "-user_agent"
-    assert "Mozilla/5.0" in tokens[1] and "(Windows" in tokens[1]
+    assert tokens == ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
 
 
 def test_soundcloud_fallback_ranks_original_above_remix(monkeypatch):

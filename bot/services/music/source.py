@@ -192,16 +192,12 @@ class DeathAudioSource(discord.PCMVolumeTransformer):
         # Find ffmpeg executable (system PATH or imageio-ffmpeg fallback)
         ffmpeg_bin = resolve_ffmpeg_executable() or "ffmpeg"
 
-        # Standard browser User-Agent so streaming CDNs (SoundCloud, YouTube, Audius) do not block FFmpeg
-        ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        # Clean FFmpeg reconnect options (aligned with Ryuz-V/Discord-Bot-Music, MIT License)
         before_opts = [
-            "-user_agent", f'"{ua}"',
             "-reconnect", "1",
+            "-reconnect_streamed", "1",
             "-reconnect_delay_max", "5",
         ]
-        # Only add reconnect_streamed if not an HLS playlist (m3u8), where it can cause socket errors
-        if ".m3u8" not in stream_url.lower():
-            before_opts.extend(["-reconnect_streamed", "1"])
 
         if start_offset > 0:
             before_opts.extend(["-ss", f"{start_offset:.2f}"])
