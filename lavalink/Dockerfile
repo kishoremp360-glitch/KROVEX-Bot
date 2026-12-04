@@ -9,4 +9,4 @@ EXPOSE 2333
 # Support cloud platforms (Render/Railway) that inject $PORT
 ENV SERVER_PORT=2333
 
-CMD ["java", "-Xmx512m", "-jar", "Lavalink.jar"]
+CMD ["java", "-Xmx384m", "-XX:+UseSerialGC", "-jar", "Lavalink.jar"]
