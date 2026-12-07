@@ -18,6 +18,7 @@ from bot.cogs.vault.cog import VaultCog, get_or_create_vault_key
 
 def test_vault_key_generation(tmp_path: Path, monkeypatch):
     test_key_file = tmp_path / ".vault_key"
+    monkeypatch.delenv("VAULT_ENCRYPTION_KEY", raising=False)
     monkeypatch.setattr("bot.cogs.vault.cog.KEY_FILE", test_key_file)
     
     key = get_or_create_vault_key()

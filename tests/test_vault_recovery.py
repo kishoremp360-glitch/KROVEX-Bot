@@ -1016,11 +1016,12 @@ def test_corrupted_sqlite_fails_local_check(test_env):
 
 
 @pytest.mark.asyncio
-async def test_missing_key_fails_closed_when_remote_backups_exist(test_env):
+async def test_missing_key_fails_closed_when_remote_backups_exist(test_env, monkeypatch):
     """TC 42: Missing key when remote backups exist raises DisasterRecoveryBlockedError."""
     target_db = test_env["target_db"]
     assert not target_db.exists()
 
+    monkeypatch.delenv("VAULT_ENCRYPTION_KEY", raising=False)
     test_env["config"].vault_encryption_key = None
     if test_env["key_file"].exists():
         test_env["key_file"].unlink()

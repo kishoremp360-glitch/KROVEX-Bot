@@ -948,6 +948,53 @@ class VaultCog(commands.Cog, name="vault"):
         except Exception as e:
             await ctx.send(f"❌ **Verification Error:** Could not read `{db_path.name}`: {e}")
 
+    @vault_group.command(name="snapshot")
+    async def vault_snapshot_cmd(self, ctx: commands.Context) -> None:
+        """Capture and store a SHA-256 verified guild structure snapshot (roles & channels)."""
+        if not self._is_owner(ctx.author.id):
+            await self._send_unauthorized(ctx)
+            return
+        if not ctx.guild or not getattr(self.bot, "db", None):
+            await ctx.send("❌ Must be run inside a server with database connected.")
+            return
+        from bot.services.security_service import capture_guild_structure_snapshot
+        snap = capture_guild_structure_snapshot(ctx.guild)
+        await self.bot.db.execute(
+            "INSERT INTO guild_structure_snapshots (guild_id, created_by, snapshot_json, sha256) VALUES (?, ?, ?, ?)",
+            (ctx.guild.id, ctx.author.id, json.dumps(snap), snap["sha256"]),
+        )
+        await ctx.send(
+            f"✅ **Guild Structure Snapshot Saved**\n"
+            f"• Roles: `{len(snap['roles'])}` • Channels: `{len(snap['channels'])}`\n"
+            f"• SHA-256: `{snap['sha256'][:16]}...`"
+        )
+
+    @vault_group.command(name="diff")
+    async def vault_diff_cmd(self, ctx: commands.Context) -> None:
+        """Preview differences between live guild structure and the latest Vault snapshot."""
+        if not self._is_owner(ctx.author.id):
+            await self._send_unauthorized(ctx)
+            return
+        if not ctx.guild or not getattr(self.bot, "db", None):
+            await ctx.send("❌ Must be run inside a server with database connected.")
+            return
+        row = await self.bot.db.fetchone(
+            "SELECT snapshot_json, created_at, sha256 FROM guild_structure_snapshots WHERE guild_id = ? ORDER BY id DESC LIMIT 1",
+            (ctx.guild.id,),
+        )
+        if not row:
+            await ctx.send("ℹ️ No guild structure snapshot found. Run `!vault snapshot` first.")
+            return
+        from bot.services.security_service import diff_guild_structure
+        snap = json.loads(row["snapshot_json"])
+        diff = diff_guild_structure(ctx.guild, snap)
+        await ctx.send(
+            f"🔍 **Guild Structure Diff** (snapshot `{row['sha256'][:12]}...` at `{row['created_at']}`)\n"
+            f"• Missing Roles: `{len(diff['missing_roles'])}` ({', '.join(diff['missing_roles'][:10]) or 'none'})\n"
+            f"• Missing Channels: `{len(diff['missing_channels'])}` ({', '.join(diff['missing_channels'][:10]) or 'none'})\n"
+            f"• Modified Role Perms: `{len(diff['modified_roles'])}` ({', '.join(diff['modified_roles'][:10]) or 'none'})"
+        )
+
 
 async def setup(bot: "DeathBot") -> None:
     """Register VaultCog extension with the bot."""
