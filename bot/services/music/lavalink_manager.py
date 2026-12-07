@@ -149,6 +149,10 @@ class LavalinkManager:
                         wavelink.Pool.connect(nodes=[node], client=bot, cache_capacity=100),
                         timeout=15.0,
                     )
+                    for _ in range(40):
+                        if node.status != wavelink.NodeStatus.CONNECTING:
+                            break
+                        await asyncio.sleep(0.25)
                     if node.status == wavelink.NodeStatus.CONNECTED:
                         self._last_error = None
                         logger.info("Wavelink connected to Lavalink v4 node '%s' (%s)", node_id, spec["uri"])
