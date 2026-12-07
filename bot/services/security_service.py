@@ -284,15 +284,30 @@ class SecurityService(commands.Cog):
             self._expiry_task.cancel()
 
     async def _lockdown_expiry_loop(self) -> None:
-        """Periodically lift expired automatic raid lockdowns safely."""
+        """Periodically lift expired automatic raid lockdowns and sweep stale memory trackers."""
         while True:
             try:
                 await asyncio.sleep(30)
                 await self.process_expired_lockdowns()
+                self._sweep_stale_trackers()
             except asyncio.CancelledError:
                 break
             except Exception as err:
                 logger.debug("Lockdown expiry check error: %s", err)
+
+    def _sweep_stale_trackers(self, max_age_seconds: int = 3600) -> int:
+        """Evict idle guild/action-log entries older than max_age_seconds to bound memory."""
+        cutoff = datetime.now(timezone.utc) - timedelta(seconds=max_age_seconds)
+        removed = 0
+        for gid in list(self._action_log.keys()):
+            before_len = len(self._action_log[gid])
+            kept = [e for e in self._action_log[gid] if e[2] > cutoff]
+            removed += before_len - len(kept)
+            if kept:
+                self._action_log[gid] = kept
+            else:
+                del self._action_log[gid]
+        return removed
 
     async def process_expired_lockdowns(self) -> int:
         """Restore guilds whose lockdown_auto_unlock_at timestamp has passed."""
@@ -878,8 +893,46 @@ class SecurityService(commands.Cog):
         guild = after.guild
         if not hasattr(self.bot, "security_repo"):
             return
-        before_ids = {r.id for r in getattr(before, "roles", [])}
-        added_roles = [r for r in getattr(after, "roles", []) if r.id not in before_ids]
+
+        # Quarantine Anti-Bypass Guard: re-apply quarantine if removed by non-whitelisted actor
+        before_roles = getattr(before, "roles", []) or []
+        after_roles = getattr(after, "roles", []) or []
+        before_ids = {r.id for r in before_roles}
+        after_ids = {r.id for r in after_roles}
+        removed_quarantine = [
+            r for r in before_roles
+            if r.id not in after_ids and getattr(r, "name", "") == QUARANTINE_ROLE_NAME
+        ]
+        if removed_quarantine:
+            settings = await self.bot.security_repo.get_or_create_settings(guild.id)
+            if settings.get("enabled"):
+                actor_id, _ = await self._resolve_audit_actor(
+                    guild, discord.AuditLogAction.member_role_update, target_id=after.id
+                )
+                bot_uid = getattr(getattr(self.bot, "user", None), "id", None)
+                if actor_id is not None and actor_id != bot_uid:
+                    whitelist_raw = settings.get("whitelist_users", "[]")
+                    roles_raw = settings.get("whitelist_roles", "[]")
+                    actor_member = guild.get_member(actor_id)
+                    if not self._is_whitelisted(actor_id, guild, whitelist_raw, roles_raw, member=actor_member):
+                        try:
+                            await after.add_roles(
+                                removed_quarantine[0],
+                                reason="KROVEX Security: Blocked unauthorized quarantine removal",
+                            )
+                        except Exception:
+                            pass
+                        await self.bot.security_repo.log_incident(
+                            guild.id,
+                            actor_id,
+                            "quarantine_bypass_attempt",
+                            f"Unauthorized quarantine removal for {after}",
+                            "quarantine_reapplied",
+                            target_id=after.id,
+                            severity="high",
+                        )
+
+        added_roles = [r for r in after_roles if r.id not in before_ids]
         dangerous_roles = [
             r for r in added_roles
             if any(getattr(r.permissions, p, False) for p in DANGEROUS_PERMISSIONS if p != "mention_everyone")

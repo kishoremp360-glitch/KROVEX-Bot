@@ -46,6 +46,30 @@ class AutoModService(commands.Cog):
         self._settings_cache.pop(guild_id, None)
         self._rules_cache.pop(guild_id, None)
 
+    def _sweep_stale_trackers(self, max_age_seconds: int = 300) -> None:
+        """Remove stale user/guild flood and duplicate tracking entries to bound memory."""
+        cutoff = datetime.now(timezone.utc) - timedelta(seconds=max_age_seconds)
+        for gid in list(self._flood_tracker.keys()):
+            users = self._flood_tracker[gid]
+            for uid in list(users.keys()):
+                kept = [ts for ts in users[uid] if ts > cutoff]
+                if kept:
+                    users[uid] = kept
+                else:
+                    del users[uid]
+            if not users:
+                del self._flood_tracker[gid]
+        for gid in list(self._duplicate_tracker.keys()):
+            users = self._duplicate_tracker[gid]
+            for uid in list(users.keys()):
+                kept = [(txt, ts) for (txt, ts) in users[uid] if ts > cutoff]
+                if kept:
+                    users[uid] = kept
+                else:
+                    del users[uid]
+            if not users:
+                del self._duplicate_tracker[gid]
+
     async def cog_load(self) -> None:
         """Asynchronously initialize and update threat intelligence feeds on startup."""
         if hasattr(self.threat_service, "update_feed_async"):
@@ -337,6 +361,8 @@ class AutoModService(commands.Cog):
 
         # 8. Flood filter
         if check_flood:
+            if len(self._flood_tracker) > 50 or len(self._duplicate_tracker) > 50:
+                self._sweep_stale_trackers()
             flood_interval = settings.get("flood_interval_seconds", 1.0)
             self._flood_tracker[guild_id][user_id].append(datetime.now(timezone.utc))
             cutoff = datetime.now(timezone.utc) - timedelta(seconds=flood_interval * 5)

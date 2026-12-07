@@ -666,3 +666,43 @@ async def test_p2_impersonation_snapshot_dashboard_and_mod_commands(mock_bot):
     })
     await mod_cog._execute_case(ctx, 7)
     ctx.reply.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_quarantine_antibypass_and_stale_tracker_sweep(mock_bot):
+    """Verify unauthorized quarantine role removal is re-applied and stale trackers are swept."""
+    from bot.services.security_service import QUARANTINE_ROLE_NAME
+
+    mock_bot.security_repo.get_or_create_settings = AsyncMock(return_value={
+        "enabled": 1, "anti_nuke": 1, "whitelist_users": [123456], "whitelist_roles": [],
+    })
+    mock_bot.security_repo.log_incident = AsyncMock()
+    service = SecurityService(mock_bot)
+
+    q_role = MagicMock(spec=discord.Role, id=9001)
+    q_role.name = QUARANTINE_ROLE_NAME
+
+    guild = MagicMock(id=4444, owner_id=9999)
+    guild.get_member = MagicMock(return_value=None)
+
+    before_m = MagicMock(spec=discord.Member, id=5555, roles=[q_role])
+    after_m = MagicMock(spec=discord.Member, id=5555, guild=guild, roles=[])
+    after_m.add_roles = AsyncMock()
+
+    # Non-whitelisted actor removes quarantine -> must re-apply and log incident
+    guild.audit_logs = _async_audit_iter([_make_audit_entry(actor_id=7777, target_id=5555, age_seconds=1)])
+    await service.on_member_update(before_m, after_m)
+    after_m.add_roles.assert_awaited_once()
+    assert mock_bot.security_repo.log_incident.call_args[0][2] == "quarantine_bypass_attempt"
+
+    # Whitelisted actor (123456) removes quarantine -> allowed
+    after_m.add_roles.reset_mock()
+    guild.audit_logs = _async_audit_iter([_make_audit_entry(actor_id=123456, target_id=5555, age_seconds=1)])
+    await service.on_member_update(before_m, after_m)
+    after_m.add_roles.assert_not_called()
+
+    # Stale tracker sweep evicts entries older than max_age_seconds
+    service._action_log[4444].append((5555, "join", datetime.now(timezone.utc) - timedelta(hours=2)))
+    removed = service._sweep_stale_trackers(max_age_seconds=3600)
+    assert removed == 1
+    assert 4444 not in service._action_log
