@@ -594,3 +594,75 @@ async def test_homoglyph_phishing_and_automod_duplicate_attachment(mock_bot):
         await am.on_message(dup)
     dup.delete.assert_awaited_once()
     dup.author.timeout.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_p2_impersonation_snapshot_dashboard_and_mod_commands(mock_bot):
+    """Verify P2 anti-impersonation, guild structure snapshot/diff, dashboard router, and moderation commands."""
+    from bot.services.security_service import (
+        is_impersonation_lookalike,
+        capture_guild_structure_snapshot,
+        diff_guild_structure,
+    )
+    from bot.dashboard.router import DashboardAPI
+    from bot.cogs.moderation.cog import Moderation
+
+    # 1. Anti-impersonation homoglyph detection
+    assert is_impersonation_lookalike("Кrоvех", "Krovex") is True  # Cyrillic К, о, е, х
+    assert is_impersonation_lookalike("RegularUser", "Krovex") is False
+
+    # 2. Guild structure snapshot & diff
+    role1 = MagicMock(id=10, position=2, permissions=discord.Permissions(kick_members=True))
+    role1.name = "Mod"
+    role1.is_default = lambda: False
+    ch1 = MagicMock(id=20, type="text", position=0)
+    ch1.name = "general"
+    guild = MagicMock(id=555, roles=[role1], channels=[ch1])
+    guild.name = "Test Guild"
+    snap = capture_guild_structure_snapshot(guild)
+    assert snap["sha256"]
+    assert diff_guild_structure(guild, snap) == {
+        "missing_roles": [],
+        "missing_channels": [],
+        "modified_roles": [],
+    }
+    # Simulate deleted channel + escalated role permission
+    role1_escalated = MagicMock(id=10, position=2, permissions=discord.Permissions(administrator=True))
+    role1_escalated.name = "Mod"
+    role1_escalated.is_default = lambda: False
+    guild_after = MagicMock(id=555, roles=[role1_escalated], channels=[])
+    guild_after.name = "Test Guild"
+    diff = diff_guild_structure(guild_after, snap)
+    assert diff["missing_channels"] == ["general"]
+    assert diff["modified_roles"] == ["Mod"]
+
+    # 3. DashboardAPI.get_security_dashboard_data
+    mock_bot.db.fetchall = AsyncMock(return_value=[])
+    router = DashboardAPI(mock_bot)
+    dash = await router.get_security_dashboard_data(555)
+    assert dash["guild_id"] == 555
+    assert dash["theme"]["primary"] == "#8B5CF6"
+    assert dash["theme"]["secondary"] == "#22D3EE"
+
+    # 4. Moderation /case and /softban
+    mod_cog = Moderation(mock_bot)
+    ctx = _make_admin_ctx()
+    ctx.guild.me = MagicMock(top_role=MagicMock(position=10))
+    ctx.guild.unban = AsyncMock()
+    ctx.author.top_role = MagicMock(position=9)
+    ctx.author.id = 999
+    target = MagicMock(spec=discord.Member, id=4444, top_role=MagicMock(position=1))
+    target.ban = AsyncMock()
+    mock_bot.moderation_repo = MagicMock()
+    mock_bot.moderation_repo.add_case = AsyncMock()
+    await mod_cog._execute_softban(ctx, target, "Spam cleanup", delete_days=2)
+    target.ban.assert_awaited_once()
+    ctx.guild.unban.assert_awaited_once()
+    ctx.send_success.assert_awaited_once()
+
+    mock_bot.db.fetchone = AsyncMock(return_value={
+        "case_id": 7, "user_id": 4444, "moderator_id": 999,
+        "action": "SOFTBAN", "reason": "Spam cleanup", "created_at": "2026-12-07",
+    })
+    await mod_cog._execute_case(ctx, 7)
+    ctx.reply.assert_awaited_once()

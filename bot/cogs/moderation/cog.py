@@ -658,6 +658,147 @@ class Moderation(commands.Cog, name="Moderation"):
     async def slowmode_slash(self, interaction: discord.Interaction, seconds: int) -> None:
         await self._execute_slowmode(UnifiedContext.from_interaction(interaction), seconds)
 
+    # ─── SOFTBAN ────────────────────────────────────────────────────────────
+
+    async def _execute_softban(
+        self, ctx: UnifiedContext, target: discord.Member, reason: str, delete_days: int = 1
+    ) -> None:
+        if not ctx.guild:
+            return
+        author = ctx.author
+        err = self._check_hierarchy(author, ctx.guild.me, target)
+        if err:
+            await ctx.send_error("Action Denied", err)
+            return
+        days = max(1, min(7, delete_days))
+        try:
+            await target.ban(reason=f"Softban by {author}: {reason}", delete_message_days=days)
+            await ctx.guild.unban(target, reason=f"Softban release by {author}: {reason}")
+            if self.bot.moderation_repo:
+                await self.bot.moderation_repo.add_case(ModerationLog(
+                    guild_id=ctx.guild.id,
+                    case_id=0,
+                    user_id=target.id,
+                    moderator_id=author.id,
+                    action="SOFTBAN",
+                    reason=reason,
+                ))
+            await ctx.send_success(
+                f"{KrovexEmoji.MODERATION} Member Softbanned",
+                f"**{target}** (`{target.id}`) was softbanned (purged {days}d of messages) and unbanned.\n• **Reason:** {reason}",
+            )
+        except Exception as exc:
+            await ctx.send_error("Softban Failed", str(exc))
+
+    @commands.command(name="softban", help="Ban and immediately unban a member to purge their recent messages.")
+    @commands.has_permissions(ban_members=True)
+    async def softban_prefix(self, ctx: commands.Context, member: discord.Member, *, reason: str = "No reason provided") -> None:
+        await self._execute_softban(UnifiedContext.from_prefix(ctx), member, reason)
+
+    @app_commands.command(name="softban", description="Ban and unban a member to purge their recent messages.")
+    @app_commands.describe(member="Member to softban", reason="Reason for softban", delete_days="Days of messages to delete (1-7)")
+    @app_commands.default_permissions(ban_members=True)
+    async def softban_slash(
+        self, interaction: discord.Interaction, member: discord.Member, reason: str = "No reason provided", delete_days: int = 1
+    ) -> None:
+        await self._execute_softban(UnifiedContext.from_interaction(interaction), member, reason, delete_days)
+
+    # ─── CASE / MODHISTORY / MODSTATS ──────────────────────────────────────
+
+    async def _execute_case(self, ctx: UnifiedContext, case_id: int) -> None:
+        if not ctx.guild or not getattr(self.bot, "db", None):
+            return
+        row = await self.bot.db.fetchone(
+            "SELECT * FROM moderation_logs WHERE guild_id = ? AND case_id = ?",
+            (ctx.guild.id, case_id),
+        )
+        if not row:
+            await ctx.send_error("Case Not Found", f"No moderation case `#{case_id}` found in this server.")
+            return
+        embed = EmbedBuilder.info(
+            title=f"{KrovexEmoji.MODERATION} Case #{row['case_id']} • {row['action']}",
+            description=(
+                f"• **Target:** <@{row['user_id']}> (`{row['user_id']}`)\n"
+                f"• **Moderator:** <@{row['moderator_id']}> (`{row['moderator_id']}`)\n"
+                f"• **Reason:** {row['reason']}\n"
+                f"• **Timestamp:** {row['created_at']}"
+            ),
+        )
+        await ctx.reply(embed=embed)
+
+    @commands.command(name="case", help="Inspect a moderation case by ID.")
+    @commands.has_permissions(manage_messages=True)
+    async def case_prefix(self, ctx: commands.Context, case_id: int) -> None:
+        await self._execute_case(UnifiedContext.from_prefix(ctx), case_id)
+
+    @app_commands.command(name="case", description="Inspect a moderation case by ID.")
+    @app_commands.describe(case_id="Moderation case ID")
+    @app_commands.default_permissions(manage_messages=True)
+    async def case_slash(self, interaction: discord.Interaction, case_id: int) -> None:
+        await self._execute_case(UnifiedContext.from_interaction(interaction), case_id)
+
+    async def _execute_modhistory(self, ctx: UnifiedContext, target: discord.Member) -> None:
+        if not ctx.guild or not getattr(self.bot, "db", None):
+            return
+        rows = await self.bot.db.fetchall(
+            "SELECT case_id, action, reason, moderator_id, created_at FROM moderation_logs WHERE guild_id = ? AND user_id = ? ORDER BY case_id DESC LIMIT 10",
+            (ctx.guild.id, target.id),
+        )
+        if not rows:
+            await ctx.send_info("Clean History", f"{target.mention} has no recorded moderation cases.")
+            return
+        lines = [
+            f"`#{r['case_id']}` **{r['action']}** — {r['reason']} (by <@{r['moderator_id']}>)"
+            for r in rows
+        ]
+        embed = EmbedBuilder.info(
+            title=f"{KrovexEmoji.MODERATION} Moderation History • {target}",
+            description="\n".join(lines),
+        )
+        await ctx.reply(embed=embed)
+
+    @commands.command(name="modhistory", help="View recent moderation cases for a member.")
+    @commands.has_permissions(manage_messages=True)
+    async def modhistory_prefix(self, ctx: commands.Context, member: discord.Member) -> None:
+        await self._execute_modhistory(UnifiedContext.from_prefix(ctx), member)
+
+    @app_commands.command(name="modhistory", description="View recent moderation cases for a member.")
+    @app_commands.describe(member="Target member")
+    @app_commands.default_permissions(manage_messages=True)
+    async def modhistory_slash(self, interaction: discord.Interaction, member: discord.Member) -> None:
+        await self._execute_modhistory(UnifiedContext.from_interaction(interaction), member)
+
+    async def _execute_modstats(self, ctx: UnifiedContext, moderator: Optional[discord.Member] = None) -> None:
+        if not ctx.guild or not getattr(self.bot, "db", None):
+            return
+        mod = moderator or ctx.author
+        rows = await self.bot.db.fetchall(
+            "SELECT action, COUNT(*) as cnt FROM moderation_logs WHERE guild_id = ? AND moderator_id = ? GROUP BY action",
+            (ctx.guild.id, mod.id),
+        )
+        if not rows:
+            await ctx.send_info("Moderator Stats", f"{mod.mention} has 0 logged moderation actions in this server.")
+            return
+        summary = "\n".join(f"• **{r['action']}:** `{r['cnt']}`" for r in rows)
+        embed = EmbedBuilder.info(
+            title=f"{KrovexEmoji.MODERATION} Moderator Statistics • {mod}",
+            description=summary,
+        )
+        await ctx.reply(embed=embed)
+
+    @commands.command(name="modstats", help="View moderation action statistics for a moderator.")
+    @commands.has_permissions(manage_messages=True)
+    async def modstats_prefix(self, ctx: commands.Context, moderator: Optional[discord.Member] = None) -> None:
+        await self._execute_modstats(UnifiedContext.from_prefix(ctx), moderator)
+
+    @app_commands.command(name="modstats", description="View moderation action statistics for a moderator.")
+    @app_commands.describe(moderator="Moderator to inspect (defaults to you)")
+    @app_commands.default_permissions(manage_messages=True)
+    async def modstats_slash(
+        self, interaction: discord.Interaction, moderator: Optional[discord.Member] = None
+    ) -> None:
+        await self._execute_modstats(UnifiedContext.from_interaction(interaction), moderator)
+
 
 async def setup(bot: DeathBot) -> None:
     """Setup hook to register cog."""

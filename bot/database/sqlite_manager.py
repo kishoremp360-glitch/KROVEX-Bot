@@ -1129,6 +1129,16 @@ CREATE TABLE IF NOT EXISTS lockdown_channel_backups (
     locked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (guild_id, channel_id)
 );
+
+-- Guild Structure Snapshots (Roles, Channels & Overwrites for Anti-Nuke Preview/Restore)
+CREATE TABLE IF NOT EXISTS guild_structure_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    created_by INTEGER NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 
@@ -1217,6 +1227,10 @@ class SQLiteDatabaseManager:
             ("security_incidents", "evidence_ref", "TEXT"),
             ("security_incidents", "execution_result", "TEXT NOT NULL DEFAULT 'ok'"),
             ("security_incidents", "recovery_status", "TEXT NOT NULL DEFAULT 'none'"),
+            ("moderation_logs", "evidence_url", "TEXT"),
+            ("moderation_logs", "expires_at", "TEXT"),
+            ("moderation_logs", "reversed_by", "INTEGER"),
+            ("moderation_logs", "reversal_reason", "TEXT"),
         ]
         for tbl, col, col_def in alter_stmts:
             try:

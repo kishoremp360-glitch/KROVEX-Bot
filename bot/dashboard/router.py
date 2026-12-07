@@ -101,3 +101,40 @@ class DashboardAPI:
         top_players = await self.bot.minigame_repo.get_leaderboard(guild_id, limit=5)
         return {"settings": settings, "leaderboard": top_players}
 
+    async def get_security_dashboard_data(self, guild_id: int) -> Dict[str, Any]:
+        """Fetch guild-isolated security status, incidents, moderation cases, and automod violations."""
+        if not getattr(self.bot, "security_repo", None):
+            return {"error": "Repository unavailable"}
+        settings = await self.bot.security_repo.get_settings(guild_id)
+        incidents = await self.bot.security_repo.get_recent_incidents(guild_id, limit=25)
+        trusted_users = await self.bot.security_repo.get_trusted_users(guild_id)
+        automod_violations: List[Dict[str, Any]] = []
+        recent_cases: List[Dict[str, Any]] = []
+        db = getattr(self.bot, "db", None)
+        if db is not None:
+            try:
+                automod_violations = await db.fetchall(
+                    "SELECT * FROM automod_violations WHERE guild_id = ? ORDER BY timestamp DESC LIMIT 25",
+                    (guild_id,),
+                ) or []
+                recent_cases = await db.fetchall(
+                    "SELECT * FROM moderation_logs WHERE guild_id = ? ORDER BY case_id DESC LIMIT 25",
+                    (guild_id,),
+                ) or []
+            except Exception:
+                pass
+        return {
+            "guild_id": int(guild_id),
+            "theme": {
+                "primary": "#8B5CF6",
+                "secondary": "#22D3EE",
+                "success": "#22C55E",
+                "error": "#EF4444",
+            },
+            "settings": settings,
+            "trusted_users": trusted_users,
+            "incidents": incidents,
+            "automod_violations": automod_violations,
+            "moderation_cases": recent_cases,
+        }
+

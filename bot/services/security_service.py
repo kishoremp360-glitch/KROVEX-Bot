@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import re
+import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
@@ -90,6 +92,84 @@ def compute_join_risk_score(
         signals.append(f"raid_burst({join_count}/{join_rate_max})")
 
     return min(100, score), signals
+
+
+_CONFUSABLE_CHARS = str.maketrans({
+    "а": "a", "в": "b", "е": "e", "к": "k", "м": "m", "н": "h",
+    "о": "o", "р": "p", "с": "c", "т": "t", "х": "x", "і": "i", "ԁ": "d",
+    "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t",
+})
+
+
+def normalize_impersonation_name(name: str) -> str:
+    """Normalize display/username by removing zero-width chars, diacritics, and homoglyphs."""
+    decomposed = unicodedata.normalize("NFKD", name or "")
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) not in ("Mn", "Cf"))
+    mapped = stripped.lower().translate(_CONFUSABLE_CHARS)
+    return re.sub(r"[^a-z0-9]", "", mapped)
+
+
+def is_impersonation_lookalike(candidate: str, protected: str) -> bool:
+    """Return True if candidate closely mimics a protected staff/owner name."""
+    norm_p = normalize_impersonation_name(protected)
+    norm_c = normalize_impersonation_name(candidate)
+    if len(norm_p) < 3 or not norm_c:
+        return False
+    return norm_c == norm_p
+
+
+def capture_guild_structure_snapshot(guild: discord.Guild) -> Dict[str, Any]:
+    """Capture a lightweight, deterministic snapshot of guild roles and channels."""
+    roles = []
+    for r in getattr(guild, "roles", []):
+        if getattr(r, "is_default", lambda: False)():
+            continue
+        roles.append({
+            "id": int(r.id),
+            "name": str(r.name),
+            "permissions": int(getattr(getattr(r, "permissions", None), "value", 0)),
+            "position": int(getattr(r, "position", 0)),
+        })
+    channels = []
+    for ch in getattr(guild, "channels", []):
+        channels.append({
+            "id": int(ch.id),
+            "name": str(ch.name),
+            "type": str(getattr(ch, "type", "text")),
+            "position": int(getattr(ch, "position", 0)),
+        })
+    payload = {
+        "guild_id": int(guild.id),
+        "guild_name": str(getattr(guild, "name", "")),
+        "roles": sorted(roles, key=lambda x: x["id"]),
+        "channels": sorted(channels, key=lambda x: x["id"]),
+    }
+    digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+    payload["sha256"] = digest
+    return payload
+
+
+def diff_guild_structure(guild: discord.Guild, snapshot: Dict[str, Any]) -> Dict[str, List[str]]:
+    """Compare live guild roles/channels against a saved snapshot for recovery preview."""
+    live_roles = {int(r.id): r for r in getattr(guild, "roles", [])}
+    live_channels = {int(ch.id): ch for ch in getattr(guild, "channels", [])}
+    missing_roles = [
+        r["name"] for r in snapshot.get("roles", []) if int(r["id"]) not in live_roles
+    ]
+    missing_channels = [
+        c["name"] for c in snapshot.get("channels", []) if int(c["id"]) not in live_channels
+    ]
+    modified_roles = [
+        r["name"]
+        for r in snapshot.get("roles", [])
+        if int(r["id"]) in live_roles
+        and int(getattr(getattr(live_roles[int(r["id"])], "permissions", None), "value", 0)) != int(r["permissions"])
+    ]
+    return {
+        "missing_roles": missing_roles,
+        "missing_channels": missing_channels,
+        "modified_roles": modified_roles,
+    }
 
 
 async def safe_lockdown_guild(
@@ -916,6 +996,30 @@ class SecurityService(commands.Cog):
 
         if self._is_whitelisted(member.id, guild, whitelist_raw, roles_raw, member=member):
             return
+
+        # Anti-impersonation check against server owner and bot identity
+        protected_names: List[str] = []
+        owner = getattr(guild, "owner", None)
+        if owner is not None:
+            protected_names.extend([getattr(owner, "name", ""), getattr(owner, "display_name", "")])
+        bot_user = getattr(self.bot, "user", None)
+        if bot_user is not None:
+            protected_names.append(getattr(bot_user, "name", ""))
+        candidate_names = [getattr(member, "name", ""), getattr(member, "display_name", "")]
+        matched_target = next(
+            (p for p in protected_names if p and any(is_impersonation_lookalike(c, p) for c in candidate_names)),
+            None,
+        )
+        if matched_target:
+            await self.bot.security_repo.log_incident(
+                guild.id,
+                member.id,
+                "impersonation_alert",
+                f"Member '{member}' mimics protected identity '{matched_target}'",
+                "alert_only",
+                target_id=member.id,
+                severity="high",
+            )
 
         response_level = int(settings.get("response_level", 1) or 1)
         risk_score, signals = compute_join_risk_score(
