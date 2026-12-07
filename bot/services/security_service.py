@@ -274,6 +274,7 @@ class SecurityService(commands.Cog):
         self._action_log: Dict[int, List[Tuple[int, str, datetime]]] = defaultdict(list)
         self._guild_locks: Dict[int, asyncio.Lock] = {}
         self._expiry_task: Optional[asyncio.Task] = None
+        self._last_maintenance_at: Optional[datetime] = None
 
     async def cog_load(self) -> None:
         if self._expiry_task is None or self._expiry_task.done():
@@ -284,16 +285,61 @@ class SecurityService(commands.Cog):
             self._expiry_task.cancel()
 
     async def _lockdown_expiry_loop(self) -> None:
-        """Periodically lift expired automatic raid lockdowns and sweep stale memory trackers."""
+        """Periodically lift expired raid lockdowns, sweep trackers, and run auto-snapshots."""
         while True:
             try:
                 await asyncio.sleep(30)
                 await self.process_expired_lockdowns()
                 self._sweep_stale_trackers()
+                now = datetime.now(timezone.utc)
+                if self._last_maintenance_at is None or (now - self._last_maintenance_at).total_seconds() >= 21600:
+                    self._last_maintenance_at = now
+                    await self.auto_snapshot_changed_guilds()
+                    await self.prune_old_records()
             except asyncio.CancelledError:
                 break
             except Exception as err:
                 logger.debug("Lockdown expiry check error: %s", err)
+
+    async def auto_snapshot_changed_guilds(self) -> int:
+        """Automatically capture guild structure snapshots only when SHA-256 changed."""
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return 0
+        bot_uid = getattr(getattr(self.bot, "user", None), "id", None) or 0
+        saved = 0
+        for guild in getattr(self.bot, "guilds", []) or []:
+            try:
+                snap = capture_guild_structure_snapshot(guild)
+                latest = await db.fetchone(
+                    "SELECT sha256 FROM guild_structure_snapshots WHERE guild_id = ? ORDER BY id DESC LIMIT 1",
+                    (guild.id,),
+                )
+                if latest and latest.get("sha256") == snap["sha256"]:
+                    continue
+                await db.execute(
+                    "INSERT INTO guild_structure_snapshots (guild_id, created_by, snapshot_json, sha256) VALUES (?, ?, ?, ?)",
+                    (guild.id, int(bot_uid), json.dumps(snap), snap["sha256"]),
+                )
+                saved += 1
+            except Exception as err:
+                logger.debug("Auto-snapshot error for guild %s: %s", getattr(guild, "id", "?"), err)
+        return saved
+
+    async def prune_old_records(self, retention_days: int = 30) -> None:
+        """Automatically prune security incidents and automod violations older than retention_days."""
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return
+        modifier = f"-{max(1, int(retention_days))} days"
+        for table in ("security_incidents", "automod_violations"):
+            try:
+                await db.execute(
+                    f"DELETE FROM {table} WHERE timestamp < datetime('now', ?)",
+                    (modifier,),
+                )
+            except Exception as err:
+                logger.debug("Retention prune failed for %s: %s", table, err)
 
     def _sweep_stale_trackers(self, max_age_seconds: int = 3600) -> int:
         """Evict idle guild/action-log entries older than max_age_seconds to bound memory."""

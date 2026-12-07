@@ -41,6 +41,7 @@ class AutoModService(commands.Cog):
         self._settings_cache: Dict[int, Tuple[float, dict]] = {}
         self._rules_cache: Dict[int, Tuple[float, List[dict]]] = {}
         self._cache_ttl_seconds: float = 10.0
+        self._feed_task: Optional[asyncio.Task] = None
 
     def invalidate_guild_cache(self, guild_id: int) -> None:
         self._settings_cache.pop(guild_id, None)
@@ -71,9 +72,26 @@ class AutoModService(commands.Cog):
                 del self._duplicate_tracker[gid]
 
     async def cog_load(self) -> None:
-        """Asynchronously initialize and update threat intelligence feeds on startup."""
+        """Asynchronously initialize and periodically refresh threat intelligence feeds."""
         if hasattr(self.threat_service, "update_feed_async"):
             asyncio.create_task(self.threat_service.update_feed_async())
+            if self._feed_task is None or self._feed_task.done():
+                self._feed_task = asyncio.create_task(self._threat_feed_refresh_loop())
+
+    async def cog_unload(self) -> None:
+        if self._feed_task and not self._feed_task.done():
+            self._feed_task.cancel()
+
+    async def _threat_feed_refresh_loop(self) -> None:
+        """Periodically refresh phishing domain intelligence every 6 hours."""
+        while True:
+            try:
+                await asyncio.sleep(21600)
+                await self.threat_service.update_feed_async()
+            except asyncio.CancelledError:
+                break
+            except Exception as err:
+                logger.debug("Threat feed auto-refresh error: %s", err)
 
     async def _get_settings(self, guild_id: int) -> dict:
         now = time.monotonic()

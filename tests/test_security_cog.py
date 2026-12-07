@@ -787,3 +787,39 @@ async def test_phase_c_phishing_allowlist_and_native_automod_sync(mock_bot):
     assert ok is True
     assert "Created" in msg
     guild.create_automod_rule.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_auto_snapshot_changed_guilds_and_retention_prune(mock_bot):
+    """Verify automatic guild structure snapshots skip unchanged hashes and retention pruning runs safely."""
+    from bot.services.security_service import capture_guild_structure_snapshot
+    from bot.services.automod_service import AutoModService
+
+    ch = MagicMock(id=20, type="text", position=0)
+    ch.name = "general"
+    guild = MagicMock(id=777, roles=[], channels=[ch])
+    guild.name = "AutoSnap Guild"
+    snap = capture_guild_structure_snapshot(guild)
+
+    mock_bot.guilds = [guild]
+    mock_bot.db.fetchone = AsyncMock(side_effect=[None, {"sha256": snap["sha256"]}])
+    mock_bot.db.execute = AsyncMock()
+
+    svc = SecurityService(mock_bot)
+    # 1st run: no prior snapshot -> saves 1
+    assert await svc.auto_snapshot_changed_guilds() == 1
+    # 2nd run: identical sha256 -> skips (0 saved)
+    assert await svc.auto_snapshot_changed_guilds() == 0
+
+    # Retention prune runs DELETE on security_incidents and automod_violations
+    mock_bot.db.execute.reset_mock()
+    await svc.prune_old_records(retention_days=30)
+    assert mock_bot.db.execute.await_count == 2
+
+    # AutoModService background feed task starts and unloads cleanly
+    am = AutoModService(mock_bot)
+    am.threat_service.update_feed_async = AsyncMock(return_value=10)
+    await am.cog_load()
+    assert am._feed_task is not None
+    await am.cog_unload()
+    assert am._feed_task.cancelling() or am._feed_task.cancelled() or am._feed_task.done()
