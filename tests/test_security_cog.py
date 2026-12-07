@@ -823,3 +823,41 @@ async def test_auto_snapshot_changed_guilds_and_retention_prune(mock_bot):
     assert am._feed_task is not None
     await am.cog_unload()
     assert am._feed_task.cancelling() or am._feed_task.cancelled() or am._feed_task.done()
+
+
+@pytest.mark.asyncio
+async def test_phase_d_security_dashboard_routes_and_cross_guild_isolation(mock_bot):
+    """Verify Cyber Void security dashboard page, authorized guild fetch, and 403 cross-guild block."""
+    from bot.dashboard.server import DashboardServer, SESSION_KEY
+
+    srv = DashboardServer(
+        bot=mock_bot,
+        host="127.0.0.1",
+        port=8080,
+        oauth_client=MagicMock(),
+    )
+    srv.oauth_client = MagicMock()
+    # User only has Manage Guild (0x20) on guild 1111, NOT on guild 9999
+    srv.oauth_client.fetch_user_guilds = AsyncMock(return_value=[
+        {"id": "1111", "permissions": 0x20, "owner": False},
+    ])
+
+    session = MagicMock(access_token="tok", csrf_token="csrf")
+    req_forbidden = MagicMock()
+    req_forbidden.match_info = {"guild_id": "9999"}
+    req_forbidden.__getitem__ = lambda self, k: session if k == SESSION_KEY else None
+    gid_f, err_f = await srv._authorize_guild_request(req_forbidden)
+    assert gid_f is None
+    assert err_f.status == 403
+
+    req_ok = MagicMock()
+    req_ok.match_info = {"guild_id": "1111"}
+    req_ok.__getitem__ = lambda self, k: session if k == SESSION_KEY else None
+    gid_ok, err_ok = await srv._authorize_guild_request(req_ok)
+    assert gid_ok == 1111
+    assert err_ok is None
+
+    page_resp = await srv.handle_security_dashboard_page(MagicMock())
+    assert page_resp.status == 200
+    assert "#8B5CF6" in page_resp.text
+    assert "setInterval(loadSec, 10000)" in page_resp.text

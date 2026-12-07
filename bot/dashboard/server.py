@@ -165,6 +165,9 @@ class DashboardServer:
         self.app.router.add_get("/api/auth/me", self.handle_api_me)
         self.app.router.add_get("/api/auth/guilds", self.handle_api_guilds)
         self.app.router.add_get("/api/guilds/{guild_id}/permissions", self.handle_guild_permissions)
+        self.app.router.add_get("/api/guilds/{guild_id}/security", self.handle_guild_security)
+        self.app.router.add_post("/api/guilds/{guild_id}/security/settings", self.handle_guild_security_update)
+        self.app.router.add_get("/dashboard/security", self.handle_security_dashboard_page)
 
     # =========================================================================
     # ROUTE HANDLERS
@@ -362,6 +365,116 @@ class DashboardServer:
                 "has_bot": bot_present,
             }
         )
+
+    async def _authorize_guild_request(self, request: web.Request) -> tuple[Optional[int], Optional[web.Response]]:
+        """Validate session user has Manage Server / Admin permissions for match_info guild_id."""
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            guild_id = int(request.match_info.get("guild_id"))  # type: ignore
+        except (ValueError, TypeError):
+            return None, web.json_response({"error": "BadRequest", "message": "Invalid guild ID"}, status=400)
+        guilds = await self.oauth_client.fetch_user_guilds(session.access_token)
+        if guilds is None:
+            return None, web.json_response({"error": "DiscordAPIError", "message": "Unable to verify permissions"}, status=502)
+        matched = next((g for g in guilds if int(g["id"]) == guild_id), None)
+        if not matched or not has_manage_guild_permission(matched):
+            return None, web.json_response({"error": "Forbidden", "message": "Guild authorization denied"}, status=403)
+        return guild_id, None
+
+    @require_auth
+    async def handle_guild_security(self, request: web.Request) -> web.Response:
+        """Return guild-isolated security status, incidents, cases, and automod violations."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        from bot.dashboard.router import DashboardAPI
+        api = DashboardAPI(self.bot)
+        data = await api.get_security_dashboard_data(guild_id)
+        return web.json_response(data)
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_security_update(self, request: web.Request) -> web.Response:
+        """Update guild security toggles and response level safely."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        repo = getattr(self.bot, "security_repo", None)
+        if not repo:
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+        try:
+            payload = await request.json()
+        except Exception:
+            return web.json_response({"error": "BadRequest", "message": "Invalid JSON body"}, status=400)
+        allowed_bools = ("anti_nuke", "anti_raid", "anti_spam", "anti_phishing", "anti_bot", "anti_webhook", "auto_lockdown_enabled")
+        updates: Dict[str, Any] = {}
+        for key in allowed_bools:
+            if key in payload:
+                updates[key] = 1 if bool(payload[key]) else 0
+        if "response_level" in payload:
+            try:
+                lvl = int(payload["response_level"])
+                if 0 <= lvl <= 4:
+                    updates["response_level"] = lvl
+            except (ValueError, TypeError):
+                return web.json_response({"error": "BadRequest", "message": "Invalid response_level"}, status=400)
+        if updates:
+            await repo.update_settings(guild_id, **updates)
+        return web.json_response({"status": "updated", "guild_id": str(guild_id), "updates": updates})
+
+    async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
+        """Serve the Cyber Void auto-refreshing Security Dashboard HTML page."""
+        html = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>KROVEX Security Dashboard</title>
+<style>
+  :root { --bg:#09090b; --card:#18181b; --purple:#8B5CF6; --cyan:#22D3EE; --ok:#22C55E; --err:#EF4444; --txt:#f4f4f5; --muted:#a1a1aa; }
+  body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--txt); padding:24px; }
+  .hdr { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #27272a; padding-bottom:14px; margin-bottom:20px; }
+  .brand { font-size:1.35rem; font-weight:700; color:var(--purple); }
+  .pill { padding:4px 10px; border-radius:999px; font-size:.8rem; background:#1f2937; color:var(--cyan); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid #27272a; border-radius:12px; padding:16px; }
+  .card h3 { margin:0 0 10px; color:var(--cyan); font-size:1rem; }
+  .ok { color:var(--ok); } .err { color:var(--err); }
+  input { background:#09090b; color:var(--txt); border:1px solid #3f3f46; border-radius:8px; padding:6px 10px; }
+  button { background:var(--purple); color:#fff; border:none; border-radius:8px; padding:7px 14px; cursor:pointer; }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="brand">KROVEX • Cyber Void Security</div>
+    <div>
+      <input id="gid" placeholder="Guild ID" />
+      <button onclick="loadSec()">Load</button>
+      <span class="pill" id="refresh">Auto-refresh: 10s</span>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>Protection Status</h3><pre id="status">Enter Guild ID...</pre></div>
+    <div class="card"><h3>Recent Incidents</h3><pre id="incidents">-</pre></div>
+    <div class="card"><h3>AutoMod Violations</h3><pre id="automod">-</pre></div>
+    <div class="card"><h3>Moderation Cases</h3><pre id="cases">-</pre></div>
+  </div>
+<script>
+async function loadSec(){
+  const gid=document.getElementById('gid').value.trim(); if(!gid) return;
+  const r=await fetch('/api/guilds/'+gid+'/security');
+  if(!r.ok){ document.getElementById('status').textContent='Auth / Error: '+r.status; return; }
+  const d=await r.json();
+  document.getElementById('status').textContent=JSON.stringify(d.settings||{},null,2);
+  document.getElementById('incidents').textContent=JSON.stringify((d.incidents||[]).slice(0,8),null,2);
+  document.getElementById('automod').textContent=JSON.stringify((d.automod_violations||[]).slice(0,8),null,2);
+  document.getElementById('cases').textContent=JSON.stringify((d.moderation_cases||[]).slice(0,8),null,2);
+}
+setInterval(loadSec, 10000);
+</script>
+</body>
+</html>"""
+        return web.Response(text=html, content_type="text/html")
 
     # =========================================================================
     # COOKIE MANAGEMENT & LIFECYCLE
