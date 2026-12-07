@@ -96,8 +96,11 @@ def _make_mock_guild(owner_id: int = 111222333):
         entry = MagicMock()
         entry.user = MagicMock(spec=discord.User)
         entry.user.id = 888999111  # rogue actor id
-        entry.target = MagicMock()
-        entry.target.id = 2000  # matches kick target id
+        if action == discord.AuditLogAction.kick:
+            entry.target = MagicMock()
+            entry.target.id = 2000  # matches kick target id
+        else:
+            entry.target = None
         return AsyncAuditIterator([entry])
 
     guild.audit_logs = mock_audit_logs

@@ -1219,7 +1219,7 @@ class SQLiteDatabaseManager:
             ("security_settings", "raid_action", "TEXT NOT NULL DEFAULT 'quarantine'"),
             ("security_settings", "quarantine_role_id", "INTEGER"),
             ("security_settings", "panic_mode", "BOOLEAN NOT NULL DEFAULT 0"),
-            ("security_settings", "response_level", "INTEGER NOT NULL DEFAULT 1"),
+            ("security_settings", "response_level", "INTEGER NOT NULL DEFAULT 3"),
             ("security_settings", "auto_lockdown_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
             ("security_settings", "lockdown_auto_unlock_at", "TEXT"),
             ("security_incidents", "target_id", "INTEGER"),

@@ -373,14 +373,15 @@ class SecurityService(commands.Cog):
         try:
             async for entry in guild.audit_logs(limit=limit, action=action):
                 created_at = getattr(entry, "created_at", None)
-                if created_at is not None:
+                if isinstance(created_at, datetime):
                     if created_at.tzinfo is None:
                         created_at = created_at.replace(tzinfo=timezone.utc)
                     if (now - created_at).total_seconds() > max_age_seconds:
                         break
-                if target_id is not None:
+                if isinstance(target_id, int):
                     entry_target = getattr(entry, "target", None)
-                    if not entry_target or getattr(entry_target, "id", None) != target_id:
+                    entry_target_id = getattr(entry_target, "id", None) if entry_target else None
+                    if isinstance(entry_target_id, int) and entry_target_id != target_id:
                         continue
                 actor = getattr(entry, "user", None)
                 if actor and getattr(actor, "id", None) is not None:
@@ -650,7 +651,8 @@ class SecurityService(commands.Cog):
             if count < threshold:
                 return
 
-            response_level = int(settings.get("response_level", 1) or 1)
+            raw_level = settings.get("response_level")
+            response_level = int(raw_level) if raw_level is not None else 3
             event_punishments = settings.get("event_punishments") or {}
             if isinstance(event_punishments, str):
                 try:
