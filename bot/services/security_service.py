@@ -5,7 +5,7 @@ import asyncio
 import json
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 import discord
 from discord.ext import commands
@@ -19,6 +19,123 @@ if TYPE_CHECKING:
 logger = get_logger("death_bot.security")
 
 QUARANTINE_ROLE_NAME = "⚠️ Quarantined"
+DANGEROUS_PERMISSIONS = (
+    "administrator",
+    "manage_guild",
+    "manage_roles",
+    "manage_channels",
+    "ban_members",
+    "kick_members",
+    "manage_webhooks",
+    "mention_everyone",
+)
+
+
+def _encode_perm_state(value: Optional[bool]) -> str:
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    return "none"
+
+
+def _decode_perm_state(value: Optional[str]) -> Optional[bool]:
+    if value == "true":
+        return True
+    if value == "false":
+        return False
+    return None
+
+
+async def safe_lockdown_guild(
+    guild: discord.Guild,
+    db: Any,
+    reason: str = "Emergency lockdown",
+) -> Tuple[int, List[str]]:
+    """Lock all text channels for @everyone while backing up prior send_messages overwrites."""
+    locked_count = 0
+    failed: List[str] = []
+    default_role = getattr(guild, "default_role", None)
+    if default_role is None:
+        return 0, failed
+
+    for channel in getattr(guild, "text_channels", []):
+        try:
+            overwrite = channel.overwrites_for(default_role)
+            if db is not None:
+                prev_state = _encode_perm_state(overwrite.send_messages)
+                await db.execute(
+                    "INSERT OR IGNORE INTO lockdown_channel_backups (guild_id, channel_id, prev_send_messages) VALUES (?, ?, ?)",
+                    (guild.id, channel.id, prev_state),
+                )
+            if overwrite.send_messages is not False:
+                overwrite.send_messages = False
+                await channel.set_permissions(default_role, overwrite=overwrite, reason=reason)
+            locked_count += 1
+        except discord.Forbidden:
+            failed.append(channel.name)
+        except Exception as exc:
+            logger.warning("Lockdown failed for #%s: %s", channel.name, exc)
+            failed.append(channel.name)
+    return locked_count, failed
+
+
+async def safe_unlockdown_guild(
+    guild: discord.Guild,
+    db: Any,
+    reason: str = "Lockdown lifted",
+) -> Tuple[int, List[str]]:
+    """Restore text channels to their pre-lockdown @everyone send_messages overwrites."""
+    restored_count = 0
+    failed: List[str] = []
+    default_role = getattr(guild, "default_role", None)
+    if default_role is None:
+        return 0, failed
+
+    backups: Dict[int, Optional[str]] = {}
+    if db is not None:
+        try:
+            rows = await db.fetchall(
+                "SELECT channel_id, prev_send_messages FROM lockdown_channel_backups WHERE guild_id = ?",
+                (guild.id,),
+            )
+            for row in rows or []:
+                backups[int(row["channel_id"])] = row["prev_send_messages"]
+        except Exception as exc:
+            logger.warning("Could not read lockdown backups for guild %s: %s", guild.id, exc)
+
+    has_backups = bool(backups)
+    for channel in getattr(guild, "text_channels", []):
+        try:
+            if has_backups:
+                if channel.id not in backups:
+                    continue
+                target_val = _decode_perm_state(backups[channel.id])
+                overwrite = channel.overwrites_for(default_role)
+                if overwrite.send_messages != target_val:
+                    overwrite.send_messages = target_val
+                    await channel.set_permissions(default_role, overwrite=overwrite, reason=reason)
+                restored_count += 1
+            else:
+                # Legacy fallback when no backup exists: only reset channels that are explicitly False
+                overwrite = channel.overwrites_for(default_role)
+                if overwrite.send_messages is False:
+                    overwrite.send_messages = None
+                    await channel.set_permissions(default_role, overwrite=overwrite, reason=reason)
+                    restored_count += 1
+        except discord.Forbidden:
+            failed.append(channel.name)
+        except Exception as exc:
+            logger.warning("Unlockdown failed for #%s: %s", channel.name, exc)
+            failed.append(channel.name)
+
+    if db is not None and has_backups:
+        try:
+            await db.execute("DELETE FROM lockdown_channel_backups WHERE guild_id = ?", (guild.id,))
+        except Exception as exc:
+            logger.warning("Could not clear lockdown backups for guild %s: %s", guild.id, exc)
+
+    return restored_count, failed
 
 
 class SecurityService(commands.Cog):
@@ -28,6 +145,14 @@ class SecurityService(commands.Cog):
         self.bot = bot
         # guild_id → list of (actor_id, action_type, timestamp)
         self._action_log: Dict[int, List[Tuple[int, str, datetime]]] = defaultdict(list)
+        self._guild_locks: Dict[int, asyncio.Lock] = {}
+
+    def _get_guild_lock(self, guild_id: int) -> asyncio.Lock:
+        lock = self._guild_locks.get(guild_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._guild_locks[guild_id] = lock
+        return lock
 
     # ─── Internal Helpers ───────────────────────────────────────────────────
 
@@ -36,6 +161,47 @@ class SecurityService(commands.Cog):
         self._action_log[guild_id] = [
             e for e in self._action_log[guild_id] if e[2] > cutoff
         ]
+
+    @staticmethod
+    def _newly_granted_dangerous_perms(
+        before_perms: discord.Permissions,
+        after_perms: discord.Permissions,
+    ) -> List[str]:
+        """Return dangerous permission names newly enabled between before and after."""
+        granted: List[str] = []
+        for perm_name in DANGEROUS_PERMISSIONS:
+            if not getattr(before_perms, perm_name, False) and getattr(after_perms, perm_name, False):
+                granted.append(perm_name)
+        return granted
+
+    async def _resolve_audit_actor(
+        self,
+        guild: discord.Guild,
+        action: discord.AuditLogAction,
+        target_id: Optional[int] = None,
+        max_age_seconds: int = 15,
+        limit: int = 5,
+    ) -> Tuple[Optional[int], Optional[Any]]:
+        """Correlate a gateway event with a recent, target-matched audit log entry."""
+        now = datetime.now(timezone.utc)
+        try:
+            async for entry in guild.audit_logs(limit=limit, action=action):
+                created_at = getattr(entry, "created_at", None)
+                if created_at is not None:
+                    if created_at.tzinfo is None:
+                        created_at = created_at.replace(tzinfo=timezone.utc)
+                    if (now - created_at).total_seconds() > max_age_seconds:
+                        break
+                if target_id is not None:
+                    entry_target = getattr(entry, "target", None)
+                    if not entry_target or getattr(entry_target, "id", None) != target_id:
+                        continue
+                actor = getattr(entry, "user", None)
+                if actor and getattr(actor, "id", None) is not None:
+                    return actor.id, getattr(entry, "target", None)
+        except Exception as err:
+            logger.debug("Audit log lookup failed for %s in %s: %s", action, getattr(guild, "id", "?"), err)
+        return None, None
 
     def _track(self, guild_id: int, actor_id: int, action_type: str, window_seconds: int) -> int:
         self._action_log[guild_id].append((actor_id, action_type, datetime.now(timezone.utc)))
@@ -272,24 +438,33 @@ class SecurityService(commands.Cog):
     async def _handle_nuke_action(
         self,
         guild: discord.Guild,
-        actor_id: int,
+        actor_id: Optional[int],
         action_type: str,
         detail: str,
         threshold: int,
     ) -> None:
+        if actor_id is None:
+            return
+        bot_user_id = getattr(getattr(self.bot, "user", None), "id", None)
+        if bot_user_id is not None and actor_id == bot_user_id:
+            return
         if not hasattr(self.bot, "security_repo"):
             return
-        settings = await self.bot.security_repo.get_or_create_settings(guild.id)
-        if not settings.get("enabled") or not settings.get("anti_nuke"):
-            return
-        window = settings.get("time_window_seconds", 15)
-        whitelist_raw = settings.get("whitelist_users", "[]")
-        roles_raw = settings.get("whitelist_roles", "[]")
-        member = guild.get_member(actor_id)
-        if self._is_whitelisted(actor_id, guild, whitelist_raw, roles_raw, member=member):
-            return
-        count = self._track(guild.id, actor_id, action_type, window)
-        if count >= threshold:
+        async with self._get_guild_lock(guild.id):
+            settings = await self.bot.security_repo.get_or_create_settings(guild.id)
+            if not settings.get("enabled") or not settings.get("anti_nuke"):
+                return
+            window = settings.get("time_window_seconds", 15)
+            whitelist_raw = settings.get("whitelist_users", "[]")
+            roles_raw = settings.get("whitelist_roles", "[]")
+            member = guild.get_member(actor_id)
+            if self._is_whitelisted(actor_id, guild, whitelist_raw, roles_raw, member=member):
+                return
+            count = self._track(guild.id, actor_id, action_type, window)
+            if count < threshold:
+                return
+
+            response_level = int(settings.get("response_level", 1) or 1)
             event_punishments = settings.get("event_punishments") or {}
             if isinstance(event_punishments, str):
                 try:
@@ -298,45 +473,82 @@ class SecurityService(commands.Cog):
                     event_punishments = {}
 
             # Specific event policy -> anti_nuke general policy -> fallback (default: not_configured)
-            punishment = (
+            configured_punishment = (
                 event_punishments.get(action_type)
                 or event_punishments.get("anti_nuke")
                 or settings.get("punishment")
                 or "not_configured"
             )
-            # Default policy: Never force a destructive default if not configured
-            if punishment in ("none", None):
-                punishment = "not_configured"
+            if configured_punishment in ("none", None):
+                configured_punishment = "not_configured"
+
+            # Enforce Response Level (0-4) safeguards
+            if response_level <= 0:
+                effective_punishment = "log_only"
+            elif response_level == 1:
+                # Level 1: Alert staff; only act if an explicit per-event override is configured
+                effective_punishment = event_punishments.get(action_type) or "log_only"
+            elif response_level == 2:
+                # Level 2: Non-destructive containment only (downgrade ban/kick to timeout)
+                if configured_punishment in ("ban", "kick"):
+                    effective_punishment = "timeout"
+                else:
+                    effective_punishment = configured_punishment
+            else:
+                effective_punishment = configured_punishment
 
             member = guild.get_member(actor_id)
-            await self._apply_punishment(guild, member, punishment, f"{action_type} threshold exceeded")
+            await self._apply_punishment(guild, member, effective_punishment, f"{action_type} threshold exceeded")
+
+            # Level 4: Emergency Lockdown + Owner Alert
+            lockdown_note = ""
+            if response_level >= 4:
+                db = getattr(self.bot, "db", None)
+                locked_cnt, _ = await safe_lockdown_guild(
+                    guild, db, reason=f"KROVEX Level-4 Emergency Lockdown ({action_type})"
+                )
+                lockdown_note = f"\n**Emergency Lockdown:** Engaged ({locked_cnt} channels)"
+                owner = getattr(guild, "owner", None)
+                if owner is not None:
+                    try:
+                        await owner.send(
+                            f"🚨 **KROVEX Level-4 Emergency Lockdown in {guild.name}**\n"
+                            f"Detected `{action_type}` by <@{actor_id}> ({detail}). "
+                            f"Locked {locked_cnt} text channels safely."
+                        )
+                    except Exception:
+                        pass
+
             await self.bot.security_repo.log_incident(
                 guild.id,
                 actor_id,
                 action_type,
-                f"{detail} (count={count}, threshold={threshold})",
-                punishment,
+                f"{detail} (count={count}, threshold={threshold}, level={response_level})",
+                effective_punishment,
             )
-            log_ch_id = settings.get("log_channel_id")
-            if log_ch_id:
-                ch = guild.get_channel(log_ch_id)
-                if ch:
-                    embed = discord.Embed(
-                        title=f"{KrovexEmoji.SECURITY} Security Alert",
-                        description=(
-                            f"**Action:** {action_type}\n"
-                            f"**Actor:** <@{actor_id}>\n"
-                            f"**Detail:** {detail}\n"
-                            f"**Count:** {count}/{threshold}\n"
-                            f"**Punishment Policy:** {punishment}"
-                        ),
-                        color=0xFF0000,
-                        timestamp=datetime.now(timezone.utc),
-                    )
-                    try:
-                        await ch.send(embed=embed)
-                    except Exception:
-                        pass
+
+            if response_level >= 1:
+                log_ch_id = settings.get("log_channel_id")
+                if log_ch_id:
+                    ch = guild.get_channel(log_ch_id)
+                    if ch:
+                        embed = discord.Embed(
+                            title=f"{KrovexEmoji.SECURITY} Security Alert (Level {response_level})",
+                            description=(
+                                f"**Action:** {action_type}\n"
+                                f"**Actor:** <@{actor_id}>\n"
+                                f"**Detail:** {detail}\n"
+                                f"**Count:** {count}/{threshold}\n"
+                                f"**Punishment Policy:** {effective_punishment}"
+                                f"{lockdown_note}"
+                            ),
+                            color=0xFF0000,
+                            timestamp=datetime.now(timezone.utc),
+                        )
+                        try:
+                            await ch.send(embed=embed)
+                        except Exception:
+                            pass
 
     # ─── Event Listeners ────────────────────────────────────────────────────
 
@@ -346,13 +558,9 @@ class SecurityService(commands.Cog):
             return
         settings = await self.bot.security_repo.get_or_create_settings(guild.id)
         threshold = settings.get("mass_ban_threshold", 3)
-        actor_id = guild.owner_id
-        try:
-            async for entry in guild.audit_logs(limit=1, action=discord.AuditLogAction.ban):
-                actor_id = entry.user.id
-                break
-        except Exception:
-            pass
+        actor_id, _ = await self._resolve_audit_actor(
+            guild, discord.AuditLogAction.ban, target_id=user.id
+        )
         await self._handle_nuke_action(guild, actor_id, "mass_ban", f"Banned {user}", threshold)
 
     @commands.Cog.listener()
@@ -362,15 +570,11 @@ class SecurityService(commands.Cog):
             return
         settings = await self.bot.security_repo.get_or_create_settings(guild.id)
         threshold = settings.get("mass_kick_threshold", 3)
-        actor_id = guild.owner_id
-        try:
-            async for entry in guild.audit_logs(limit=1, action=discord.AuditLogAction.kick):
-                if entry.target and entry.target.id == member.id:
-                    actor_id = entry.user.id
-                    break
-        except Exception:
-            pass
-        await self._handle_nuke_action(guild, actor_id, "mass_kick", f"Kicked {member}", threshold)
+        actor_id, _ = await self._resolve_audit_actor(
+            guild, discord.AuditLogAction.kick, target_id=member.id
+        )
+        if actor_id is not None:
+            await self._handle_nuke_action(guild, actor_id, "mass_kick", f"Kicked {member}", threshold)
 
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
@@ -379,14 +583,64 @@ class SecurityService(commands.Cog):
             return
         settings = await self.bot.security_repo.get_or_create_settings(guild.id)
         threshold = settings.get("channel_del_threshold", 3)
-        actor_id = guild.owner_id
-        try:
-            async for entry in guild.audit_logs(limit=1, action=discord.AuditLogAction.channel_delete):
-                actor_id = entry.user.id
-                break
-        except Exception:
-            pass
+        actor_id, _ = await self._resolve_audit_actor(
+            guild, discord.AuditLogAction.channel_delete, target_id=channel.id
+        )
         await self._handle_nuke_action(guild, actor_id, "channel_delete", f"Deleted #{channel.name}", threshold)
+
+    @commands.Cog.listener()
+    async def on_guild_channel_create(self, channel: discord.abc.GuildChannel) -> None:
+        guild = channel.guild
+        # Enforce quarantine role restrictions on newly created channels
+        q_role = discord.utils.get(getattr(guild, "roles", []), name=QUARANTINE_ROLE_NAME)
+        if q_role is not None:
+            try:
+                await channel.set_permissions(
+                    q_role,
+                    send_messages=False,
+                    view_channel=False,
+                    reason="KROVEX Security: Enforce quarantine on new channel",
+                )
+            except Exception:
+                pass
+        if not hasattr(self.bot, "security_repo"):
+            return
+        settings = await self.bot.security_repo.get_or_create_settings(guild.id)
+        threshold = settings.get("channel_create_threshold", settings.get("channel_del_threshold", 3))
+        actor_id, _ = await self._resolve_audit_actor(
+            guild, discord.AuditLogAction.channel_create, target_id=channel.id
+        )
+        await self._handle_nuke_action(guild, actor_id, "channel_create", f"Created #{channel.name}", threshold)
+
+    @commands.Cog.listener()
+    async def on_guild_channel_update(
+        self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel
+    ) -> None:
+        guild = after.guild
+        if not hasattr(self.bot, "security_repo"):
+            return
+        default_role = getattr(guild, "default_role", None)
+        if default_role is None:
+            return
+        before_ov = before.overwrites_for(default_role)
+        after_ov = after.overwrites_for(default_role)
+        dangerous_ch_perms = ("administrator", "manage_channels", "manage_webhooks", "mention_everyone", "manage_roles")
+        newly_exposed = [
+            p for p in dangerous_ch_perms
+            if getattr(before_ov, p, None) is not True and getattr(after_ov, p, None) is True
+        ]
+        if not newly_exposed:
+            return
+        actor_id, _ = await self._resolve_audit_actor(
+            guild, discord.AuditLogAction.overwrite_update, target_id=after.id
+        )
+        await self._handle_nuke_action(
+            guild,
+            actor_id,
+            "channel_perm_escalation",
+            f"Granted @everyone {', '.join(newly_exposed)} in #{after.name}",
+            1,
+        )
 
     @commands.Cog.listener()
     async def on_guild_role_delete(self, role: discord.Role) -> None:
@@ -395,14 +649,90 @@ class SecurityService(commands.Cog):
             return
         settings = await self.bot.security_repo.get_or_create_settings(guild.id)
         threshold = settings.get("role_del_threshold", 3)
-        actor_id = guild.owner_id
-        try:
-            async for entry in guild.audit_logs(limit=1, action=discord.AuditLogAction.role_delete):
-                actor_id = entry.user.id
-                break
-        except Exception:
-            pass
+        actor_id, _ = await self._resolve_audit_actor(
+            guild, discord.AuditLogAction.role_delete, target_id=role.id
+        )
         await self._handle_nuke_action(guild, actor_id, "role_delete", f"Deleted @{role.name}", threshold)
+
+    @commands.Cog.listener()
+    async def on_guild_role_create(self, role: discord.Role) -> None:
+        guild = role.guild
+        if not hasattr(self.bot, "security_repo"):
+            return
+        settings = await self.bot.security_repo.get_or_create_settings(guild.id)
+        threshold = settings.get("role_create_threshold", settings.get("role_del_threshold", 3))
+        actor_id, _ = await self._resolve_audit_actor(
+            guild, discord.AuditLogAction.role_create, target_id=role.id
+        )
+        await self._handle_nuke_action(guild, actor_id, "role_create", f"Created @{role.name}", threshold)
+
+    @commands.Cog.listener()
+    async def on_guild_role_update(self, before: discord.Role, after: discord.Role) -> None:
+        guild = after.guild
+        if not hasattr(self.bot, "security_repo"):
+            return
+        granted = self._newly_granted_dangerous_perms(before.permissions, after.permissions)
+        if not granted:
+            return
+        actor_id, _ = await self._resolve_audit_actor(
+            guild, discord.AuditLogAction.role_update, target_id=after.id
+        )
+        await self._handle_nuke_action(
+            guild,
+            actor_id,
+            "role_perm_escalation",
+            f"Granted {', '.join(granted)} to @{after.name}",
+            1,
+        )
+
+    @commands.Cog.listener()
+    async def on_member_update(self, before: discord.Member, after: discord.Member) -> None:
+        guild = after.guild
+        if not hasattr(self.bot, "security_repo"):
+            return
+        before_ids = {r.id for r in getattr(before, "roles", [])}
+        added_roles = [r for r in getattr(after, "roles", []) if r.id not in before_ids]
+        dangerous_roles = [
+            r for r in added_roles
+            if any(getattr(r.permissions, p, False) for p in DANGEROUS_PERMISSIONS if p != "mention_everyone")
+        ]
+        if not dangerous_roles:
+            return
+        actor_id, _ = await self._resolve_audit_actor(
+            guild, discord.AuditLogAction.member_role_update, target_id=after.id
+        )
+        role_names = ", ".join(f"@{r.name}" for r in dangerous_roles)
+        await self._handle_nuke_action(
+            guild,
+            actor_id,
+            "admin_role_grant",
+            f"Granted dangerous role(s) {role_names} to {after}",
+            1,
+        )
+
+    @commands.Cog.listener()
+    async def on_guild_update(self, before: discord.Guild, after: discord.Guild) -> None:
+        if not hasattr(self.bot, "security_repo"):
+            return
+        changed: List[str] = []
+        if before.name != after.name:
+            changed.append("name")
+        if getattr(before, "vanity_url_code", None) != getattr(after, "vanity_url_code", None):
+            changed.append("vanity_url")
+        if getattr(before, "verification_level", None) != getattr(after, "verification_level", None):
+            changed.append("verification_level")
+        if not changed:
+            return
+        actor_id, _ = await self._resolve_audit_actor(
+            after, discord.AuditLogAction.guild_update, target_id=after.id
+        )
+        await self._handle_nuke_action(
+            after,
+            actor_id,
+            "guild_update",
+            f"Modified server settings ({', '.join(changed)})",
+            1,
+        )
 
     @commands.Cog.listener()
     async def on_webhooks_update(self, channel: discord.abc.GuildChannel) -> None:
@@ -413,15 +743,11 @@ class SecurityService(commands.Cog):
         settings = await self.bot.security_repo.get_or_create_settings(guild.id)
         if not settings.get("enabled") or not settings.get("anti_webhook"):
             return
-        actor_id = guild.owner_id
-        webhook_target = None
-        try:
-            async for entry in guild.audit_logs(limit=1, action=discord.AuditLogAction.webhook_create):
-                actor_id = entry.user.id
-                webhook_target = entry.target
-                break
-        except Exception:
-            pass
+        actor_id, webhook_target = await self._resolve_audit_actor(
+            guild, discord.AuditLogAction.webhook_create, target_id=None
+        )
+        if actor_id is None:
+            return
         await self._handle_nuke_action(guild, actor_id, "webhook_create", f"Created webhook in #{channel.name}", 1)
         # Delete unauthorized webhook if created by non-whitelisted user
         if webhook_target and hasattr(webhook_target, "delete"):
@@ -464,13 +790,18 @@ class SecurityService(commands.Cog):
             except Exception as jg_err:
                 logger.debug("Joingate on_member_join role assignment error: %s", jg_err)
 
-        # Account age check
+        # Account age risk signal (do not skip join-rate tracking or blindly ban on age alone)
+        is_new_account = False
         if settings.get("anti_raid") or settings.get("anti_bot"):
             age_threshold_hours = settings.get("account_age_threshold_hours", 24)
             account_age = datetime.now(timezone.utc) - member.created_at
-            if account_age < timedelta(hours=age_threshold_hours):
+            if age_threshold_hours > 0 and account_age < timedelta(hours=age_threshold_hours):
+                is_new_account = True
                 if not self._is_whitelisted(member.id, guild, whitelist_raw, roles_raw, member=member):
+                    response_level = int(settings.get("response_level", 1) or 1)
                     punishment = event_punishments.get("account_age") or "not_configured"
+                    if response_level < 2 and punishment in ("ban", "kick"):
+                        punishment = "log_only"
                     await self._apply_punishment(guild, member, punishment, "Account too new")
                     await self.bot.security_repo.log_incident(
                         guild.id,
@@ -479,38 +810,43 @@ class SecurityService(commands.Cog):
                         f"Account age {account_age} < {age_threshold_hours}h",
                         punishment,
                     )
-                    return
 
         # Anti-bot check
         if settings.get("anti_bot") and member.bot:
             if not self._is_whitelisted(member.id, guild, whitelist_raw, roles_raw, member=member):
-                try:
-                    async for entry in guild.audit_logs(limit=1, action=discord.AuditLogAction.bot_add):
-                        adder_id = entry.user.id
-                        await self._handle_nuke_action(guild, adder_id, "bot_add", f"Added bot {member}", 1)
-                        break
-                except Exception:
-                    pass
-
-        # Anti-raid: join rate tracking
-        if settings.get("anti_raid"):
-            join_rate_max = settings.get("join_rate_max", 5)
-            join_rate_window = settings.get("join_rate_seconds", 10)
-            self._action_log[guild.id].append((member.id, "join", datetime.now(timezone.utc)))
-            self._prune_window(guild.id, join_rate_window)
-            join_count = sum(1 for e in self._action_log[guild.id] if e[1] == "join")
-            if join_count >= join_rate_max:
-                if self._is_whitelisted(member.id, guild, whitelist_raw, roles_raw, member=member):
-                    return
-                punishment = event_punishments.get("anti_raid") or "not_configured"
-                await self.bot.security_repo.log_incident(
-                    guild.id,
-                    member.id,
-                    "raid_detected",
-                    f"Join rate {join_count}/{join_rate_max} in {join_rate_window}s",
-                    punishment,
+                adder_id, _ = await self._resolve_audit_actor(
+                    guild, discord.AuditLogAction.bot_add, target_id=member.id
                 )
-                await self._apply_punishment(guild, member, punishment, "Anti-raid join rate exceeded")
+                if adder_id is not None:
+                    await self._handle_nuke_action(guild, adder_id, "bot_add", f"Added bot {member}", 1)
+
+        # Anti-raid: join rate tracking + automatic safe lockdown
+        if settings.get("anti_raid"):
+            async with self._get_guild_lock(guild.id):
+                join_rate_max = settings.get("join_rate_max", 5)
+                join_rate_window = settings.get("join_rate_seconds", 10)
+                self._action_log[guild.id].append((member.id, "join", datetime.now(timezone.utc)))
+                self._prune_window(guild.id, join_rate_window)
+                join_count = sum(1 for e in self._action_log[guild.id] if e[1] == "join")
+                if join_count >= join_rate_max:
+                    if self._is_whitelisted(member.id, guild, whitelist_raw, roles_raw, member=member):
+                        return
+                    response_level = int(settings.get("response_level", 1) or 1)
+                    punishment = event_punishments.get("anti_raid") or "not_configured"
+                    if response_level >= 4 or settings.get("auto_lockdown_enabled"):
+                        await safe_lockdown_guild(
+                            guild,
+                            getattr(self.bot, "db", None),
+                            reason=f"KROVEX Anti-Raid Auto-Lockdown ({join_count} joins in {join_rate_window}s)",
+                        )
+                    await self.bot.security_repo.log_incident(
+                        guild.id,
+                        member.id,
+                        "raid_detected",
+                        f"Join rate {join_count}/{join_rate_max} in {join_rate_window}s (new_account={is_new_account})",
+                        punishment,
+                    )
+                    await self._apply_punishment(guild, member, punishment, "Anti-raid join rate exceeded")
 
 
 async def setup(bot: "DeathBot") -> None:

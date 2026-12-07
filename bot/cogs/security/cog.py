@@ -854,19 +854,9 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
             await uctx.send_error("Permission Denied", "Administrator permission required.")
             return
 
+        from bot.services.security_service import safe_lockdown_guild
         reason = reason or "Emergency lockdown initiated by admin."
-        failed = []
-
-        for channel in uctx.guild.text_channels:
-            try:
-                overwrite = channel.overwrites_for(uctx.guild.default_role)
-                overwrite.send_messages = False
-                await channel.set_permissions(uctx.guild.default_role, overwrite=overwrite, reason=reason)
-            except discord.Forbidden:
-                failed.append(channel.name)
-            except Exception as exc:
-                logger.warning("Lockdown failed for #%s: %s", channel.name, exc)
-                failed.append(channel.name)
+        locked_count, failed = await safe_lockdown_guild(uctx.guild, getattr(self.bot, "db", None), reason=reason)
 
         s = await self._get_settings(uctx.guild.id)
         log_ch_id = s.get("log_channel_id")
@@ -912,19 +902,9 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
             await uctx.send_error("Permission Denied", "Administrator permission required.")
             return
 
+        from bot.services.security_service import safe_unlockdown_guild
         reason = reason or "Lockdown lifted by admin."
-        failed = []
-
-        for channel in uctx.guild.text_channels:
-            try:
-                overwrite = channel.overwrites_for(uctx.guild.default_role)
-                overwrite.send_messages = None  # Reset to inherit
-                await channel.set_permissions(uctx.guild.default_role, overwrite=overwrite, reason=reason)
-            except discord.Forbidden:
-                failed.append(channel.name)
-            except Exception as exc:
-                logger.warning("Unlockdown failed for #%s: %s", channel.name, exc)
-                failed.append(channel.name)
+        restored_count, failed = await safe_unlockdown_guild(uctx.guild, getattr(self.bot, "db", None), reason=reason)
 
         s = await self._get_settings(uctx.guild.id)
         log_ch_id = s.get("log_channel_id")
@@ -942,7 +922,7 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
                 except Exception:
                     pass
 
-        desc = f"🔓 All text channels have been unlocked.\n**Reason:** {reason}"
+        desc = f"🔓 Restored pre-lockdown permissions on {restored_count} text channel(s).\n**Reason:** {reason}"
         if failed:
             desc += f"\n\n⚠️ Failed channels: {', '.join(f'#{n}' for n in failed[:10])}"
         await uctx.send_success("Server Unlocked", desc)
@@ -1359,6 +1339,40 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
     @app_commands.default_permissions(administrator=True)
     async def accountage_slash(self, interaction: discord.Interaction, hours: int) -> None:
         await self._execute_accountage(UnifiedContext.from_interaction(interaction), hours)
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # 25. securitylevel
+    # ══════════════════════════════════════════════════════════════════════════
+
+    async def _execute_securitylevel(self, uctx: UnifiedContext, level: Optional[int] = None) -> None:
+        if not uctx.guild:
+            await uctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        if not self._is_admin(uctx):
+            await uctx.send_error("Permission Denied", "Administrator permission required.")
+            return
+        level_labels = {
+            0: "Level 0 — Monitor Only",
+            1: "Level 1 — Alert Moderators",
+            2: "Level 2 — Safe Containment (Non-destructive)",
+            3: "Level 3 — Configured Containment",
+            4: "Level 4 — Emergency Lockdown + Owner Alert",
+        }
+        if level is None:
+            s = await self._get_settings(uctx.guild.id)
+            cur = int(s.get("response_level", 1) or 1)
+            await uctx.send_info("Security Response Level", f"Current level: **{level_labels.get(cur, cur)}**")
+            return
+        if level < 0 or level > 4:
+            await uctx.send_error("Invalid Level", "Response level must be between **0** and **4**.")
+            return
+        await self._update_settings(uctx.guild.id, response_level=level)
+        await uctx.send_success("Response Level Updated", f"Security response set to **{level_labels[level]}**.")
+
+    @commands.command(name="securitylevel", help="Set or view security response level (0-4).")
+    @commands.has_permissions(administrator=True)
+    async def securitylevel_prefix(self, ctx: commands.Context, level: Optional[int] = None) -> None:
+        await self._execute_securitylevel(UnifiedContext.from_prefix(ctx), level)
 
 
 # ── Setup ─────────────────────────────────────────────────────────────────────

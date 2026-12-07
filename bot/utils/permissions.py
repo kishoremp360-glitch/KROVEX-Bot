@@ -72,16 +72,34 @@ def is_in_voice(member: Union[discord.User, discord.Member]) -> bool:
 
 
 def get_krovex_invite_permissions() -> discord.Permissions:
-    """Return default Administrator permissions for KROVEX bot invites.
-
-    Grants Administrator (permission integer 8) to ensure complete server security,
-    seamless role hierarchy positioning, and unhindered voice and anti-nuke operations.
-    """
-    return discord.Permissions(administrator=True)
+    """Return least-privilege permissions for KROVEX bot invites (no Administrator)."""
+    return discord.Permissions(
+        kick_members=True,
+        ban_members=True,
+        manage_channels=True,
+        manage_guild=True,
+        add_reactions=True,
+        view_audit_log=True,
+        read_messages=True,
+        send_messages=True,
+        manage_messages=True,
+        embed_links=True,
+        attach_files=True,
+        read_message_history=True,
+        external_emojis=True,
+        connect=True,
+        speak=True,
+        mute_members=True,
+        deafen_members=True,
+        move_members=True,
+        manage_roles=True,
+        send_messages_in_threads=True,
+        moderate_members=True,
+    )
 
 
 def get_krovex_invite_url(client_id: int) -> str:
-    """Generate standard OAuth2 invite URL with Administrator permission."""
+    """Generate standard OAuth2 invite URL with least-privilege permissions."""
     perms = get_krovex_invite_permissions()
     return discord.utils.oauth_url(
         client_id=int(client_id),

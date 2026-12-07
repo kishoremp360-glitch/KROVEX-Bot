@@ -1120,6 +1120,15 @@ CREATE TABLE IF NOT EXISTS sticky_messages (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (guild_id, channel_id)
 );
+
+-- Safe Lockdown Channel Overwrite Backups
+CREATE TABLE IF NOT EXISTS lockdown_channel_backups (
+    guild_id INTEGER NOT NULL,
+    channel_id INTEGER NOT NULL,
+    prev_send_messages TEXT,
+    locked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, channel_id)
+);
 """
 
 
@@ -1200,6 +1209,8 @@ class SQLiteDatabaseManager:
             ("security_settings", "raid_action", "TEXT NOT NULL DEFAULT 'quarantine'"),
             ("security_settings", "quarantine_role_id", "INTEGER"),
             ("security_settings", "panic_mode", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("security_settings", "response_level", "INTEGER NOT NULL DEFAULT 1"),
+            ("security_settings", "auto_lockdown_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
         ]
         for tbl, col, col_def in alter_stmts:
             try:

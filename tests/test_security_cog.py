@@ -1,6 +1,7 @@
 """Unit tests for the Advanced Security & Anti-Nuke Cog and Service."""
 
 import json
+from datetime import datetime, timezone, timedelta
 from unittest.mock import AsyncMock, MagicMock
 import pytest
 import discord
@@ -138,3 +139,344 @@ async def test_security_service_tracking():
     guild = MagicMock()
     guild.owner_id = actor_id
     assert service._is_whitelisted(actor_id, guild, "[]") is True
+
+
+def _async_audit_iter(entries):
+    async def _gen(*args, **kwargs):
+        for e in entries:
+            yield e
+    return _gen
+
+
+def _make_audit_entry(actor_id: int, target_id: int, age_seconds: int = 1):
+    entry = MagicMock()
+    entry.user = MagicMock()
+    entry.user.id = actor_id
+    entry.target = MagicMock()
+    entry.target.id = target_id
+    entry.created_at = datetime.now(timezone.utc) - timedelta(seconds=age_seconds)
+    return entry
+
+
+@pytest.mark.asyncio
+async def test_resolve_audit_actor_target_and_recency():
+    """Verify audit log correlation matches target_id and ignores stale entries."""
+    bot = MagicMock()
+    service = SecurityService(bot)
+    now_entry_wrong_target = _make_audit_entry(actor_id=101, target_id=888, age_seconds=1)
+    now_entry_right_target = _make_audit_entry(actor_id=202, target_id=777, age_seconds=2)
+    stale_entry = _make_audit_entry(actor_id=303, target_id=999, age_seconds=60)
+
+    guild = MagicMock()
+    guild.id = 1111
+    guild.audit_logs = _async_audit_iter([now_entry_wrong_target, now_entry_right_target, stale_entry])
+
+    actor_id, target = await service._resolve_audit_actor(guild, discord.AuditLogAction.ban, target_id=777)
+    assert actor_id == 202
+    assert target.id == 777
+
+    # Stale entry (>15s) must not match
+    guild.audit_logs = _async_audit_iter([stale_entry])
+    actor_id_stale, _ = await service._resolve_audit_actor(guild, discord.AuditLogAction.ban, target_id=999)
+    assert actor_id_stale is None
+
+
+@pytest.mark.asyncio
+async def test_on_member_remove_ignores_normal_leave_and_tracks_kick(mock_bot):
+    """Verify normal leaves do not increment kick counters, while verified kicks do."""
+    mock_bot.security_repo.get_or_create_settings = AsyncMock(return_value={
+        "enabled": 1, "anti_nuke": 1, "mass_kick_threshold": 2,
+        "time_window_seconds": 15, "punishment": "log_only",
+        "whitelist_users": [], "whitelist_roles": [],
+    })
+    mock_bot.security_repo.log_incident = AsyncMock()
+    service = SecurityService(mock_bot)
+
+    member = MagicMock(spec=discord.Member)
+    member.id = 4444
+    member.guild = MagicMock()
+    member.guild.id = 1111
+    member.guild.owner_id = 9999
+    member.guild.audit_logs = _async_audit_iter([])  # Normal leave: no kick entry
+
+    await service.on_member_remove(member)
+    assert len(service._action_log[1111]) == 0
+
+    # Now simulate an actual kick
+    member.guild.audit_logs = _async_audit_iter([_make_audit_entry(actor_id=5555, target_id=4444, age_seconds=1)])
+    await service.on_member_remove(member)
+    assert len(service._action_log[1111]) == 1
+
+
+@pytest.mark.asyncio
+async def test_role_perm_escalation_and_admin_role_grant(mock_bot):
+    """Verify role permission escalation and dangerous role grant listeners trigger incidents."""
+    mock_bot.security_repo.get_or_create_settings = AsyncMock(return_value={
+        "enabled": 1, "anti_nuke": 1, "time_window_seconds": 15,
+        "punishment": "log_only", "whitelist_users": [], "whitelist_roles": [],
+    })
+    mock_bot.security_repo.log_incident = AsyncMock()
+    service = SecurityService(mock_bot)
+
+    guild = MagicMock()
+    guild.id = 2222
+    guild.owner_id = 9999
+    guild.get_member = MagicMock(return_value=None)
+
+    # 1. Safe role update (no dangerous permissions added) -> ignored
+    before_role = MagicMock(spec=discord.Role)
+    before_role.id = 301
+    before_role.name = "Member"
+    before_role.permissions = discord.Permissions(send_messages=False)
+    after_role_safe = MagicMock(spec=discord.Role)
+    after_role_safe.id = 301
+    after_role_safe.name = "Member"
+    after_role_safe.guild = guild
+    after_role_safe.permissions = discord.Permissions(send_messages=True)
+    await service.on_guild_role_update(before_role, after_role_safe)
+    mock_bot.security_repo.log_incident.assert_not_called()
+
+    # 2. Dangerous role update (administrator granted) -> logged
+    after_role_admin = MagicMock(spec=discord.Role)
+    after_role_admin.id = 301
+    after_role_admin.name = "Member"
+    after_role_admin.guild = guild
+    after_role_admin.permissions = discord.Permissions(administrator=True)
+    guild.audit_logs = _async_audit_iter([_make_audit_entry(actor_id=7777, target_id=301, age_seconds=1)])
+    await service.on_guild_role_update(before_role, after_role_admin)
+    assert mock_bot.security_repo.log_incident.call_count == 1
+    assert mock_bot.security_repo.log_incident.call_args[0][2] == "role_perm_escalation"
+
+    # 3. Dangerous role granted to member -> logged
+    before_member = MagicMock(spec=discord.Member)
+    before_member.roles = []
+    after_member = MagicMock(spec=discord.Member)
+    after_member.id = 8888
+    after_member.guild = guild
+    after_member.roles = [after_role_admin]
+    guild.audit_logs = _async_audit_iter([_make_audit_entry(actor_id=7777, target_id=8888, age_seconds=1)])
+    await service.on_member_update(before_member, after_member)
+    assert mock_bot.security_repo.log_incident.call_count == 2
+    assert mock_bot.security_repo.log_incident.call_args[0][2] == "admin_role_grant"
+
+
+@pytest.mark.asyncio
+async def test_channel_role_create_guild_update_and_self_protection(mock_bot):
+    """Verify channel_create, role_create, guild_update, and bot self-immunity."""
+    mock_bot.security_repo.get_or_create_settings = AsyncMock(return_value={
+        "enabled": 1, "anti_nuke": 1, "channel_create_threshold": 1,
+        "role_create_threshold": 1, "time_window_seconds": 15,
+        "punishment": "log_only", "whitelist_users": [], "whitelist_roles": [],
+    })
+    mock_bot.security_repo.log_incident = AsyncMock()
+    service = SecurityService(mock_bot)
+
+    guild = MagicMock()
+    guild.id = 3333
+    guild.owner_id = 9999
+    guild.get_member = MagicMock(return_value=None)
+
+    # Bot itself creating a channel must be ignored
+    ch_self = MagicMock()
+    ch_self.id = 401
+    ch_self.name = "bot-temp"
+    ch_self.guild = guild
+    guild.audit_logs = _async_audit_iter([_make_audit_entry(actor_id=mock_bot.user.id, target_id=401)])
+    await service.on_guild_channel_create(ch_self)
+    mock_bot.security_repo.log_incident.assert_not_called()
+
+    # Non-whitelisted user creating channel -> logged
+    guild.audit_logs = _async_audit_iter([_make_audit_entry(actor_id=6666, target_id=401)])
+    await service.on_guild_channel_create(ch_self)
+    assert mock_bot.security_repo.log_incident.call_args[0][2] == "channel_create"
+
+    # Role creation -> logged
+    role = MagicMock()
+    role.id = 501
+    role.name = "nuke-role"
+    role.guild = guild
+    guild.audit_logs = _async_audit_iter([_make_audit_entry(actor_id=6666, target_id=501)])
+    await service.on_guild_role_create(role)
+    assert mock_bot.security_repo.log_incident.call_args[0][2] == "role_create"
+
+    # Guild name change -> logged
+    guild_before = MagicMock()
+    guild_before.name = "Old Name"
+    guild_before.vanity_url_code = None
+    guild_before.verification_level = discord.VerificationLevel.medium
+    guild_after = MagicMock()
+    guild_after.id = 3333
+    guild_after.owner_id = 9999
+    guild_after.name = "Hacked Name"
+    guild_after.vanity_url_code = None
+    guild_after.verification_level = discord.VerificationLevel.medium
+    guild_after.get_member = MagicMock(return_value=None)
+    guild_after.audit_logs = _async_audit_iter([_make_audit_entry(actor_id=6666, target_id=3333)])
+    await service.on_guild_update(guild_before, guild_after)
+    assert mock_bot.security_repo.log_incident.call_args[0][2] == "guild_update"
+
+
+@pytest.mark.asyncio
+async def test_safe_lockdown_and_unlockdown_preserves_prelocked_channels():
+    """Verify safe_lockdown_guild + safe_unlockdown_guild restores pre-existing False/None overwrites."""
+    from bot.services.security_service import safe_lockdown_guild, safe_unlockdown_guild
+
+    stored_backups = {}
+
+    class FakeDB:
+        async def execute(self, sql, params=()):
+            if "INSERT OR IGNORE INTO lockdown_channel_backups" in sql:
+                gid, cid, val = params
+                stored_backups.setdefault((gid, cid), val)
+            elif "DELETE FROM lockdown_channel_backups" in sql:
+                gid = params[0]
+                for k in [k for k in stored_backups if k[0] == gid]:
+                    del stored_backups[k]
+
+        async def fetchall(self, sql, params=()):
+            gid = params[0]
+            return [
+                {"channel_id": cid, "prev_send_messages": val}
+                for (g, cid), val in stored_backups.items()
+                if g == gid
+            ]
+
+    def _make_channel(cid: int, name: str, initial_send: bool | None):
+        ch = MagicMock()
+        ch.id = cid
+        ch.name = name
+        ov = discord.PermissionOverwrite(send_messages=initial_send)
+        ch.overwrites_for = MagicMock(return_value=ov)
+
+        async def _set_perms(role, overwrite=None, reason=None):
+            ch.overwrites_for = MagicMock(return_value=overwrite)
+
+        ch.set_permissions = AsyncMock(side_effect=_set_perms)
+        return ch
+
+    guild = MagicMock()
+    guild.id = 7777
+    guild.default_role = MagicMock()
+    ch_general = _make_channel(10, "general", None)
+    ch_announcements = _make_channel(11, "announcements", False)
+    guild.text_channels = [ch_general, ch_announcements]
+
+    db = FakeDB()
+    locked_cnt, failed = await safe_lockdown_guild(guild, db, reason="Raid")
+    assert locked_cnt == 2
+    assert failed == []
+    assert ch_general.overwrites_for(guild.default_role).send_messages is False
+    assert ch_announcements.overwrites_for(guild.default_role).send_messages is False
+
+    restored_cnt, failed_u = await safe_unlockdown_guild(guild, db, reason="All clear")
+    assert restored_cnt == 2
+    assert failed_u == []
+    assert ch_general.overwrites_for(guild.default_role).send_messages is None
+    assert ch_announcements.overwrites_for(guild.default_role).send_messages is False
+
+
+@pytest.mark.asyncio
+async def test_response_levels_0_through_4_and_channel_perm_guard(mock_bot):
+    """Verify Response Levels 0-4 behavior and on_guild_channel_update @everyone guard."""
+    service = SecurityService(mock_bot)
+    guild = MagicMock()
+    guild.id = 8888
+    guild.name = "Guard Guild"
+    guild.owner_id = 9999
+    guild.owner = MagicMock()
+    guild.owner.send = AsyncMock()
+    guild.default_role = MagicMock()
+    guild.text_channels = []
+    target_member = MagicMock(spec=discord.Member)
+    target_member.id = 6666
+    target_member.top_role = MagicMock(position=1)
+    guild.me = MagicMock()
+    guild.me.top_role = MagicMock(position=10)
+    guild.me.guild_permissions = discord.Permissions(ban_members=True, moderate_members=True)
+    guild.get_member = MagicMock(return_value=target_member)
+    guild.ban = AsyncMock()
+    target_member.timeout = AsyncMock()
+    mock_bot.db = None
+
+    # Level 0: monitor only -> no ban, no timeout
+    mock_bot.security_repo.log_incident = AsyncMock()
+    mock_bot.security_repo.get_or_create_settings = AsyncMock(return_value={
+        "enabled": 1, "anti_nuke": 1, "response_level": 0,
+        "punishment": "ban", "time_window_seconds": 15,
+        "whitelist_users": [], "whitelist_roles": [],
+    })
+    await service._handle_nuke_action(guild, 6666, "channel_delete", "Deleted #x", 1)
+    guild.ban.assert_not_called()
+    assert mock_bot.security_repo.log_incident.call_args[0][4] == "log_only"
+
+    # Level 2: downgrades destructive ban to non-destructive timeout
+    service._action_log.clear()
+    mock_bot.security_repo.get_or_create_settings = AsyncMock(return_value={
+        "enabled": 1, "anti_nuke": 1, "response_level": 2,
+        "punishment": "ban", "time_window_seconds": 15,
+        "whitelist_users": [], "whitelist_roles": [],
+    })
+    await service._handle_nuke_action(guild, 6666, "channel_delete", "Deleted #y", 1)
+    guild.ban.assert_not_called()
+    target_member.timeout.assert_awaited_once()
+    assert mock_bot.security_repo.log_incident.call_args[0][4] == "timeout"
+
+    # Level 4: emergency lockdown + owner DM
+    service._action_log.clear()
+    mock_bot.security_repo.get_or_create_settings = AsyncMock(return_value={
+        "enabled": 1, "anti_nuke": 1, "response_level": 4,
+        "punishment": "ban", "time_window_seconds": 15,
+        "whitelist_users": [], "whitelist_roles": [],
+    })
+    await service._handle_nuke_action(guild, 6666, "channel_delete", "Deleted #z", 1)
+    guild.ban.assert_awaited_once()
+    guild.owner.send.assert_awaited_once()
+
+    # Channel overwrite escalation for @everyone
+    before_ch = MagicMock()
+    before_ch.overwrites_for = MagicMock(return_value=discord.PermissionOverwrite(mention_everyone=None))
+    after_ch = MagicMock()
+    after_ch.id = 901
+    after_ch.name = "general"
+    after_ch.guild = guild
+    after_ch.overwrites_for = MagicMock(return_value=discord.PermissionOverwrite(mention_everyone=True))
+    guild.audit_logs = _async_audit_iter([_make_audit_entry(actor_id=6666, target_id=901)])
+    service._action_log.clear()
+    await service.on_guild_channel_update(before_ch, after_ch)
+    assert mock_bot.security_repo.log_incident.call_args[0][2] == "channel_perm_escalation"
+
+
+@pytest.mark.asyncio
+async def test_automod_on_message_edit_blocks_phishing(mock_bot):
+    """Verify AutoModService.on_message_edit inspects edited content and blocks phishing."""
+    from bot.services.automod_service import AutoModService
+
+    mock_bot.db.fetchone = AsyncMock(return_value={
+        "enabled": 1, "phishing_protection": 1, "exempt_roles": "[]", "exempt_channels": "[]",
+    })
+    mock_bot.db.fetchall = AsyncMock(return_value=[])
+    mock_bot.db.execute = AsyncMock()
+    service = AutoModService(mock_bot)
+
+    before = MagicMock(spec=discord.Message)
+    before.content = "hello world"
+    after = MagicMock(spec=discord.Message)
+    after.id = 555
+    after.content = "claim free nitro at http://discorcl-nitro.com/gift"
+    after.guild = MagicMock()
+    after.guild.id = 1111
+    after.guild.owner_id = 9999
+    after.channel = MagicMock(spec=discord.TextChannel)
+    after.channel.id = 222
+    after.channel.send = AsyncMock()
+    after.author = MagicMock(spec=discord.Member)
+    after.author.id = 3333
+    after.author.bot = False
+    after.author.guild_permissions = discord.Permissions(send_messages=True)
+    after.author.roles = []
+    after.author.timeout = AsyncMock()
+    after.delete = AsyncMock()
+
+    await service.on_message_edit(before, after)
+    after.delete.assert_awaited_once()
+    after.author.timeout.assert_awaited_once()

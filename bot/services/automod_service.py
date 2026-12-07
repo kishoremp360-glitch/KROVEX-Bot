@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import asyncio
+import time
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
@@ -32,6 +33,14 @@ class AutoModService(commands.Cog):
         self.threat_service = get_threat_service()
         # Flood tracking: guild_id -> user_id -> list of message timestamps
         self._flood_tracker: Dict[int, Dict[int, List[datetime]]] = defaultdict(lambda: defaultdict(list))
+        # Short-lived per-guild TTL caches to avoid per-message SQLite contention
+        self._settings_cache: Dict[int, Tuple[float, dict]] = {}
+        self._rules_cache: Dict[int, Tuple[float, List[dict]]] = {}
+        self._cache_ttl_seconds: float = 10.0
+
+    def invalidate_guild_cache(self, guild_id: int) -> None:
+        self._settings_cache.pop(guild_id, None)
+        self._rules_cache.pop(guild_id, None)
 
     async def cog_load(self) -> None:
         """Asynchronously initialize and update threat intelligence feeds on startup."""
@@ -39,6 +48,10 @@ class AutoModService(commands.Cog):
             asyncio.create_task(self.threat_service.update_feed_async())
 
     async def _get_settings(self, guild_id: int) -> dict:
+        now = time.monotonic()
+        cached = self._settings_cache.get(guild_id)
+        if cached and (now - cached[0]) < self._cache_ttl_seconds:
+            return cached[1]
         row = await self.bot.db.fetchone(
             "SELECT * FROM automod_settings WHERE guild_id=?", (guild_id,)
         )
@@ -49,7 +62,21 @@ class AutoModService(commands.Cog):
             row = await self.bot.db.fetchone(
                 "SELECT * FROM automod_settings WHERE guild_id=?", (guild_id,)
             )
-        return row or {}
+        result = dict(row) if row else {}
+        self._settings_cache[guild_id] = (now, result)
+        return result
+
+    async def _get_custom_rules(self, guild_id: int) -> List[dict]:
+        now = time.monotonic()
+        cached = self._rules_cache.get(guild_id)
+        if cached and (now - cached[0]) < self._cache_ttl_seconds:
+            return cached[1]
+        rows = await self.bot.db.fetchall(
+            "SELECT * FROM automod_rules WHERE guild_id=? AND enabled=1", (guild_id,)
+        )
+        rules = [dict(r) for r in (rows or [])]
+        self._rules_cache[guild_id] = (now, rules)
+        return rules
 
     async def _log_violation(self, guild_id: int, user_id: int, rule_type: str,
                               matched: str, action: str, channel_id: int) -> None:
@@ -148,6 +175,15 @@ class AutoModService(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
+        await self._inspect_message(message, check_flood=True)
+
+    @commands.Cog.listener()
+    async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
+        if getattr(before, "content", None) == getattr(after, "content", None):
+            return
+        await self._inspect_message(after, check_flood=False)
+
+    async def _inspect_message(self, message: discord.Message, *, check_flood: bool = True) -> None:
         if not message.guild or message.author.bot:
             return
         if not isinstance(message.author, discord.Member):
@@ -198,9 +234,7 @@ class AutoModService(commands.Cog):
                 pass
 
         # 2. Custom rules (regex/word/domain)
-        custom_rules = await self.bot.db.fetchall(
-            "SELECT * FROM automod_rules WHERE guild_id=? AND enabled=1", (guild_id,)
-        )
+        custom_rules = await self._get_custom_rules(guild_id)
         for rule in custom_rules:
             matched = False
             match_text = ""
@@ -282,17 +316,18 @@ class AutoModService(commands.Cog):
             return
 
         # 8. Flood filter
-        flood_interval = settings.get("flood_interval_seconds", 1.0)
-        self._flood_tracker[guild_id][user_id].append(datetime.now(timezone.utc))
-        cutoff = datetime.now(timezone.utc) - timedelta(seconds=flood_interval * 5)
-        self._flood_tracker[guild_id][user_id] = [
-            t for t in self._flood_tracker[guild_id][user_id] if t > cutoff
-        ]
-        if len(self._flood_tracker[guild_id][user_id]) > 5:
-            await self._apply_action(message, "timeout", 60, reason="Message flooding")
-            await self._log_violation(guild_id, user_id, "flood", "5+ msgs rapid", "timeout+delete", channel_id)
-            self._flood_tracker[guild_id][user_id].clear()
-            return
+        if check_flood:
+            flood_interval = settings.get("flood_interval_seconds", 1.0)
+            self._flood_tracker[guild_id][user_id].append(datetime.now(timezone.utc))
+            cutoff = datetime.now(timezone.utc) - timedelta(seconds=flood_interval * 5)
+            self._flood_tracker[guild_id][user_id] = [
+                t for t in self._flood_tracker[guild_id][user_id] if t > cutoff
+            ]
+            if len(self._flood_tracker[guild_id][user_id]) > 5:
+                await self._apply_action(message, "timeout", 60, reason="Message flooding")
+                await self._log_violation(guild_id, user_id, "flood", "5+ msgs rapid", "timeout+delete", channel_id)
+                self._flood_tracker[guild_id][user_id].clear()
+                return
 
         # 9. Zalgo glitch text filter
         if settings.get("zalgo_blocked", 1):
