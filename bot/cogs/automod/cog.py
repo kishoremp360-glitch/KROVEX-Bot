@@ -989,6 +989,90 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
     async def automodlogs_slash(self, interaction: discord.Interaction, limit: int = 10) -> None:
         await self._execute_automodlogs(UnifiedContext.from_interaction(interaction), limit)
 
+    async def _execute_domainallowlist(
+        self, ctx: UnifiedContext, action: str, domain: Optional[str] = None
+    ) -> None:
+        if not ctx.guild:
+            return
+        is_admin = (
+            getattr(getattr(ctx.author, "guild_permissions", None), "administrator", False)
+            or ctx.author.id == getattr(ctx.guild, "owner_id", None)
+        )
+        if not is_admin:
+            await ctx.send_error("Permission Denied", "Administrator permission required.")
+            return
+        s = await _ensure_settings(self.bot, ctx.guild.id)
+        try:
+            allowlist = json.loads(s.get("phishing_allowlist", "[]") or "[]")
+        except Exception:
+            allowlist = []
+
+        act = action.lower().strip()
+        if act == "list":
+            text = ", ".join(f"`{d}`" for d in allowlist) if allowlist else "No allowlisted domains configured."
+            await ctx.send_info("Phishing Domain Allowlist", text)
+            return
+        if not domain:
+            await ctx.send_error("Missing Domain", "Provide a domain (e.g. `example.com`).")
+            return
+        clean = domain.lower().strip().lstrip("https://").lstrip("http://").split("/")[0]
+        if act == "add":
+            if clean not in allowlist:
+                allowlist.append(clean)
+                await self.bot.db.execute(
+                    "UPDATE automod_settings SET phishing_allowlist=? WHERE guild_id=?",
+                    (json.dumps(allowlist), ctx.guild.id),
+                )
+                am_svc = self.bot.get_cog("AutoModService")
+                if am_svc and hasattr(am_svc, "invalidate_guild_cache"):
+                    am_svc.invalidate_guild_cache(ctx.guild.id)
+            await ctx.send_success("Domain Allowlisted", f"`{clean}` added to this server's phishing allowlist.")
+            return
+        if act == "remove":
+            if clean in allowlist:
+                allowlist.remove(clean)
+                await self.bot.db.execute(
+                    "UPDATE automod_settings SET phishing_allowlist=? WHERE guild_id=?",
+                    (json.dumps(allowlist), ctx.guild.id),
+                )
+                am_svc = self.bot.get_cog("AutoModService")
+                if am_svc and hasattr(am_svc, "invalidate_guild_cache"):
+                    am_svc.invalidate_guild_cache(ctx.guild.id)
+                await ctx.send_success("Domain Removed", f"`{clean}` removed from this server's phishing allowlist.")
+            else:
+                await ctx.send_error("Not Found", f"`{clean}` is not in this server's allowlist.")
+            return
+        await ctx.send_error("Invalid Action", "Use `add`, `remove`, or `list`.")
+
+    @commands.command(name="domainallowlist", help="Manage per-guild phishing domain allowlist (add/remove/list).")
+    @commands.has_permissions(administrator=True)
+    async def domainallowlist_prefix(self, ctx: commands.Context, action: str, domain: Optional[str] = None) -> None:
+        await self._execute_domainallowlist(UnifiedContext.from_prefix(ctx), action, domain)
+
+    @commands.command(name="automodsync", help="Sync KROVEX bad-words rules to Discord's native AutoMod.")
+    @commands.has_permissions(administrator=True)
+    async def automodsync_prefix(self, ctx: commands.Context) -> None:
+        uctx = UnifiedContext.from_prefix(ctx)
+        is_admin = bool(
+            uctx.guild
+            and (
+                getattr(getattr(uctx.author, "guild_permissions", None), "administrator", False)
+                or uctx.author.id == getattr(uctx.guild, "owner_id", None)
+            )
+        )
+        if not is_admin:
+            await uctx.send_error("Permission Denied", "Administrator permission required.")
+            return
+        am_svc = self.bot.get_cog("AutoModService")
+        if not am_svc or not hasattr(am_svc, "sync_native_automod"):
+            await uctx.send_error("Unavailable", "AutoModService is not loaded.")
+            return
+        ok, msg = await am_svc.sync_native_automod(uctx.guild)
+        if ok:
+            await uctx.send_success("Native AutoMod Synced", msg)
+        else:
+            await uctx.send_error("Native AutoMod Sync", msg)
+
 
 # ── setup ─────────────────────────────────────────────────────────────────────
 

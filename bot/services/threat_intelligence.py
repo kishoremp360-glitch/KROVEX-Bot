@@ -170,7 +170,7 @@ class ThreatIntelligenceService:
                 return True
         return False
 
-    def check_url(self, url: str) -> Tuple[bool, Optional[str]]:
+    def check_url(self, url: str, allowlist: Optional[List[str]] = None) -> Tuple[bool, Optional[str]]:
         """Evaluate a single URL. Returns (is_malicious, threat_reason)."""
         try:
             parsed = urllib.parse.urlparse(url)
@@ -178,9 +178,14 @@ class ThreatIntelligenceService:
             if not netloc:
                 return False, None
 
-            # Skip verified official domains immediately
+            # Skip verified official domains or guild-allowlisted domains immediately
             if self.is_trusted_domain(netloc):
                 return False, None
+            if allowlist:
+                for allowed in allowlist:
+                    clean_allowed = str(allowed).lower().strip()
+                    if clean_allowed and (netloc == clean_allowed or netloc.endswith("." + clean_allowed)):
+                        return False, None
 
             # 0. Unicode homoglyph / punycode spoofing of trusted brands
             norm_netloc, was_confusable = normalize_confusable_domain(netloc)
@@ -223,18 +228,25 @@ class ThreatIntelligenceService:
             logger.debug("Error checking URL '%s': %s", url, exc)
             return False, None
 
-    def scan_message(self, content: str) -> Tuple[bool, Optional[str], Optional[str]]:
+    def scan_message(
+        self, content: str, allowlist: Optional[List[str]] = None
+    ) -> Tuple[bool, Optional[str], Optional[str]]:
         """Scan raw message content. Returns (is_threat, offending_url, reason)."""
         urls = self.extract_urls(content)
         lowered = content.lower()
         has_scam_context = any(kw in lowered for kw in SCAM_CONTEXT_KEYWORDS)
         for url in urls:
-            is_mal, reason = self.check_url(url)
+            is_mal, reason = self.check_url(url, allowlist=allowlist)
             if is_mal:
                 return True, url, reason
             if has_scam_context:
                 try:
                     netloc = urllib.parse.urlparse(url).netloc.lower().split(":")[0].strip()
+                    if allowlist and any(
+                        netloc == str(a).lower().strip() or netloc.endswith("." + str(a).lower().strip())
+                        for a in allowlist if str(a).strip()
+                    ):
+                        continue
                     if netloc in SUSPICIOUS_URL_SHORTENERS or any(netloc.endswith("." + s) for s in SUSPICIOUS_URL_SHORTENERS):
                         return True, url, f"Suspicious Shortened Scam URL (`{netloc}`)"
                 except Exception:

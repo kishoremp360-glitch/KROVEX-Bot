@@ -752,3 +752,38 @@ async def test_phase_b_incident_lifecycle_and_tempban_expiry(mock_bot):
     unbanned = await mod_cog.process_expired_tempbans()
     assert unbanned == 1
     ctx.guild.unban.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_phase_c_phishing_allowlist_and_native_automod_sync(mock_bot):
+    """Verify per-guild phishing allowlist bypasses flagged domains and native AutoMod sync creates rule."""
+    from bot.services.threat_intelligence import ThreatIntelligenceService
+    from bot.services.automod_service import AutoModService
+    from bot.cogs.automod.cog import AutoMod
+
+    ti = ThreatIntelligenceService()
+    # Without allowlist -> blocked
+    assert ti.scan_message("Visit https://bit.ly/free-nitro-claim")[0] is True
+    # With guild allowlist -> allowed for that guild only
+    assert ti.scan_message("Visit https://bit.ly/free-nitro-claim", allowlist=["bit.ly"])[0] is False
+
+    # Allowlist command
+    am_cog = AutoMod(mock_bot)
+    ctx = _make_admin_ctx()
+    mock_bot.db.fetchone = AsyncMock(return_value={"phishing_allowlist": "[]"})
+    mock_bot.db.execute = AsyncMock()
+    mock_bot.get_cog = MagicMock(return_value=None)
+    await am_cog._execute_domainallowlist(ctx, "add", "https://trusted-partner.org/path")
+    ctx.send_success.assert_awaited_once()
+
+    # Native AutoMod sync
+    am_svc = AutoModService(mock_bot)
+    guild = MagicMock(id=5555)
+    guild.me = MagicMock()
+    guild.me.guild_permissions = discord.Permissions(manage_guild=True)
+    guild.fetch_automod_rules = AsyncMock(return_value=[])
+    guild.create_automod_rule = AsyncMock()
+    ok, msg = await am_svc.sync_native_automod(guild, settings={"enabled": 1, "bad_words_enabled": 1, "bad_words_list": '["scamword"]'})
+    assert ok is True
+    assert "Created" in msg
+    guild.create_automod_rule.assert_awaited_once()

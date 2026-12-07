@@ -237,7 +237,11 @@ class AutoModService(commands.Cog):
 
         # 0. Zero-Day Threat Intelligence: Malicious Phishing & Token-Grabber Detection
         if settings.get("phishing_protection", 1):
-            is_threat, threat_url, threat_reason = self.threat_service.scan_message(content)
+            try:
+                allowlist = json.loads(settings.get("phishing_allowlist", "[]") or "[]")
+            except Exception:
+                allowlist = []
+            is_threat, threat_url, threat_reason = self.threat_service.scan_message(content, allowlist=allowlist)
             if is_threat:
                 # Immediate escalation: 1-hour timeout for zero-day phishing / token grabbers
                 await self._apply_action(message, "timeout", 3600, reason=threat_reason or "Malicious Phishing / Scam URL Detected")
@@ -400,6 +404,51 @@ class AutoModService(commands.Cog):
                 await self._apply_action(message, "warn", reason="Zalgo text / character glitching is prohibited")
                 await self._log_violation(guild_id, user_id, "zalgo_text", f"{len(zalgo_chars)} combining chars", "warn+delete", channel_id)
                 return
+
+    async def sync_native_automod(self, guild: discord.Guild, settings: Optional[dict] = None) -> Tuple[bool, str]:
+        """Synchronize KROVEX bad-words/mention settings to Discord's native AutoMod API."""
+        me = getattr(guild, "me", None)
+        if me and not getattr(getattr(me, "guild_permissions", None), "manage_guild", False):
+            return False, "Missing `Manage Server` permission to sync Discord AutoMod."
+        cfg = settings or await self._get_settings(guild.id)
+        try:
+            bad_words = json.loads(cfg.get("bad_words_list", "[]") or "[]")
+        except Exception:
+            bad_words = []
+        keywords = [str(w)[:100] for w in bad_words if str(w).strip()][:100]
+        if not keywords:
+            return False, "No bad words configured to sync to native Discord AutoMod."
+
+        rule_name = "KROVEX Native Shield"
+        try:
+            existing_rules = await guild.fetch_automod_rules()
+            target_rule = next((r for r in existing_rules if getattr(r, "name", "") == rule_name), None)
+            trigger = discord.AutoModTrigger(
+                type=discord.AutoModRuleTriggerType.keyword,
+                keyword_filter=keywords,
+            )
+            actions = [discord.AutoModRuleAction(type=discord.AutoModRuleActionType.block_message)]
+            if target_rule is not None:
+                await target_rule.edit(
+                    trigger=trigger,
+                    actions=actions,
+                    enabled=bool(cfg.get("enabled", 1) and cfg.get("bad_words_enabled", 0)),
+                    reason="KROVEX Native AutoMod Sync",
+                )
+                return True, f"Updated native Discord AutoMod rule `{rule_name}` ({len(keywords)} keywords)."
+            await guild.create_automod_rule(
+                name=rule_name,
+                event_type=discord.AutoModRuleEventType.message_send,
+                trigger=trigger,
+                actions=actions,
+                enabled=bool(cfg.get("enabled", 1) and cfg.get("bad_words_enabled", 0)),
+                reason="KROVEX Native AutoMod Sync",
+            )
+            return True, f"Created native Discord AutoMod rule `{rule_name}` ({len(keywords)} keywords)."
+        except discord.Forbidden:
+            return False, "Missing Discord permissions to manage AutoMod rules."
+        except Exception as exc:
+            return False, f"Native AutoMod sync failed: {exc}"
 
 
 async def setup(bot: "DeathBot") -> None:

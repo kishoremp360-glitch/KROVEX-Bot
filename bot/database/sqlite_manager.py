@@ -1208,6 +1208,7 @@ class SQLiteDatabaseManager:
             ("automod_settings", "phishing_protection", "BOOLEAN NOT NULL DEFAULT 1"),
             ("automod_settings", "invite_whitelist", "TEXT NOT NULL DEFAULT '[]'"),
             ("automod_settings", "zalgo_blocked", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("automod_settings", "phishing_allowlist", "TEXT NOT NULL DEFAULT '[]'"),
             ("member_levels", "voice_xp", "INTEGER NOT NULL DEFAULT 0"),
             ("member_levels", "voice_minutes", "INTEGER NOT NULL DEFAULT 0"),
             ("member_levels", "last_voice_xp_at", "TIMESTAMP"),
