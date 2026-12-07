@@ -1374,6 +1374,66 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
     async def securitylevel_prefix(self, ctx: commands.Context, level: Optional[int] = None) -> None:
         await self._execute_securitylevel(UnifiedContext.from_prefix(ctx), level)
 
+    # ══════════════════════════════════════════════════════════════════════════
+    # 26. securityincident (view | ack | close)
+    # ══════════════════════════════════════════════════════════════════════════
+
+    async def _execute_securityincident(
+        self, uctx: UnifiedContext, action: str, incident_id: int, note: Optional[str] = None
+    ) -> None:
+        if not uctx.guild:
+            await uctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        if not self._is_admin(uctx):
+            await uctx.send_error("Permission Denied", "Administrator permission required.")
+            return
+        repo = getattr(self.bot, "security_repo", None)
+        if not repo:
+            await uctx.send_error("Unavailable", "Security repository unavailable.")
+            return
+
+        act = action.lower().strip()
+        if act == "view":
+            inc = await repo.get_incident(uctx.guild.id, incident_id)
+            if not inc:
+                await uctx.send_error("Not Found", f"Incident `#{incident_id}` was not found in this server.")
+                return
+            embed = EmbedBuilder.info(
+                title=f"🛡️ Security Incident #{inc['id']} • {inc.get('action_type')}",
+                description=(
+                    f"• **Status:** `{inc.get('status', 'open')}`\n"
+                    f"• **Severity:** `{inc.get('severity', 'medium')}`\n"
+                    f"• **Actor:** <@{inc.get('actor_id')}>\n"
+                    f"• **Punishment:** `{inc.get('punishment')}`\n"
+                    f"• **Details:** {inc.get('details')}\n"
+                    f"• **Note:** {inc.get('resolution_note') or 'None'}"
+                ),
+            )
+            await uctx.reply(embed=embed)
+            return
+
+        if act in ("ack", "acknowledge", "close"):
+            target_status = "closed" if act == "close" else "acknowledged"
+            actor = uctx.author
+            ok = await repo.update_incident_status(uctx.guild.id, incident_id, target_status, actor.id, note=note)
+            if not ok:
+                await uctx.send_error("Not Found", f"Incident `#{incident_id}` was not found in this server.")
+                return
+            await uctx.send_success(
+                "Incident Updated",
+                f"Incident `#{incident_id}` marked **{target_status}** by {actor.mention}.",
+            )
+            return
+
+        await uctx.send_error("Invalid Action", "Use `view`, `ack`, or `close`.")
+
+    @commands.command(name="securityincident", help="Manage security incidents: view, ack, or close.")
+    @commands.has_permissions(administrator=True)
+    async def securityincident_prefix(
+        self, ctx: commands.Context, action: str, incident_id: int, *, note: Optional[str] = None
+    ) -> None:
+        await self._execute_securityincident(UnifiedContext.from_prefix(ctx), action, incident_id, note)
+
 
 # ── Setup ─────────────────────────────────────────────────────────────────────
 

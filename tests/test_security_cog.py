@@ -706,3 +706,49 @@ async def test_quarantine_antibypass_and_stale_tracker_sweep(mock_bot):
     removed = service._sweep_stale_trackers(max_age_seconds=3600)
     assert removed == 1
     assert 4444 not in service._action_log
+
+
+@pytest.mark.asyncio
+async def test_phase_b_incident_lifecycle_and_tempban_expiry(mock_bot):
+    """Verify incident view/ack/close and tempban creation + scheduled expiry."""
+    from bot.cogs.moderation.cog import Moderation
+
+    sec_cog = Security(mock_bot)
+    ctx = _make_admin_ctx()
+    mock_bot.security_repo.get_incident = AsyncMock(return_value={
+        "id": 12, "action_type": "channel_delete", "status": "open",
+        "severity": "high", "actor_id": 7777, "punishment": "quarantine",
+        "details": "Deleted #gen", "resolution_note": None,
+    })
+    mock_bot.security_repo.update_incident_status = AsyncMock(return_value=True)
+
+    await sec_cog._execute_securityincident(ctx, "view", 12)
+    ctx.reply.assert_awaited_once()
+
+    await sec_cog._execute_securityincident(ctx, "ack", 12, note="Investigating")
+    mock_bot.security_repo.update_incident_status.assert_awaited_with(111111, 12, "acknowledged", 999, note="Investigating")
+
+    await sec_cog._execute_securityincident(ctx, "close", 12, note="False positive")
+    mock_bot.security_repo.update_incident_status.assert_awaited_with(111111, 12, "closed", 999, note="False positive")
+
+    # Tempban + expiry
+    mod_cog = Moderation(mock_bot)
+    ctx.guild.me = MagicMock(top_role=MagicMock(position=10))
+    ctx.author.top_role = MagicMock(position=9)
+    target = MagicMock(spec=discord.Member, id=6666, top_role=MagicMock(position=1))
+    target.ban = AsyncMock()
+    mock_bot.db.execute = AsyncMock()
+
+    await mod_cog._execute_tempban(ctx, target, 30, "Cool off")
+    target.ban.assert_awaited_once()
+    mock_bot.db.execute.assert_awaited_once()
+
+    past_exp = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
+    mock_bot.db.fetchall = AsyncMock(return_value=[
+        {"case_id": 5, "guild_id": 111111, "user_id": 6666, "expires_at": past_exp}
+    ])
+    mock_bot.get_guild = MagicMock(return_value=ctx.guild)
+    ctx.guild.unban = AsyncMock()
+    unbanned = await mod_cog.process_expired_tempbans()
+    assert unbanned == 1
+    ctx.guild.unban.assert_awaited_once()

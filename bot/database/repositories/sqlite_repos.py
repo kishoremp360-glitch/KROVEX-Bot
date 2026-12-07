@@ -2076,6 +2076,38 @@ class SecurityRepository:
             (guild_id, limit),
         )
 
+    async def get_incident(self, guild_id: int, incident_id: int) -> Optional[Dict[str, Any]]:
+        return await self.db.fetchone(
+            "SELECT * FROM security_incidents WHERE guild_id=? AND id=?",
+            (guild_id, incident_id),
+        )
+
+    async def update_incident_status(
+        self,
+        guild_id: int,
+        incident_id: int,
+        status: str,
+        actor_id: int,
+        note: Optional[str] = None,
+    ) -> bool:
+        norm_status = status.lower().strip()
+        if norm_status == "acknowledged":
+            cursor = await self.db.execute(
+                "UPDATE security_incidents SET status=?, acknowledged_by=?, resolution_note=COALESCE(?, resolution_note) WHERE guild_id=? AND id=?",
+                (norm_status, actor_id, note, guild_id, incident_id),
+            )
+        elif norm_status == "closed":
+            cursor = await self.db.execute(
+                "UPDATE security_incidents SET status=?, closed_by=?, resolution_note=COALESCE(?, resolution_note) WHERE guild_id=? AND id=?",
+                (norm_status, actor_id, note, guild_id, incident_id),
+            )
+        else:
+            cursor = await self.db.execute(
+                "UPDATE security_incidents SET status=?, resolution_note=COALESCE(?, resolution_note) WHERE guild_id=? AND id=?",
+                (norm_status, note, guild_id, incident_id),
+            )
+        return bool(cursor.rowcount)
+
     async def log_security_event(
         self,
         guild_id: int,

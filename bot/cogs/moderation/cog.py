@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, List, Optional, Union
 
@@ -27,6 +28,66 @@ class Moderation(commands.Cog, name="Moderation"):
 
     def __init__(self, bot: DeathBot) -> None:
         self.bot = bot
+        self._tempban_task: Optional[asyncio.Task] = None
+
+    async def cog_load(self) -> None:
+        if self._tempban_task is None or self._tempban_task.done():
+            self._tempban_task = asyncio.create_task(self._tempban_expiry_loop())
+
+    async def cog_unload(self) -> None:
+        if self._tempban_task and not self._tempban_task.done():
+            self._tempban_task.cancel()
+
+    async def _tempban_expiry_loop(self) -> None:
+        while True:
+            try:
+                await asyncio.sleep(30)
+                await self.process_expired_tempbans()
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                logger.debug("Tempban expiry loop error: %s", exc)
+
+    async def process_expired_tempbans(self) -> int:
+        """Unban expired TEMPBAN records that survived across bot restarts."""
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return 0
+        try:
+            rows = await db.fetchall(
+                "SELECT case_id, guild_id, user_id, expires_at FROM moderation_logs WHERE action = 'TEMPBAN' AND active = 1 AND expires_at IS NOT NULL"
+            )
+        except Exception:
+            return 0
+
+        now = datetime.now(timezone.utc)
+        unbanned = 0
+        for row in rows or []:
+            raw_exp = row.get("expires_at")
+            if not raw_exp:
+                continue
+            try:
+                exp_dt = datetime.fromisoformat(str(raw_exp))
+                if exp_dt.tzinfo is None:
+                    exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+            except Exception:
+                continue
+            if now >= exp_dt:
+                guild = self.bot.get_guild(int(row["guild_id"]))
+                if guild is not None:
+                    try:
+                        await guild.unban(discord.Object(id=int(row["user_id"])), reason="KROVEX: Temporary ban expired")
+                        unbanned += 1
+                    except Exception:
+                        pass
+                try:
+                    await db.execute(
+                        "UPDATE moderation_logs SET active = 0, reversal_reason = 'Temporary ban expired' WHERE case_id = ? AND guild_id = ?",
+                        (int(row["case_id"]), int(row["guild_id"])),
+                    )
+                except Exception:
+                    pass
+        return unbanned
 
     def _check_hierarchy(self, mod: discord.Member, bot_member: discord.Member, target: discord.Member) -> Optional[str]:
         """Validate role hierarchy and sovereign protections."""
@@ -798,6 +859,52 @@ class Moderation(commands.Cog, name="Moderation"):
         self, interaction: discord.Interaction, moderator: Optional[discord.Member] = None
     ) -> None:
         await self._execute_modstats(UnifiedContext.from_interaction(interaction), moderator)
+
+    # ─── TEMPBAN ────────────────────────────────────────────────────────────
+
+    async def _execute_tempban(
+        self, ctx: UnifiedContext, target: discord.Member, minutes: int, reason: str = "No reason provided"
+    ) -> None:
+        if not ctx.guild:
+            return
+        if minutes < 1 or minutes > 43200:
+            await ctx.send_error("Invalid Duration", "Tempban duration must be between `1` and `43,200` minutes (30 days).")
+            return
+        author = ctx.author
+        err = self._check_hierarchy(author, ctx.guild.me, target)
+        if err:
+            await ctx.send_error("Action Denied", err)
+            return
+        expires_at = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat()
+        try:
+            await target.ban(reason=f"Tempban ({minutes}m) by {author}: {reason}", delete_message_days=0)
+            db = getattr(self.bot, "db", None)
+            if db is not None:
+                await db.execute(
+                    "INSERT INTO moderation_logs (guild_id, user_id, moderator_id, action, reason, duration_seconds, expires_at, active) VALUES (?, ?, ?, 'TEMPBAN', ?, ?, ?, 1)",
+                    (ctx.guild.id, target.id, author.id, reason, minutes * 60, expires_at),
+                )
+            await ctx.send_success(
+                f"{KrovexEmoji.MODERATION} Member Temporarily Banned",
+                f"**{target}** (`{target.id}`) banned for **{minutes}m**.\n• **Reason:** {reason}\n• **Expires:** `{expires_at}`",
+            )
+        except Exception as exc:
+            await ctx.send_error("Tempban Failed", str(exc))
+
+    @commands.command(name="tempban", help="Temporarily ban a member for N minutes.")
+    @commands.has_permissions(ban_members=True)
+    async def tempban_prefix(
+        self, ctx: commands.Context, member: discord.Member, minutes: int, *, reason: str = "No reason provided"
+    ) -> None:
+        await self._execute_tempban(UnifiedContext.from_prefix(ctx), member, minutes, reason)
+
+    @app_commands.command(name="tempban", description="Temporarily ban a member for a duration in minutes.")
+    @app_commands.describe(member="Member to tempban", minutes="Duration in minutes (1-43200)", reason="Reason")
+    @app_commands.default_permissions(ban_members=True)
+    async def tempban_slash(
+        self, interaction: discord.Interaction, member: discord.Member, minutes: int, reason: str = "No reason provided"
+    ) -> None:
+        await self._execute_tempban(UnifiedContext.from_interaction(interaction), member, minutes, reason)
 
 
 async def setup(bot: DeathBot) -> None:
