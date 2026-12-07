@@ -103,6 +103,48 @@ SUSPICIOUS_NITRO_TLD_REGEX = re.compile(
     re.IGNORECASE,
 )
 
+SUSPICIOUS_URL_SHORTENERS = {
+    "bit.ly", "tinyurl.com", "cutt.ly", "is.gd", "rb.gy", "shorturl.at", "tiny.cc", "clck.ru",
+}
+
+SCAM_CONTEXT_KEYWORDS = ("nitro", "free gift", "airdrop", "verify", "steam", "claim", "hypesquad")
+
+# Common Cyrillic / Greek homoglyphs used in Discord & Steam phishing domains
+HOMOGLYPH_MAP = str.maketrans({
+    "а": "a", "А": "a",
+    "в": "b", "В": "b",
+    "с": "c", "С": "c",
+    "ԁ": "d", "Ԁ": "d",
+    "е": "e", "Е": "e",
+    "і": "i", "І": "i", "ı": "i",
+    "ј": "j", "Ј": "j",
+    "к": "k", "К": "k",
+    "м": "m", "М": "m",
+    "о": "o", "О": "o", "ο": "o",
+    "р": "p", "Р": "p",
+    "ѕ": "s", "Ѕ": "s",
+    "т": "t", "Т": "t",
+    "у": "y", "У": "y",
+    "х": "x", "Х": "x",
+    "п": "n",
+})
+
+
+def normalize_confusable_domain(netloc: str) -> Tuple[str, bool]:
+    """Decode punycode and map common Unicode homoglyphs to Latin ASCII."""
+    raw = netloc.lower().strip()
+    is_puny = "xn--" in raw
+    decoded = raw
+    if is_puny:
+        try:
+            decoded = raw.encode("ascii").decode("idna")
+        except Exception:
+            decoded = raw
+    normalized = decoded.translate(HOMOGLYPH_MAP)
+    has_non_ascii = any(ord(ch) > 127 for ch in decoded)
+    changed = (normalized != raw) or is_puny or has_non_ascii
+    return normalized, changed
+
 
 class ThreatIntelligenceService:
     """Evaluates URLs and message content against real-time threat intelligence feeds."""
@@ -140,24 +182,35 @@ class ThreatIntelligenceService:
             if self.is_trusted_domain(netloc):
                 return False, None
 
+            # 0. Unicode homoglyph / punycode spoofing of trusted brands
+            norm_netloc, was_confusable = normalize_confusable_domain(netloc)
+            if was_confusable and (
+                self.is_trusted_domain(norm_netloc)
+                or "discord" in norm_netloc
+                or "steam" in norm_netloc
+            ):
+                return True, f"Unicode Homoglyph / Punycode Phishing (`{netloc}`)"
+
+            check_domain = norm_netloc if was_confusable else netloc
+
             # 1. Exact match against known blacklisted domains
-            if netloc in self._custom_blacklist:
+            if check_domain in self._custom_blacklist:
                 return True, f"Known Malicious Phishing Domain (`{netloc}`)"
 
             for scam_dom in self._custom_blacklist:
-                if netloc.endswith("." + scam_dom):
+                if check_domain.endswith("." + scam_dom):
                     return True, f"Known Malicious Phishing Domain (`{netloc}`)"
 
             # 2. Discord impersonation typo-squatting
-            if DISCORD_TYPOSQUAT_REGEX.search(netloc):
+            if DISCORD_TYPOSQUAT_REGEX.search(check_domain):
                 return True, f"Zero-Day Discord Impersonation Phishing (`{netloc}`)"
 
             # 3. Steam impersonation typo-squatting
-            if STEAM_TYPOSQUAT_REGEX.search(netloc):
+            if STEAM_TYPOSQUAT_REGEX.search(check_domain):
                 return True, f"Zero-Day Steam Scam Impersonation (`{netloc}`)"
 
             # 4. Suspicious Nitro + Malicious TLD patterns
-            if SUSPICIOUS_NITRO_TLD_REGEX.search(netloc):
+            if SUSPICIOUS_NITRO_TLD_REGEX.search(check_domain):
                 return True, f"Deceptive Nitro Phishing Signature (`{netloc}`)"
 
             # 5. Path-based token grabber signatures
@@ -173,10 +226,19 @@ class ThreatIntelligenceService:
     def scan_message(self, content: str) -> Tuple[bool, Optional[str], Optional[str]]:
         """Scan raw message content. Returns (is_threat, offending_url, reason)."""
         urls = self.extract_urls(content)
+        lowered = content.lower()
+        has_scam_context = any(kw in lowered for kw in SCAM_CONTEXT_KEYWORDS)
         for url in urls:
             is_mal, reason = self.check_url(url)
             if is_mal:
                 return True, url, reason
+            if has_scam_context:
+                try:
+                    netloc = urllib.parse.urlparse(url).netloc.lower().split(":")[0].strip()
+                    if netloc in SUSPICIOUS_URL_SHORTENERS or any(netloc.endswith("." + s) for s in SUSPICIOUS_URL_SHORTENERS):
+                        return True, url, f"Suspicious Shortened Scam URL (`{netloc}`)"
+                except Exception:
+                    pass
         return False, None, None
 
     async def update_feed_async(self) -> int:

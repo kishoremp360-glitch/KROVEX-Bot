@@ -23,6 +23,8 @@ INVITE_PATTERN = re.compile(r"discord(?:\.gg|app\.com/invite|\.com/invite)/([\w-
 URL_PATTERN = re.compile(r"https?://[\w\-\.]+\.[a-zA-Z]{2,}(?:/[^\s]*)?", re.IGNORECASE)
 # Zalgo combining unicode character pattern
 ZALGO_PATTERN = re.compile(r"[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]", re.UNICODE)
+# Potentially dangerous executable/script attachments
+DANGEROUS_EXTENSIONS = (".exe", ".scr", ".bat", ".cmd", ".ps1", ".vbs", ".hta", ".msi", ".dll", ".jar")
 
 
 class AutoModService(commands.Cog):
@@ -33,6 +35,8 @@ class AutoModService(commands.Cog):
         self.threat_service = get_threat_service()
         # Flood tracking: guild_id -> user_id -> list of message timestamps
         self._flood_tracker: Dict[int, Dict[int, List[datetime]]] = defaultdict(lambda: defaultdict(list))
+        # Duplicate content tracking: guild_id -> user_id -> list of (normalized_text, timestamp)
+        self._duplicate_tracker: Dict[int, Dict[int, List[Tuple[str, datetime]]]] = defaultdict(lambda: defaultdict(list))
         # Short-lived per-guild TTL caches to avoid per-message SQLite contention
         self._settings_cache: Dict[int, Tuple[float, dict]] = {}
         self._rules_cache: Dict[int, Tuple[float, List[dict]]] = {}
@@ -220,6 +224,22 @@ class AutoModService(commands.Cog):
                 )
                 return
 
+        # 0b. Dangerous attachment extension protection
+        if settings.get("dangerous_attachments_blocked", 1):
+            for att in getattr(message, "attachments", []) or []:
+                fname = (getattr(att, "filename", "") or "").lower().strip()
+                if fname.endswith(DANGEROUS_EXTENSIONS):
+                    await self._apply_action(message, "timeout", 300, reason=f"Dangerous attachment blocked ({fname})")
+                    await self._log_violation(guild_id, user_id, "dangerous_attachment", fname, "timeout+delete", channel_id)
+                    return
+
+        # 0c. Sticker spam protection
+        stickers = getattr(message, "stickers", []) or []
+        if len(stickers) > 3:
+            await self._apply_action(message, "warn", reason=f"Sticker spam ({len(stickers)} stickers)")
+            await self._log_violation(guild_id, user_id, "sticker_spam", f"{len(stickers)} stickers", "warn+delete", channel_id)
+            return
+
         # 1. Bad words filter
         if settings.get("bad_words_enabled"):
             try:
@@ -328,6 +348,24 @@ class AutoModService(commands.Cog):
                 await self._log_violation(guild_id, user_id, "flood", "5+ msgs rapid", "timeout+delete", channel_id)
                 self._flood_tracker[guild_id][user_id].clear()
                 return
+
+        # 8b. Duplicate content filter (15s rolling window)
+        if check_flood:
+            norm_text = re.sub(r"\s+", " ", content.strip().lower())
+            if len(norm_text) >= 8:
+                now_utc = datetime.now(timezone.utc)
+                dup_cutoff = now_utc - timedelta(seconds=15)
+                history = [
+                    (txt, ts) for (txt, ts) in self._duplicate_tracker[guild_id][user_id]
+                    if ts > dup_cutoff
+                ]
+                history.append((norm_text, now_utc))
+                self._duplicate_tracker[guild_id][user_id] = history
+                if sum(1 for txt, _ in history if txt == norm_text) >= 3:
+                    await self._apply_action(message, "timeout", 120, reason="Repeated duplicate message spam")
+                    await self._log_violation(guild_id, user_id, "duplicate_spam", norm_text[:100], "timeout+delete", channel_id)
+                    self._duplicate_tracker[guild_id][user_id].clear()
+                    return
 
         # 9. Zalgo glitch text filter
         if settings.get("zalgo_blocked", 1):

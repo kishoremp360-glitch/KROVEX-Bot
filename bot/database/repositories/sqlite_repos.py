@@ -2056,10 +2056,18 @@ class SecurityRepository:
         action_type: str,
         details: str,
         punishment: str = "none",
+        *,
+        target_id: Optional[int] = None,
+        severity: str = "medium",
+        evidence_ref: Optional[str] = None,
+        execution_result: str = "ok",
+        recovery_status: str = "none",
     ) -> None:
         await self.db.execute(
-            "INSERT INTO security_incidents (guild_id, actor_id, action_type, details, punishment) VALUES (?,?,?,?,?)",
-            (guild_id, actor_id, action_type, details, punishment),
+            """INSERT INTO security_incidents
+               (guild_id, actor_id, action_type, details, punishment, target_id, severity, evidence_ref, execution_result, recovery_status)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (guild_id, actor_id, action_type, details, punishment, target_id, severity, evidence_ref, execution_result, recovery_status),
         )
 
     async def get_recent_incidents(self, guild_id: int, limit: int = 10) -> List[Dict[str, Any]]:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
@@ -45,6 +46,50 @@ def _decode_perm_state(value: Optional[str]) -> Optional[bool]:
     if value == "false":
         return False
     return None
+
+
+SUSPICIOUS_NAME_PATTERN = re.compile(
+    r"(discord\.gg/|nitro|airdrop|free.?gift|hypesquad|support_?\d+|admin_?\d+|\d{5,}$)",
+    re.IGNORECASE,
+)
+
+
+def compute_join_risk_score(
+    member: discord.Member,
+    age_threshold_hours: int = 24,
+    join_count: int = 1,
+    join_rate_max: int = 5,
+) -> Tuple[int, List[str]]:
+    """Compute a composite 0-100 join risk score from multiple observable signals."""
+    score = 0
+    signals: List[str] = []
+
+    created_at = getattr(member, "created_at", None)
+    if created_at is not None and age_threshold_hours > 0:
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        age = datetime.now(timezone.utc) - created_at
+        if age < timedelta(hours=age_threshold_hours):
+            score += 35
+            signals.append(f"new_account(<{age_threshold_hours}h)")
+            if age < timedelta(hours=1):
+                score += 15
+                signals.append("ultra_new(<1h)")
+
+    if getattr(member, "avatar", None) is None:
+        score += 15
+        signals.append("default_avatar")
+
+    username = f"{getattr(member, 'name', '')} {getattr(member, 'display_name', '')}".strip()
+    if username and SUSPICIOUS_NAME_PATTERN.search(username):
+        score += 25
+        signals.append("suspicious_username")
+
+    if join_rate_max > 0 and join_count >= join_rate_max:
+        score += 35
+        signals.append(f"raid_burst({join_count}/{join_rate_max})")
+
+    return min(100, score), signals
 
 
 async def safe_lockdown_guild(
@@ -146,6 +191,65 @@ class SecurityService(commands.Cog):
         # guild_id → list of (actor_id, action_type, timestamp)
         self._action_log: Dict[int, List[Tuple[int, str, datetime]]] = defaultdict(list)
         self._guild_locks: Dict[int, asyncio.Lock] = {}
+        self._expiry_task: Optional[asyncio.Task] = None
+
+    async def cog_load(self) -> None:
+        if self._expiry_task is None or self._expiry_task.done():
+            self._expiry_task = asyncio.create_task(self._lockdown_expiry_loop())
+
+    async def cog_unload(self) -> None:
+        if self._expiry_task and not self._expiry_task.done():
+            self._expiry_task.cancel()
+
+    async def _lockdown_expiry_loop(self) -> None:
+        """Periodically lift expired automatic raid lockdowns safely."""
+        while True:
+            try:
+                await asyncio.sleep(30)
+                await self.process_expired_lockdowns()
+            except asyncio.CancelledError:
+                break
+            except Exception as err:
+                logger.debug("Lockdown expiry check error: %s", err)
+
+    async def process_expired_lockdowns(self) -> int:
+        """Restore guilds whose lockdown_auto_unlock_at timestamp has passed."""
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return 0
+        try:
+            rows = await db.fetchall(
+                "SELECT guild_id, lockdown_auto_unlock_at FROM security_settings WHERE lockdown_auto_unlock_at IS NOT NULL"
+            )
+        except Exception:
+            return 0
+
+        now = datetime.now(timezone.utc)
+        unlocked = 0
+        for row in rows or []:
+            raw_ts = row.get("lockdown_auto_unlock_at")
+            if not raw_ts:
+                continue
+            try:
+                unlock_at = datetime.fromisoformat(str(raw_ts))
+                if unlock_at.tzinfo is None:
+                    unlock_at = unlock_at.replace(tzinfo=timezone.utc)
+            except Exception:
+                continue
+            if now >= unlock_at:
+                gid = int(row["guild_id"])
+                guild = self.bot.get_guild(gid)
+                if guild is not None:
+                    await safe_unlockdown_guild(guild, db, reason="KROVEX Automatic Raid Lockdown Expiry")
+                    unlocked += 1
+                try:
+                    await db.execute(
+                        "UPDATE security_settings SET lockdown_auto_unlock_at = NULL WHERE guild_id = ?",
+                        (gid,),
+                    )
+                except Exception:
+                    pass
+        return unlocked
 
     def _get_guild_lock(self, guild_id: int) -> asyncio.Lock:
         lock = self._guild_locks.get(guild_id)
@@ -790,27 +894,6 @@ class SecurityService(commands.Cog):
             except Exception as jg_err:
                 logger.debug("Joingate on_member_join role assignment error: %s", jg_err)
 
-        # Account age risk signal (do not skip join-rate tracking or blindly ban on age alone)
-        is_new_account = False
-        if settings.get("anti_raid") or settings.get("anti_bot"):
-            age_threshold_hours = settings.get("account_age_threshold_hours", 24)
-            account_age = datetime.now(timezone.utc) - member.created_at
-            if age_threshold_hours > 0 and account_age < timedelta(hours=age_threshold_hours):
-                is_new_account = True
-                if not self._is_whitelisted(member.id, guild, whitelist_raw, roles_raw, member=member):
-                    response_level = int(settings.get("response_level", 1) or 1)
-                    punishment = event_punishments.get("account_age") or "not_configured"
-                    if response_level < 2 and punishment in ("ban", "kick"):
-                        punishment = "log_only"
-                    await self._apply_punishment(guild, member, punishment, "Account too new")
-                    await self.bot.security_repo.log_incident(
-                        guild.id,
-                        member.id,
-                        "new_account",
-                        f"Account age {account_age} < {age_threshold_hours}h",
-                        punishment,
-                    )
-
         # Anti-bot check
         if settings.get("anti_bot") and member.bot:
             if not self._is_whitelisted(member.id, guild, whitelist_raw, roles_raw, member=member):
@@ -820,33 +903,76 @@ class SecurityService(commands.Cog):
                 if adder_id is not None:
                     await self._handle_nuke_action(guild, adder_id, "bot_add", f"Added bot {member}", 1)
 
-        # Anti-raid: join rate tracking + automatic safe lockdown
+        # Anti-raid + Composite Risk Scoring
+        age_threshold_hours = int(settings.get("account_age_threshold_hours", 24) or 0)
+        join_rate_max = int(settings.get("join_rate_max", 5) or 5)
+        join_rate_window = int(settings.get("join_rate_seconds", 10) or 10)
+        join_count = 1
         if settings.get("anti_raid"):
             async with self._get_guild_lock(guild.id):
-                join_rate_max = settings.get("join_rate_max", 5)
-                join_rate_window = settings.get("join_rate_seconds", 10)
                 self._action_log[guild.id].append((member.id, "join", datetime.now(timezone.utc)))
                 self._prune_window(guild.id, join_rate_window)
                 join_count = sum(1 for e in self._action_log[guild.id] if e[1] == "join")
-                if join_count >= join_rate_max:
-                    if self._is_whitelisted(member.id, guild, whitelist_raw, roles_raw, member=member):
-                        return
-                    response_level = int(settings.get("response_level", 1) or 1)
-                    punishment = event_punishments.get("anti_raid") or "not_configured"
-                    if response_level >= 4 or settings.get("auto_lockdown_enabled"):
-                        await safe_lockdown_guild(
-                            guild,
-                            getattr(self.bot, "db", None),
-                            reason=f"KROVEX Anti-Raid Auto-Lockdown ({join_count} joins in {join_rate_window}s)",
+
+        if self._is_whitelisted(member.id, guild, whitelist_raw, roles_raw, member=member):
+            return
+
+        response_level = int(settings.get("response_level", 1) or 1)
+        risk_score, signals = compute_join_risk_score(
+            member,
+            age_threshold_hours=age_threshold_hours,
+            join_count=join_count,
+            join_rate_max=join_rate_max,
+        )
+
+        # Multi-signal suspicious account check (never punish destructively on age alone)
+        if signals and (settings.get("anti_raid") or settings.get("anti_bot")):
+            if risk_score >= 60 or ("new_account" in "|".join(signals) and event_punishments.get("account_age")):
+                punishment = event_punishments.get("account_age") or "not_configured"
+                if risk_score < 60 and punishment in ("ban", "kick"):
+                    punishment = "log_only"
+                elif response_level < 2 and punishment in ("ban", "kick"):
+                    punishment = "log_only"
+                await self._apply_punishment(guild, member, punishment, f"Join risk {risk_score}/100 ({', '.join(signals)})")
+                await self.bot.security_repo.log_incident(
+                    guild.id,
+                    member.id,
+                    "suspicious_join",
+                    f"Risk={risk_score}/100 signals=[{', '.join(signals)}]",
+                    punishment,
+                    target_id=member.id,
+                    severity="high" if risk_score >= 70 else "medium",
+                )
+
+        # Raid burst containment + auto-lockdown with 15-minute expiry
+        if settings.get("anti_raid") and join_count >= join_rate_max:
+            punishment = event_punishments.get("anti_raid") or "not_configured"
+            if response_level >= 4 or settings.get("auto_lockdown_enabled"):
+                db = getattr(self.bot, "db", None)
+                await safe_lockdown_guild(
+                    guild,
+                    db,
+                    reason=f"KROVEX Anti-Raid Auto-Lockdown ({join_count} joins in {join_rate_window}s)",
+                )
+                if db is not None:
+                    unlock_at = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
+                    try:
+                        await db.execute(
+                            "UPDATE security_settings SET lockdown_auto_unlock_at = ? WHERE guild_id = ?",
+                            (unlock_at, guild.id),
                         )
-                    await self.bot.security_repo.log_incident(
-                        guild.id,
-                        member.id,
-                        "raid_detected",
-                        f"Join rate {join_count}/{join_rate_max} in {join_rate_window}s (new_account={is_new_account})",
-                        punishment,
-                    )
-                    await self._apply_punishment(guild, member, punishment, "Anti-raid join rate exceeded")
+                    except Exception:
+                        pass
+            await self.bot.security_repo.log_incident(
+                guild.id,
+                member.id,
+                "raid_detected",
+                f"Join rate {join_count}/{join_rate_max} in {join_rate_window}s (risk={risk_score})",
+                punishment,
+                target_id=member.id,
+                severity="critical",
+            )
+            await self._apply_punishment(guild, member, punishment, "Anti-raid join rate exceeded")
 
 
 async def setup(bot: "DeathBot") -> None:

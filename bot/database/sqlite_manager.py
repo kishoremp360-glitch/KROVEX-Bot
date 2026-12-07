@@ -1211,6 +1211,12 @@ class SQLiteDatabaseManager:
             ("security_settings", "panic_mode", "BOOLEAN NOT NULL DEFAULT 0"),
             ("security_settings", "response_level", "INTEGER NOT NULL DEFAULT 1"),
             ("security_settings", "auto_lockdown_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("security_settings", "lockdown_auto_unlock_at", "TEXT"),
+            ("security_incidents", "target_id", "INTEGER"),
+            ("security_incidents", "severity", "TEXT NOT NULL DEFAULT 'medium'"),
+            ("security_incidents", "evidence_ref", "TEXT"),
+            ("security_incidents", "execution_result", "TEXT NOT NULL DEFAULT 'ok'"),
+            ("security_incidents", "recovery_status", "TEXT NOT NULL DEFAULT 'none'"),
         ]
         for tbl, col, col_def in alter_stmts:
             try:

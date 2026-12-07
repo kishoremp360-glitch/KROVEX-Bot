@@ -480,3 +480,117 @@ async def test_automod_on_message_edit_blocks_phishing(mock_bot):
     await service.on_message_edit(before, after)
     after.delete.assert_awaited_once()
     after.author.timeout.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_composite_join_risk_and_auto_unlock(mock_bot):
+    """Verify multi-signal join risk scoring and expired lockdown auto-recovery."""
+    from bot.services.security_service import compute_join_risk_score
+
+    safe_member = MagicMock(spec=discord.Member)
+    safe_member.created_at = datetime.now(timezone.utc) - timedelta(days=90)
+    safe_member.avatar = "https://cdn.discordapp.com/avatars/1/abc.png"
+    safe_member.name = "alice"
+    safe_member.display_name = "Alice"
+    score_safe, signals_safe = compute_join_risk_score(safe_member, age_threshold_hours=24, join_count=1, join_rate_max=5)
+    assert score_safe == 0
+    assert signals_safe == []
+
+    risky_member = MagicMock(spec=discord.Member)
+    risky_member.created_at = datetime.now(timezone.utc) - timedelta(minutes=10)
+    risky_member.avatar = None
+    risky_member.name = "nitro_gift_99999"
+    risky_member.display_name = "nitro_gift_99999"
+    score_risky, signals_risky = compute_join_risk_score(risky_member, age_threshold_hours=24, join_count=6, join_rate_max=5)
+    assert score_risky == 100
+    assert "new_account(<24h)" in signals_risky
+    assert "raid_burst(6/5)" in signals_risky
+
+    # Expired lockdown recovery test
+    mock_bot.db = MagicMock()
+    past_iso = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    mock_bot.db.fetchall = AsyncMock(side_effect=[
+        [{"guild_id": 7777, "lockdown_auto_unlock_at": past_iso}],
+        [{"channel_id": 10, "prev_send_messages": "none"}],
+    ])
+    mock_bot.db.execute = AsyncMock()
+
+    guild = MagicMock()
+    guild.id = 7777
+    guild.default_role = MagicMock()
+    ch = MagicMock()
+    ch.id = 10
+    ch.name = "general"
+    ch.overwrites_for = MagicMock(return_value=discord.PermissionOverwrite(send_messages=False))
+    ch.set_permissions = AsyncMock()
+    guild.text_channels = [ch]
+    mock_bot.get_guild = MagicMock(return_value=guild)
+
+    service = SecurityService(mock_bot)
+    unlocked = await service.process_expired_lockdowns()
+    assert unlocked == 1
+    ch.set_permissions.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_homoglyph_phishing_and_automod_duplicate_attachment(mock_bot):
+    """Verify Unicode homoglyph/shortener phishing, dangerous attachments, and duplicate spam."""
+    from bot.services.threat_intelligence import ThreatIntelligenceService
+    from bot.services.automod_service import AutoModService
+
+    ti = ThreatIntelligenceService()
+    # Cyrillic 'о' (U+043E) in discоrd.com
+    is_mal, reason = ti.check_url("https://disc\u043erd.com/login")
+    assert is_mal is True
+    assert "Homoglyph" in reason
+
+    # Official ASCII discord.com remains trusted
+    assert ti.check_url("https://discord.com/channels/1/2")[0] is False
+
+    # Shortened URL + Nitro scam context
+    is_threat, url, s_reason = ti.scan_message("Claim your free nitro gift here: https://bit.ly/3xyz99")
+    assert is_threat is True
+    assert "Shortened" in s_reason
+
+    # Dangerous attachment (.exe) & duplicate message spam
+    mock_bot.db.fetchone = AsyncMock(return_value={
+        "enabled": 1, "phishing_protection": 1, "dangerous_attachments_blocked": 1,
+        "exempt_roles": "[]", "exempt_channels": "[]",
+    })
+    mock_bot.db.fetchall = AsyncMock(return_value=[])
+    mock_bot.db.execute = AsyncMock()
+    am = AutoModService(mock_bot)
+
+    def _msg(text: str, filename: str | None = None):
+        m = MagicMock(spec=discord.Message)
+        m.id = 100
+        m.content = text
+        m.guild = MagicMock(id=1111, owner_id=9999)
+        m.channel = MagicMock(spec=discord.TextChannel, id=222)
+        m.channel.send = AsyncMock()
+        m.author = MagicMock(spec=discord.Member, id=3333, bot=False, roles=[])
+        m.author.guild_permissions = discord.Permissions(send_messages=True)
+        m.author.timeout = AsyncMock()
+        m.delete = AsyncMock()
+        m.mentions = []
+        m.role_mentions = []
+        m.stickers = []
+        if filename:
+            att = MagicMock()
+            att.filename = filename
+            m.attachments = [att]
+        else:
+            m.attachments = []
+        return m
+
+    exe_msg = _msg("check this out", filename="nitro_gen.exe")
+    await am.on_message(exe_msg)
+    exe_msg.delete.assert_awaited_once()
+    exe_msg.author.timeout.assert_awaited_once()
+
+    # 3 identical messages -> duplicate_spam timeout
+    for i in range(3):
+        dup = _msg("buy cheap coins at my server now")
+        await am.on_message(dup)
+    dup.delete.assert_awaited_once()
+    dup.author.timeout.assert_awaited_once()
