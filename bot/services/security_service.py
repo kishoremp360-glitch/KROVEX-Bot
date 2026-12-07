@@ -103,7 +103,9 @@ _CONFUSABLE_CHARS = str.maketrans({
 
 def normalize_impersonation_name(name: str) -> str:
     """Normalize display/username by removing zero-width chars, diacritics, and homoglyphs."""
-    decomposed = unicodedata.normalize("NFKD", name or "")
+    if not isinstance(name, str):
+        return ""
+    decomposed = unicodedata.normalize("NFKD", name)
     stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) not in ("Mn", "Cf"))
     mapped = stripped.lower().translate(_CONFUSABLE_CHARS)
     return re.sub(r"[^a-z0-9]", "", mapped)
@@ -1077,6 +1079,41 @@ class SecurityService(commands.Cog):
                 severity="critical",
             )
             await self._apply_punishment(guild, member, punishment, "Anti-raid join rate exceeded")
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(
+        self,
+        member: discord.Member,
+        before: discord.VoiceState,
+        after: discord.VoiceState,
+    ) -> None:
+        """Detect rapid voice channel hopping / mass voice-join disruption."""
+        if getattr(member, "bot", False) or not getattr(member, "guild", None):
+            return
+        if before.channel == after.channel or after.channel is None:
+            return
+        guild = member.guild
+        if not hasattr(self.bot, "security_repo"):
+            return
+        settings = await self.bot.security_repo.get_or_create_settings(guild.id)
+        if not settings.get("enabled") or not settings.get("anti_raid"):
+            return
+        whitelist_raw = settings.get("whitelist_users", "[]")
+        roles_raw = settings.get("whitelist_roles", "[]")
+        if self._is_whitelisted(member.id, guild, whitelist_raw, roles_raw, member=member):
+            return
+        hop_count = self._track(guild.id, member.id, "voice_hop", 10)
+        if hop_count >= 5:
+            await self.bot.security_repo.log_incident(
+                guild.id,
+                member.id,
+                "voice_disruption",
+                f"Rapid voice channel hopping ({hop_count} joins in 10s)",
+                "timeout",
+                target_id=member.id,
+                severity="medium",
+            )
+            await self._apply_punishment(guild, member, "timeout", "Voice channel hopping disruption")
 
 
 async def setup(bot: "DeathBot") -> None:
