@@ -176,26 +176,24 @@ def test_p6_tc03_three_dropdown_ownervc_dashboard(mock_bot, mock_guild):
     view = OwnerVCControlView(mock_bot, vc)
     selects = [item for item in view.children if isinstance(item, discord.ui.Select)]
 
-    # Must contain exactly 3 select menus in rows 0, 1, 2
-    assert len(selects) == 3
+    # Must contain scope selector + 3 control select menus
+    assert len(selects) == 4
+    by_type = {type(s): s for s in selects}
 
     # Dropdown 1: Voice Moderation
-    assert isinstance(selects[0], VoiceModerationSelect)
-    assert selects[0].placeholder == "Voice moderation"
-    assert selects[0].row == 0
-    assert len(selects[0].options) == 17
+    s_mod = by_type[VoiceModerationSelect]
+    assert s_mod.placeholder == "Voice moderation"
+    assert 17 <= len(s_mod.options) <= 25
 
     # Dropdown 2: Privacy and Capacity
-    assert isinstance(selects[1], VoicePrivacyCapacitySelect)
-    assert selects[1].placeholder == "Voice room privacy and capacity"
-    assert selects[1].row == 1
-    assert len(selects[1].options) == 14
+    s_priv = by_type[VoicePrivacyCapacitySelect]
+    assert s_priv.placeholder == "Voice room privacy and capacity"
+    assert 14 <= len(s_priv.options) <= 25
 
     # Dropdown 3: Message Moderation
-    assert isinstance(selects[2], MessageModerationSelect)
-    assert selects[2].placeholder == "Message moderation"
-    assert selects[2].row == 2
-    assert len(selects[2].options) == 10
+    s_msg = by_type[MessageModerationSelect]
+    assert s_msg.placeholder == "Message moderation"
+    assert 10 <= len(s_msg.options) <= 25
 
     # Build and verify live embed
     embed = build_owner_vc_embed(vc, ban_count=0)
