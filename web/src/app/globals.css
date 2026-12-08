@@ -22,7 +22,7 @@ body {
 
 .cyber-grid {
   background-image:
-    linear-gradient(to right, rgba(139, 92, 246, 0.06) 1px, transparent 1px),
+    linear-gradient(to right, rgba(139, 92, 246, 0.055) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(34, 211, 238, 0.04) 1px, transparent 1px);
   background-size: 48px 48px;
 }
@@ -32,8 +32,37 @@ body {
   50% { transform: translateY(-12px) scale(1.03); }
 }
 
+@keyframes radarSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes scanBeam {
+  0% { transform: translateY(-100%); opacity: 0; }
+  20% { opacity: 0.45; }
+  80% { opacity: 0.45; }
+  100% { transform: translateY(420%); opacity: 0; }
+}
+
+@keyframes pulseRing {
+  0% { transform: scale(0.85); opacity: 0.7; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
 .animate-float-slow {
   animation: floatSlow 9s ease-in-out infinite;
+}
+
+.animate-radar-spin {
+  animation: radarSpin 6s linear infinite;
+}
+
+.animate-scan-beam {
+  animation: scanBeam 5.5s ease-in-out infinite;
+}
+
+.animate-pulse-ring {
+  animation: pulseRing 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
 }
 
 .cyber-card {
@@ -44,6 +73,40 @@ body {
 .cyber-card:hover {
   border-color: rgba(139, 92, 246, 0.6);
   box-shadow: 0 12px 32px -12px rgba(139, 92, 246, 0.25);
+}
+
+.spotlight-card {
+  position: relative;
+  background: linear-gradient(165deg, rgba(23, 29, 46, 0.88) 0%, rgba(12, 16, 28, 0.96) 100%);
+  overflow: hidden;
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(139, 92, 246, 0.16),
+    rgba(34, 211, 238, 0.06) 40%,
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-radar-spin,
+  .animate-scan-beam,
+  .animate-pulse-ring {
+    animation: none;
+  }
 }
 
 ::-webkit-scrollbar {
