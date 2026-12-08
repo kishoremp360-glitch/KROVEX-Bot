@@ -16,20 +16,18 @@
 body {
   background-color: var(--bg-main);
   color: var(--text-main);
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
 }
 
-.cyber-grid {
-  background-image:
-    linear-gradient(to right, rgba(139, 92, 246, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(34, 211, 238, 0.04) 1px, transparent 1px);
-  background-size: 48px 48px;
+code, pre, .font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-@keyframes floatSlow {
-  0%, 100% { transform: translateY(0px) scale(1); }
-  50% { transform: translateY(-12px) scale(1.03); }
+/* Subtle architectural dot matrix (Linear/Vercel style, no neon grid) */
+.cyber-grid {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 @keyframes radarSpin {
@@ -37,62 +35,22 @@ body {
   to { transform: rotate(360deg); }
 }
 
-@keyframes scanBeam {
-  0% { transform: translateY(-100%); opacity: 0; }
-  20% { opacity: 0.45; }
-  80% { opacity: 0.45; }
-  100% { transform: translateY(420%); opacity: 0; }
-}
-
 @keyframes pulseRing {
-  0% { transform: scale(0.85); opacity: 0.7; }
+  0% { transform: scale(0.85); opacity: 0.65; }
   100% { transform: scale(1.45); opacity: 0; }
-}
-
-@keyframes marqueeScroll {
-  0% { transform: translateX(0%); }
-  100% { transform: translateX(-50%); }
-}
-
-.animate-marquee {
-  display: flex;
-  width: max-content;
-  animation: marqueeScroll 28s linear infinite;
-}
-
-.animate-marquee:hover {
-  animation-play-state: paused;
-}
-
-.animate-float-slow {
-  animation: floatSlow 9s ease-in-out infinite;
 }
 
 .animate-radar-spin {
   animation: radarSpin 6s linear infinite;
 }
 
-.animate-scan-beam {
-  animation: scanBeam 5.5s ease-in-out infinite;
-}
-
 .animate-pulse-ring {
   animation: pulseRing 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
 }
 
-.cyber-card {
-  background: linear-gradient(180deg, rgba(23, 29, 46, 0.92) 0%, rgba(16, 20, 33, 0.96) 100%);
-  transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
-}
-
-.cyber-card:hover {
-  border-color: rgba(139, 92, 246, 0.6);
-  box-shadow: 0 12px 32px -12px rgba(139, 92, 246, 0.25);
-}
-
 .spotlight-card {
   position: relative;
-  background: linear-gradient(165deg, rgba(23, 29, 46, 0.88) 0%, rgba(12, 16, 28, 0.96) 100%);
+  background: #0d111c;
   overflow: hidden;
 }
 
@@ -101,13 +59,12 @@ body {
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-    rgba(139, 92, 246, 0.16),
-    rgba(34, 211, 238, 0.06) 40%,
-    transparent 70%
+    360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(139, 92, 246, 0.08),
+    transparent 65%
   );
   opacity: 0;
-  transition: opacity 0.28s ease;
+  transition: opacity 0.25s ease;
   pointer-events: none;
 }
 
@@ -116,9 +73,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-float-slow,
   .animate-radar-spin,
-  .animate-scan-beam,
   .animate-pulse-ring {
     animation: none;
   }
@@ -136,5 +91,5 @@ body {
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #8b5cf6;
+  background: #475569;
 }

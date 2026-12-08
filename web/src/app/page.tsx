@@ -5,56 +5,136 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
-  CheckCircle2,
-  AlertCircle,
-  Activity,
+  Check,
+  Copy,
   ChevronDown,
-  ShieldAlert,
-  ShieldCheck,
+  Lock,
+  Unlock,
+  Shield,
+  Database,
+  Radar,
+  KeyRound,
+  Music,
+  Terminal,
+  Hash,
 } from "lucide-react";
 import { API_BASE, INVITE_URL, apiFetch } from "@/lib/api";
 import { PublicNavbar } from "@/components/PublicNavbar";
-import { CyberCanvas } from "@/components/CyberCanvas";
-import { ScrambleText } from "@/components/ScrambleText";
-import { ShieldCoreCanvas } from "@/components/ShieldCoreCanvas";
-import { ThreatHudSimulator } from "@/components/ThreatHudSimulator";
-import { SecurityTopology } from "@/components/SecurityTopology";
-import { LockdownVisualizer } from "@/components/LockdownVisualizer";
-import { MagneticButton } from "@/components/MagneticButton";
 
-const TICKER_ITEMS = [
-  "ANTI-NUKE LEVELS 0–4",
-  "AUDIT-LOG CORRELATION",
-  "FERNET AES-128-CBC",
-  "SHA-256 VAULT INTEGRITY",
-  "LEAST-PRIVILEGE (NO ADMIN BIT)",
-  "JOINGATE 0–100 RISK SCORE",
-  "HOMOGLYPH & PUNYCODE SCAN",
-  "OWNER-ONLY OAUTH2",
+type PreviewTab = "policies" | "overwrites" | "commands";
+
+const LEVELS = [
+  {
+    lvl: 0,
+    label: "Level 0 — Monitor",
+    mode: "Passive",
+    desc: "Records audit-log anomalies and incident evidence in SQLite without modifying roles or channels.",
+  },
+  {
+    lvl: 1,
+    label: "Level 1 — Alert",
+    mode: "Advisory",
+    desc: "Sends real-time alerts to your security log channel while respecting per-event action policies.",
+  },
+  {
+    lvl: 2,
+    label: "Level 2 — Safe Contain",
+    mode: "Non-Destructive",
+    desc: "Downgrades destructive ban/kick sanctions to temporary timeouts to eliminate false-positive bans.",
+  },
+  {
+    lvl: 3,
+    label: "Level 3 — Enforced",
+    mode: "Default",
+    desc: "Applies configured quarantine, timeout, kick, or ban actions after 15s audit-log correlation.",
+  },
+  {
+    lvl: 4,
+    label: "Level 4 — Lockdown",
+    mode: "Emergency",
+    desc: "Contains the actor, snapshots and locks public text channels, and notifies the server owner via DM.",
+  },
+];
+
+const CHANNELS = [
+  { name: "rules", prior: "Deny", readonly: true },
+  { name: "announcements", prior: "Deny", readonly: true },
+  { name: "general", prior: "Allow", readonly: false },
+  { name: "media", prior: "Allow", readonly: false },
+];
+
+const COMMANDS = [
+  { cmd: "/security status", note: "Inspect active protection modules and bot role hierarchy" },
+  { cmd: "!securitylevel 3", note: "Set guild containment policy (0–4)" },
+  { cmd: "/security lockdown", note: "Snapshot @everyone overwrites and lock text channels" },
+  { cmd: "/security unlockdown", note: "Restore pre-lockdown overwrites without breaking #rules" },
+  { cmd: "!vault diff", note: "Preview role & channel changes against the latest 6h snapshot" },
+];
+
+const CAPABILITIES = [
+  {
+    icon: Shield,
+    title: "Audit-Log Anti-Nuke",
+    meta: "15s correlation window",
+    desc: "Verifies actor and target in Discord audit logs before acting on mass channel/role deletions, permission escalations, or rogue webhooks.",
+  },
+  {
+    icon: Radar,
+    title: "Composite Anti-Raid",
+    meta: "0–100 join risk score",
+    desc: "Scores incoming joins across account age, avatar, username patterns, and burst rate with automatic 15-minute lockdown expiry.",
+  },
+  {
+    icon: Lock,
+    title: "Phishing & Edit-Bypass Scan",
+    meta: "6h feed refresh",
+    desc: "Normalizes Unicode homoglyphs and punycode lookalikes, blocks executable payloads, and re-scans edited messages.",
+  },
+  {
+    icon: Database,
+    title: "Encrypted Vault Recovery",
+    meta: "AES-128-CBC + SHA-256",
+    desc: "Fernet-encrypted database backups with fail-closed startup verification and 6-hour delta structure snapshots.",
+  },
+  {
+    icon: KeyRound,
+    title: "Least-Privilege & Quarantine",
+    meta: "Administrator = false",
+    desc: "Invites with bitmask 1374690864374 and automatically re-applies quarantine roles if removed by a rogue moderator.",
+  },
+  {
+    icon: Music,
+    title: "Isolated Core Modules",
+    meta: "Lavalink + FFmpeg",
+    desc: "Music V2, Moderation cases, Appeals, Tickets, and Economy operate independently from the Security & Vault engine.",
+  },
 ];
 
 const FAQS = [
   {
-    q: "Why does KROVEX restrict the web dashboard to Server Owners only?",
-    a: "If a moderator or administrator account is compromised, an attacker must not be able to disable anti-nuke or whitelist themselves via the web dashboard. KROVEX verifies guild.owner === true via Discord OAuth2.",
+    q: "Why is the web dashboard restricted to Server Owners only?",
+    a: "If a moderator or administrator account is compromised, an attacker must not be able to disable anti-nuke or whitelist themselves from the web. KROVEX enforces guild.owner === true via Discord OAuth2.",
   },
   {
     q: "Does KROVEX require Discord Administrator permission?",
-    a: "No. KROVEX invites with least-privilege permissions (bitmask 1374690864374, Administrator = false). Just place KROVEX's role above member and moderator roles.",
+    a: "No. KROVEX uses least-privilege permissions (bitmask 1374690864374, Administrator = false). Place KROVEX's role above member and moderator roles in Server Settings → Roles.",
   },
   {
-    q: "Will /security unlockdown break my read-only #rules or #announcements channels?",
-    a: "No. Before locking any channel, KROVEX backs up each channel's existing @everyone send_messages overwrite in SQLite and restores the exact prior state on unlockdown.",
+    q: "Will /security unlockdown alter read-only #rules or #announcements channels?",
+    a: "No. Before locking, KROVEX saves each channel's existing @everyone send_messages overwrite in SQLite and restores that exact prior state on unlockdown.",
   },
   {
-    q: "How are backups and structure snapshots protected?",
-    a: "Vault database backups use Fernet AES-128-CBC + HMAC-SHA256 encryption with SHA-256 verification and fail-closed startup recovery. Structure snapshots run delta checks every 6 hours.",
+    q: "How are database backups and structure snapshots secured?",
+    a: "Vault backups use Fernet AES-128-CBC + HMAC-SHA256 encryption with SHA-256 checksum verification. Structure snapshots run delta checks every 6 hours.",
   },
 ];
 
 export default function HomePage() {
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
-  const [threatMode, setThreatMode] = useState(false);
+  const [tab, setTab] = useState<PreviewTab>("policies");
+  const [selectedLevel, setSelectedLevel] = useState(3);
+  const [lockdownPreview, setLockdownPreview] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
@@ -63,166 +143,329 @@ export default function HomePage() {
     });
   }, []);
 
-  return (
-    <div className="min-h-screen flex flex-col relative cyber-grid bg-[#080A12]">
-      <CyberCanvas />
-      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
-        <div className="animate-float-slow absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-[#8B5CF6]/16 blur-[130px]" />
-        <div className="animate-float-slow absolute top-1/3 right-1/6 w-80 h-80 rounded-full bg-[#22D3EE]/12 blur-[130px]" />
-      </div>
+  const copyCommand = (cmd: string) => {
+    navigator.clipboard?.writeText(cmd);
+    setCopiedCmd(cmd);
+    window.setTimeout(() => setCopiedCmd(null), 1500);
+  };
 
+  const activeLevel = LEVELS[selectedLevel];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#080A12] text-[#F8FAFC]">
       <PublicNavbar />
 
       <main className="flex-1">
-        {/* Open Asymmetric Hero with Interactive 3D Shield Core */}
-        <section className="max-w-6xl mx-auto px-6 pt-12 pb-12 lg:pt-16 lg:pb-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 text-left">
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35 }}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#101421]/80 border border-slate-800 text-xs mb-6"
-              >
-                {apiOnline === null ? (
-                  <span className="text-[#94A3B8] inline-flex items-center gap-1.5">
-                    <Activity className="w-3.5 h-3.5 animate-pulse text-[#22D3EE]" /> Checking Render API...
-                  </span>
-                ) : apiOnline ? (
-                  <span className="inline-flex items-center gap-1.5 text-[#22C55E]">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> API Online • krovex-bot.onrender.com
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-[#F59E0B]">
-                    <AlertCircle className="w-3.5 h-3.5" /> API Waking ({API_BASE})
-                  </span>
-                )}
-              </motion.div>
+        {/* Clean Editorial Hero */}
+        <section className="max-w-6xl mx-auto px-6 pt-16 pb-12 sm:pt-24 sm:pb-16">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#101421] border border-slate-800 text-xs text-[#94A3B8] mb-6">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  apiOnline === null
+                    ? "bg-[#22D3EE] animate-pulse"
+                    : apiOnline
+                      ? "bg-[#22C55E]"
+                      : "bg-[#F59E0B]"
+                }`}
+              />
+              {apiOnline === null
+                ? "Checking Render API..."
+                : apiOnline
+                  ? "API Online • krovex-bot.onrender.com"
+                  : `API Waking (${API_BASE})`}
+            </div>
 
-              <div className="text-xs font-mono tracking-[0.22em] uppercase text-[#22D3EE] mb-3">
-                <ScrambleText text="SECURITY V3 // OWNER-ONLY CONTROL PLANE" />
+            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-semibold tracking-tight text-[#F8FAFC] leading-[1.08]">
+              Discord server security, built for server owners.
+            </h1>
+
+            <p className="mt-5 text-[#94A3B8] text-base sm:text-lg leading-relaxed max-w-2xl">
+              Audit-log correlated Anti-Nuke, 0–100 composite Anti-Raid scoring, and Fernet-encrypted Vault recovery.
+              Managed through a strict <span className="text-[#F8FAFC]">guild.owner</span> console without
+              granting Discord Administrator.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <a
+                href={INVITE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-sm font-medium transition"
+              >
+                Add to Discord <ArrowRight className="w-4 h-4" />
+              </a>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#101421] border border-slate-700/90 hover:border-slate-500 text-[#F8FAFC] text-sm font-medium transition"
+              >
+                Open Owner Dashboard
+              </Link>
+              <Link
+                href="/docs"
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 text-sm text-[#94A3B8] hover:text-[#F8FAFC] transition"
+              >
+                Read Documentation
+              </Link>
+            </div>
+          </div>
+
+          {/* Authentic Interactive Console Preview */}
+          <div className="mt-14 rounded-xl border border-slate-800/90 bg-[#0D111C] shadow-2xl overflow-hidden">
+            {/* Window Header & Tabs */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-800/80 bg-[#101421]">
+              <div className="flex items-center gap-2 text-xs text-[#94A3B8] font-mono">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-700" />
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-700" />
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-700" />
+                <span className="ml-2 text-[#F8FAFC]">krovex-console</span>
+                <span className="text-slate-600">/</span>
+                <span>owner-preview</span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#F8FAFC] leading-[1.05]">
-                Autonomous Discord{" "}
-                <span className="bg-gradient-to-r from-[#8B5CF6] via-[#A78BFA] to-[#22D3EE] bg-clip-text text-transparent">
-                  Cyber Defense
-                </span>
-              </h1>
-
-              <p className="mt-5 text-[#94A3B8] text-base sm:text-lg leading-relaxed max-w-xl">
-                Audit-log Anti-Nuke, 0–100 Anti-Raid scoring, and Fernet Vault recovery—controlled strictly by the
-                verified Discord Server Owner.
-              </p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                <MagneticButton>
-                  <a
-                    href={INVITE_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] hover:-translate-y-0.5 text-white font-semibold transition shadow-[0_0_28px_rgba(139,92,246,0.4)]"
-                  >
-                    Add to Discord <ArrowRight className="w-4 h-4" />
-                  </a>
-                </MagneticButton>
-                <MagneticButton>
-                  <Link
-                    href="/dashboard"
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#101421] border border-slate-700 hover:border-[#22D3EE] hover:-translate-y-0.5 text-[#F8FAFC] font-semibold transition"
-                  >
-                    Owner Dashboard
-                  </Link>
-                </MagneticButton>
-                <Link
-                  href="/features"
-                  className="inline-flex items-center gap-1.5 px-3 py-3 text-sm text-[#94A3B8] hover:text-[#22D3EE] transition"
-                >
-                  All Features <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+              <div className="flex items-center gap-1 text-xs">
+                {[
+                  { id: "policies", label: "Response Levels (0–4)" },
+                  { id: "overwrites", label: "Lockdown Overwrites" },
+                  { id: "commands", label: "Commands" },
+                ].map((item) => {
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setTab(item.id as PreviewTab)}
+                      className={`px-3 py-1.5 rounded-md transition ${
+                        active
+                          ? "bg-[#171D2E] text-[#F8FAFC] font-medium border border-slate-700"
+                          : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Borderless Floating 3D Shield Core */}
-            <div className="lg:col-span-5 flex flex-col items-center">
-              <ShieldCoreCanvas
-                accent={threatMode ? "#EF4444" : "#22D3EE"}
-                threatMode={threatMode}
-              />
-              <div className="mt-2 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setThreatMode(false)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono border transition ${
-                    !threatMode
-                      ? "bg-[#171D2E] border-[#22D3EE] text-[#22D3EE]"
-                      : "bg-transparent border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
-                  }`}
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" /> Patrol Core
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setThreatMode(true)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono border transition ${
-                    threatMode
-                      ? "bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]"
-                      : "bg-transparent border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
-                  }`}
-                >
-                  <ShieldAlert className="w-3.5 h-3.5" /> Threat Alert
-                </button>
-              </div>
+            {/* Tab Content */}
+            <div className="p-6">
+              <AnimatePresence mode="wait">
+                {tab === "policies" && (
+                  <motion.div
+                    key="policies"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16 }}
+                    className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+                  >
+                    <div className="lg:col-span-5 space-y-1.5">
+                      {LEVELS.map((l) => {
+                        const selected = selectedLevel === l.lvl;
+                        return (
+                          <button
+                            key={l.lvl}
+                            type="button"
+                            onClick={() => setSelectedLevel(l.lvl)}
+                            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-xs border transition ${
+                              selected
+                                ? "bg-[#171D2E] border-[#8B5CF6]/70 text-[#F8FAFC]"
+                                : "bg-transparent border-transparent text-[#94A3B8] hover:bg-[#101421]"
+                            }`}
+                          >
+                            <span className="font-medium">{l.label}</span>
+                            <span className="font-mono text-[11px] text-[#94A3B8]">{l.mode}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="lg:col-span-7 rounded-lg bg-[#080A12] border border-slate-800/90 p-5 space-y-4">
+                      <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
+                        <div>
+                          <div className="text-xs font-mono text-[#22D3EE]">SELECTED POLICY</div>
+                          <div className="text-base font-semibold text-[#F8FAFC] mt-0.5">{activeLevel.label}</div>
+                        </div>
+                        <span className="text-xs font-mono px-2.5 py-1 rounded bg-[#171D2E] border border-slate-700 text-[#F8FAFC]">
+                          {activeLevel.mode}
+                        </span>
+                      </div>
+                      <p className="text-sm text-[#94A3B8] leading-relaxed">{activeLevel.desc}</p>
+                      <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
+                        <div className="p-3 rounded-md bg-[#101421] border border-slate-800/80">
+                          <div className="text-[#94A3B8]">Owner Access</div>
+                          <div className="font-mono text-[#22C55E] mt-1">guild.owner === true</div>
+                        </div>
+                        <div className="p-3 rounded-md bg-[#101421] border border-slate-800/80">
+                          <div className="text-[#94A3B8]">Permission Model</div>
+                          <div className="font-mono text-[#F8FAFC] mt-1">Least-Privilege (No Admin)</div>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                {tab === "overwrites" && (
+                  <motion.div
+                    key="overwrites"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16 }}
+                    className="space-y-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-sm text-[#94A3B8]">
+                        Toggle lockdown to see how SQLite overwrite snapshots protect read-only channels.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setLockdownPreview(true)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition ${
+                            lockdownPreview
+                              ? "bg-[#EF4444]/15 border-[#EF4444]/60 text-[#F8FAFC]"
+                              : "bg-[#101421] border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
+                          }`}
+                        >
+                          <Lock className="w-3.5 h-3.5" /> /security lockdown
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLockdownPreview(false)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition ${
+                            !lockdownPreview
+                              ? "bg-[#22C55E]/15 border-[#22C55E]/50 text-[#F8FAFC]"
+                              : "bg-[#101421] border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
+                          }`}
+                        >
+                          <Unlock className="w-3.5 h-3.5" /> /security unlockdown
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-800 overflow-hidden">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-[#101421] text-[#94A3B8] font-mono border-b border-slate-800">
+                          <tr>
+                            <th className="px-4 py-2.5">Channel</th>
+                            <th className="px-4 py-2.5">SQLite Snapshot (@everyone)</th>
+                            <th className="px-4 py-2.5">Current State</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/80 bg-[#080A12]">
+                          {CHANNELS.map((ch) => (
+                            <tr key={ch.name}>
+                              <td className="px-4 py-3 font-medium text-[#F8FAFC] flex items-center gap-1.5">
+                                <Hash className="w-3.5 h-3.5 text-[#94A3B8]" /> {ch.name}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-[#94A3B8]">
+                                send_messages: {ch.prior}
+                              </td>
+                              <td className="px-4 py-3 font-mono">
+                                {lockdownPreview ? (
+                                  ch.readonly ? (
+                                    <span className="text-[#22D3EE]">Preserved (Read-Only)</span>
+                                  ) : (
+                                    <span className="text-[#EF4444]">Locked (15m auto-unlock)</span>
+                                  )
+                                ) : ch.readonly ? (
+                                  <span className="text-[#22D3EE]">Restored (Read-Only)</span>
+                                ) : (
+                                  <span className="text-[#22C55E]">Restored (Open)</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </motion.div>
+                )}
+
+                {tab === "commands" && (
+                  <motion.div
+                    key="commands"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16 }}
+                    className="divide-y divide-slate-800/80 border border-slate-800 rounded-lg bg-[#080A12]"
+                  >
+                    {COMMANDS.map((item) => (
+                      <div
+                        key={item.cmd}
+                        className="px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Terminal className="w-4 h-4 text-[#8B5CF6] shrink-0" />
+                          <code className="text-xs font-mono text-[#F8FAFC]">{item.cmd}</code>
+                          <span className="text-xs text-[#94A3B8] hidden sm:inline">— {item.note}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => copyCommand(item.cmd)}
+                          className="inline-flex items-center gap-1 text-xs text-[#94A3B8] hover:text-[#F8FAFC] px-2.5 py-1 rounded border border-slate-800 hover:border-slate-700 transition"
+                        >
+                          {copiedCmd === item.cmd ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-[#22C55E]" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" /> Copy
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
         </section>
 
-        {/* Kinetic Subsystem Marquee */}
-        <section className="border-y border-slate-800/70 bg-[#0B0F1A]/70 py-3.5 overflow-hidden">
-          <div className="animate-marquee flex items-center gap-8 whitespace-nowrap text-xs font-mono tracking-widest text-[#94A3B8]">
-            {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, idx) => (
-              <span key={idx} className="inline-flex items-center gap-8">
-                <span className={idx % 2 === 0 ? "text-[#22D3EE]" : "text-[#A78BFA]"}>{item}</span>
-                <span className="text-slate-700">◆</span>
-              </span>
+        {/* Clean Hairline Architecture Matrix (No Card Soup) */}
+        <section className="max-w-6xl mx-auto px-6 py-16 border-t border-slate-800/70">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#F8FAFC]">
+                Verified Security Architecture
+              </h2>
+              <p className="text-sm text-[#94A3B8] mt-1.5">
+                Every capability documented here is backed by implemented bot modules and test suites.
+              </p>
+            </div>
+            <Link
+              href="/features"
+              className="text-sm text-[#22D3EE] hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              Full specifications <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border-t border-l border-slate-800/80">
+            {CAPABILITIES.map((cap) => (
+              <div
+                key={cap.title}
+                className="p-6 border-r border-b border-slate-800/80 bg-[#080A12] hover:bg-[#0D111C] transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <cap.icon className="w-4 h-4 text-[#8B5CF6]" />
+                  <span className="text-[11px] font-mono text-[#94A3B8]">{cap.meta}</span>
+                </div>
+                <h3 className="text-base font-semibold text-[#F8FAFC] mb-2">{cap.title}</h3>
+                <p className="text-sm text-[#94A3B8] leading-relaxed">{cap.desc}</p>
+              </div>
             ))}
           </div>
         </section>
 
-        {/* Interactive Signal Flow Topology (Borderless Visual Diagram) */}
-        <section className="max-w-6xl mx-auto px-6 pt-16 pb-12">
-          <div className="text-center mb-6">
-            <span className="text-xs font-mono uppercase tracking-widest text-[#8B5CF6]">
-              LIVE ARCHITECTURE FLOW
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mt-1">
-              Click Any Node to Inspect Signal Routing
-            </h2>
-          </div>
-          <SecurityTopology />
-        </section>
-
-        {/* Interactive Radar + Audit Trace Sandbox */}
-        <section className="max-w-5xl mx-auto px-6 py-12">
-          <div className="text-center mb-7">
-            <span className="text-xs font-mono uppercase tracking-widest text-[#22D3EE]">
-              INTERACTIVE SANDBOX
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mt-1">
-              Test KROVEX Against Real Attack Vectors
-            </h2>
-          </div>
-          <ThreatHudSimulator />
-        </section>
-
-        {/* Interactive Channel Overwrite Lockdown Visualizer */}
-        <section className="max-w-6xl mx-auto px-6 py-14 border-t border-slate-800/60">
-          <LockdownVisualizer />
-        </section>
-
-        {/* Compact Interactive FAQ */}
-        <section className="max-w-4xl mx-auto px-6 py-14">
-          <h2 className="text-2xl font-bold text-[#F8FAFC] text-center mb-7">Frequently Asked Questions</h2>
+        {/* Clean FAQ */}
+        <section className="max-w-4xl mx-auto px-6 py-16">
+          <h2 className="text-2xl font-semibold text-[#F8FAFC] mb-8">Frequently Asked Questions</h2>
           <div className="divide-y divide-slate-800/80 border-y border-slate-800/80">
             {FAQS.map((item, idx) => {
               const isOpen = openFaq === idx;
@@ -233,10 +476,10 @@ export default function HomePage() {
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
                     className="w-full py-4 flex items-center justify-between gap-4 text-left"
                   >
-                    <span className="text-sm font-semibold text-[#F8FAFC]">{item.q}</span>
+                    <span className="text-sm font-medium text-[#F8FAFC]">{item.q}</span>
                     <ChevronDown
-                      className={`w-4 h-4 text-[#22D3EE] shrink-0 transition-transform duration-200 ${
-                        isOpen ? "rotate-180" : ""
+                      className={`w-4 h-4 text-[#94A3B8] shrink-0 transition-transform duration-200 ${
+                        isOpen ? "rotate-180 text-[#F8FAFC]" : ""
                       }`}
                     />
                   </button>
@@ -246,7 +489,7 @@ export default function HomePage() {
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.22 }}
+                        transition={{ duration: 0.18 }}
                         className="overflow-hidden"
                       >
                         <p className="pb-4 text-sm text-[#94A3B8] leading-relaxed">{item.a}</p>
@@ -260,14 +503,14 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-slate-800/80 py-8 text-center text-xs text-[#94A3B8]">
+      <footer className="border-t border-slate-800/80 py-8 text-xs text-[#94A3B8]">
         <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span>KROVEX Security • Cyber Void Operations</span>
-          <div className="flex items-center gap-5">
-            <Link href="/features" className="hover:text-[#F8FAFC]">Features</Link>
+          <span>KROVEX Security</span>
+          <div className="flex items-center gap-6">
+            <Link href="/features" className="hover:text-[#F8FAFC]">Architecture</Link>
             <Link href="/docs" className="hover:text-[#F8FAFC]">Documentation</Link>
             <Link href="/support" className="hover:text-[#F8FAFC]">Support</Link>
-            <Link href="/dashboard" className="hover:text-[#22D3EE]">Owner Dashboard</Link>
+            <Link href="/dashboard" className="hover:text-[#F8FAFC]">Owner Dashboard</Link>
           </div>
         </div>
       </footer>
