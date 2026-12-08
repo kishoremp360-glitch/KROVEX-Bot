@@ -4,102 +4,32 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Shield,
-  Lock,
-  Radar,
-  Database,
-  Music,
   ArrowRight,
   CheckCircle2,
   AlertCircle,
-  Zap,
-  KeyRound,
   Activity,
   ChevronDown,
-  Cpu,
-  Layers,
+  ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import { API_BASE, INVITE_URL, apiFetch } from "@/lib/api";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { CyberCanvas } from "@/components/CyberCanvas";
 import { ScrambleText } from "@/components/ScrambleText";
+import { ShieldCoreCanvas } from "@/components/ShieldCoreCanvas";
 import { ThreatHudSimulator } from "@/components/ThreatHudSimulator";
-import { SpotlightCard } from "@/components/SpotlightCard";
+import { SecurityTopology } from "@/components/SecurityTopology";
+import { LockdownVisualizer } from "@/components/LockdownVisualizer";
 
-const RESPONSE_LEVELS = [
-  {
-    lvl: 0,
-    name: "Level 0 — Monitor Only",
-    badge: "Passive",
-    color: "#22D3EE",
-    desc: "Logs suspicious events to the incident timeline without modifying roles or channels.",
-  },
-  {
-    lvl: 1,
-    name: "Level 1 — Alert Moderators",
-    badge: "Advisory",
-    color: "#22D3EE",
-    desc: "Dispatches real-time security alerts to your log channel while respecting explicit per-event policies.",
-  },
-  {
-    lvl: 2,
-    name: "Level 2 — Safe Containment",
-    badge: "Non-Destructive",
-    color: "#8B5CF6",
-    desc: "Automatically downgrades destructive bans/kicks to temporary timeouts to eliminate false-positive bans.",
-  },
-  {
-    lvl: 3,
-    name: "Level 3 — Configured Containment",
-    badge: "Active Shield",
-    color: "#22C55E",
-    desc: "Executes configured quarantine, timeout, kick, or ban sanctions after verified audit-log correlation.",
-  },
-  {
-    lvl: 4,
-    name: "Level 4 — Emergency Lockdown",
-    badge: "Maximum Defense",
-    color: "#EF4444",
-    desc: "Contains the actor, backs up & locks all text channels safely, and alerts the server owner via DM.",
-  },
-];
-
-const PILLARS = [
-  {
-    step: "01",
-    title: "Prevention",
-    short: "Least-Privilege & Joingate",
-    desc: "Least-privilege invites (Administrator = false), Joingate quarantine, and permission escalation guards stop blast radius before an incident begins.",
-    checks: ["Bitmask 1374690864374", "Role hierarchy guard", "Anti-bypass quarantine"],
-  },
-  {
-    step: "02",
-    title: "Detection",
-    short: "Correlated Signals",
-    desc: "Audit-log target and recency correlation paired with 0–100 composite join risk scoring and Unicode homoglyph normalization.",
-    checks: ["Audit-log correlation", "0–100 join risk score", "Punycode & edit-bypass scan"],
-  },
-  {
-    step: "03",
-    title: "Containment",
-    short: "Staged Levels 0–4",
-    desc: "Deterministic per-guild async locks execute staged response levels from passive monitoring up to emergency channel lockdown.",
-    checks: ["Per-guild async locks", "Non-destructive Level 2", "Instant owner DM alerts"],
-  },
-  {
-    step: "04",
-    title: "Recovery",
-    short: "Zero-Breakage Restore",
-    desc: "Channel overwrite backups in SQLite ensure /security unlockdown never corrupts read-only #rules or #announcements.",
-    checks: ["SQLite overwrite backups", "15m auto-unlock timer", "Vault AES-128-CBC backups"],
-  },
-  {
-    step: "05",
-    title: "Verification",
-    short: "Integrity & Audit",
-    desc: "SHA-256 startup verification, 6-hour delta structure snapshots with live diff previews, and automated attack simulation suites.",
-    checks: ["SHA-256 vault verify", "6h structure snapshots", "24+ attack sim tests"],
-  },
+const TICKER_ITEMS = [
+  "ANTI-NUKE LEVELS 0–4",
+  "AUDIT-LOG CORRELATION",
+  "FERNET AES-128-CBC",
+  "SHA-256 VAULT INTEGRITY",
+  "LEAST-PRIVILEGE (NO ADMIN BIT)",
+  "JOINGATE 0–100 RISK SCORE",
+  "HOMOGLYPH & PUNYCODE SCAN",
+  "OWNER-ONLY OAUTH2",
 ];
 
 const FAQS = [
@@ -123,8 +53,7 @@ const FAQS = [
 
 export default function HomePage() {
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
-  const [selectedLevel, setSelectedLevel] = useState<number>(3);
-  const [activePillar, setActivePillar] = useState<number>(0);
+  const [threatMode, setThreatMode] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
@@ -132,9 +61,6 @@ export default function HomePage() {
       setApiOnline(res.ok);
     });
   }, []);
-
-  const activeSim = RESPONSE_LEVELS[selectedLevel];
-  const currentPillar = PILLARS[activePillar];
 
   return (
     <div className="min-h-screen flex flex-col relative cyber-grid bg-[#080A12]">
@@ -147,16 +73,15 @@ export default function HomePage() {
       <PublicNavbar />
 
       <main className="flex-1">
-        {/* Asymmetric Command Center Hero */}
-        <section className="max-w-6xl mx-auto px-6 pt-14 pb-16 lg:pt-20 lg:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            {/* Left Column: Editorial Copy + CTAs */}
-            <div className="lg:col-span-6 text-left">
+        {/* Open Asymmetric Hero with Interactive 3D Shield Core */}
+        <section className="max-w-6xl mx-auto px-6 pt-12 pb-12 lg:pt-16 lg:pb-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 text-left">
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4 }}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#101421]/90 border border-slate-800 text-xs mb-6"
+                transition={{ duration: 0.35 }}
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#101421]/80 border border-slate-800 text-xs mb-6"
               >
                 {apiOnline === null ? (
                   <span className="text-[#94A3B8] inline-flex items-center gap-1.5">
@@ -164,7 +89,7 @@ export default function HomePage() {
                   </span>
                 ) : apiOnline ? (
                   <span className="inline-flex items-center gap-1.5 text-[#22C55E]">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Live API Online • krovex-bot.onrender.com
+                    <CheckCircle2 className="w-3.5 h-3.5" /> API Online • krovex-bot.onrender.com
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 text-[#F59E0B]">
@@ -173,39 +98,23 @@ export default function HomePage() {
                 )}
               </motion.div>
 
-              <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.48, delay: 0.05 }}
-              >
-                <div className="text-xs font-mono tracking-[0.22em] uppercase text-[#22D3EE] mb-3">
-                  <ScrambleText text="SECURITY V3 // OWNER-ONLY CONTROL PLANE" />
-                </div>
-                <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight text-[#F8FAFC] leading-[1.08]">
-                  Autonomous Discord{" "}
-                  <span className="bg-gradient-to-r from-[#8B5CF6] via-[#A78BFA] to-[#22D3EE] bg-clip-text text-transparent">
-                    Cyber Defense
-                  </span>
-                </h1>
-              </motion.div>
+              <div className="text-xs font-mono tracking-[0.22em] uppercase text-[#22D3EE] mb-3">
+                <ScrambleText text="SECURITY V3 // OWNER-ONLY CONTROL PLANE" />
+              </div>
 
-              <motion.p
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.12 }}
-                className="mt-5 text-[#94A3B8] text-base sm:text-lg leading-relaxed max-w-xl"
-              >
-                Engineered like a real Security Operations Center. KROVEX pairs audit-log correlated Anti-Nuke,
-                0–100 composite Anti-Raid scoring, and Fernet Vault recovery with a strict{" "}
-                <span className="text-[#F8FAFC] font-medium">Server Owner-Only</span> dashboard.
-              </motion.p>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#F8FAFC] leading-[1.05]">
+                Autonomous Discord{" "}
+                <span className="bg-gradient-to-r from-[#8B5CF6] via-[#A78BFA] to-[#22D3EE] bg-clip-text text-transparent">
+                  Cyber Defense
+                </span>
+              </h1>
 
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.18 }}
-                className="mt-8 flex flex-wrap items-center gap-3.5"
-              >
+              <p className="mt-5 text-[#94A3B8] text-base sm:text-lg leading-relaxed max-w-xl">
+                Audit-log Anti-Nuke, 0–100 Anti-Raid scoring, and Fernet Vault recovery—controlled strictly by the
+                verified Discord Server Owner.
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
                 <a
                   href={INVITE_URL}
                   target="_blank"
@@ -218,311 +127,106 @@ export default function HomePage() {
                   href="/dashboard"
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#101421] border border-slate-700 hover:border-[#22D3EE] text-[#F8FAFC] font-semibold transition"
                 >
-                  Open Owner Dashboard
+                  Owner Dashboard
                 </Link>
                 <Link
                   href="/features"
                   className="inline-flex items-center gap-1.5 px-3 py-3 text-sm text-[#94A3B8] hover:text-[#22D3EE] transition"
                 >
-                  Explore Capabilities <ArrowRight className="w-3.5 h-3.5" />
+                  All Features <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
-              </motion.div>
-
-              {/* Architectural Verification Strip */}
-              <div className="mt-9 pt-6 border-t border-slate-800/80 grid grid-cols-3 gap-4 text-xs">
-                <div>
-                  <div className="font-mono text-[#22D3EE] font-semibold">Least-Privilege</div>
-                  <div className="text-[#94A3B8] mt-0.5">No Admin Bit (8)</div>
-                </div>
-                <div>
-                  <div className="font-mono text-[#8B5CF6] font-semibold">AES-128-CBC</div>
-                  <div className="text-[#94A3B8] mt-0.5">Fernet + SHA-256</div>
-                </div>
-                <div>
-                  <div className="font-mono text-[#22C55E] font-semibold">Owner Verified</div>
-                  <div className="text-[#94A3B8] mt-0.5">guild.owner === true</div>
-                </div>
               </div>
             </div>
 
-            {/* Right Column: Interactive Threat HUD Simulator */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.55, delay: 0.1 }}
-              className="lg:col-span-6"
-            >
-              <ThreatHudSimulator />
-            </motion.div>
+            {/* Borderless Floating 3D Shield Core */}
+            <div className="lg:col-span-5 flex flex-col items-center">
+              <ShieldCoreCanvas
+                accent={threatMode ? "#EF4444" : "#22D3EE"}
+                threatMode={threatMode}
+              />
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setThreatMode(false)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono border transition ${
+                    !threatMode
+                      ? "bg-[#171D2E] border-[#22D3EE] text-[#22D3EE]"
+                      : "bg-transparent border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" /> Patrol Core
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setThreatMode(true)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono border transition ${
+                    threatMode
+                      ? "bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]"
+                      : "bg-transparent border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
+                  }`}
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" /> Threat Alert
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Interactive Staged Response Levels 0–4 */}
-        <section className="max-w-6xl mx-auto px-6 pb-16">
-          <div className="rounded-2xl border border-slate-800/90 bg-[#101421]/90 backdrop-blur-md p-6 md:p-8 shadow-2xl">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-              <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-[#22D3EE] mb-1">
-                  <Zap className="w-3.5 h-3.5" /> Staged Response Engine
-                </div>
-                <h2 className="text-2xl font-bold text-[#F8FAFC]">Inspect Containment Levels 0–4</h2>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {RESPONSE_LEVELS.map((r) => (
-                  <button
-                    key={r.lvl}
-                    type="button"
-                    onClick={() => setSelectedLevel(r.lvl)}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                      selectedLevel === r.lvl
-                        ? "bg-[#8B5CF6]/20 border-[#8B5CF6] text-[#F8FAFC] shadow-[0_0_16px_rgba(139,92,246,0.28)]"
-                        : "bg-[#171D2E]/70 border-slate-800 text-[#94A3B8] hover:border-slate-700"
-                    }`}
-                  >
-                    Level {r.lvl}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeSim.lvl}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.22 }}
-                className="rounded-xl bg-[#080A12]/90 border border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="text-base font-semibold text-[#F8FAFC]">{activeSim.name}</span>
-                    <span
-                      className="text-[11px] font-medium px-2 py-0.5 rounded-full border"
-                      style={{
-                        color: activeSim.color,
-                        borderColor: `${activeSim.color}40`,
-                        backgroundColor: `${activeSim.color}15`,
-                      }}
-                    >
-                      {activeSim.badge}
-                    </span>
-                  </div>
-                  <p className="text-sm text-[#94A3B8]">{activeSim.desc}</p>
-                </div>
-                <div className="text-xs font-mono text-[#22D3EE] shrink-0 bg-[#171D2E] px-3 py-2 rounded-lg border border-slate-800">
-                  Response Mode: L{activeSim.lvl}
-                </div>
-              </motion.div>
-            </AnimatePresence>
+        {/* Kinetic Subsystem Marquee */}
+        <section className="border-y border-slate-800/70 bg-[#0B0F1A]/70 py-3.5 overflow-hidden">
+          <div className="animate-marquee flex items-center gap-8 whitespace-nowrap text-xs font-mono tracking-widest text-[#94A3B8]">
+            {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, idx) => (
+              <span key={idx} className="inline-flex items-center gap-8">
+                <span className={idx % 2 === 0 ? "text-[#22D3EE]" : "text-[#A78BFA]"}>{item}</span>
+                <span className="text-slate-700">◆</span>
+              </span>
+            ))}
           </div>
         </section>
 
-        {/* Asymmetric Spotlight Bento Grid */}
-        <section className="max-w-6xl mx-auto px-6 pb-16">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
-            <div>
-              <div className="text-xs font-mono uppercase tracking-wider text-[#8B5CF6] mb-1">
-                VERIFIED SECURITY STACK
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC]">
-                Built for Real Threats, Not Decorative Badges
-              </h2>
-            </div>
-            <Link
-              href="/features"
-              className="text-sm text-[#22D3EE] hover:underline inline-flex items-center gap-1"
-            >
-              Full feature matrix <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+        {/* Interactive Signal Flow Topology (Borderless Visual Diagram) */}
+        <section className="max-w-6xl mx-auto px-6 pt-16 pb-12">
+          <div className="text-center mb-6">
+            <span className="text-xs font-mono uppercase tracking-widest text-[#8B5CF6]">
+              LIVE ARCHITECTURE FLOW
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mt-1">
+              Click Any Node to Inspect Signal Routing
+            </h2>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-5">
-            {/* Flagship Wide Bento Card */}
-            <SpotlightCard className="md:col-span-4 p-6 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between gap-3 mb-4">
-                  <div className="w-11 h-11 rounded-xl bg-[#171D2E] border border-slate-700/80 flex items-center justify-center text-[#8B5CF6]">
-                    <Shield className="w-5 h-5" />
-                  </div>
-                  <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#8B5CF6]/15 border border-[#8B5CF6]/40 text-[#A78BFA]">
-                    AUDIT-LOG CORRELATED
-                  </span>
-                </div>
-                <h3 className="text-xl font-bold text-[#F8FAFC] mb-2">Anti-Nuke Engine (Levels 0–4)</h3>
-                <p className="text-sm text-[#94A3B8] leading-relaxed max-w-xl">
-                  Correlates channel deletions, role wipes, dangerous permission escalations, and rogue webhook
-                  creation against Discord audit logs in real time with per-guild async locks.
-                </p>
-              </div>
-              <div className="mt-6 grid grid-cols-3 gap-2.5 text-xs font-mono">
-                <div className="rounded-lg bg-[#080A12]/80 border border-slate-800 px-3 py-2 text-[#22D3EE]">
-                  Target Match
-                </div>
-                <div className="rounded-lg bg-[#080A12]/80 border border-slate-800 px-3 py-2 text-[#8B5CF6]">
-                  Recency Window
-                </div>
-                <div className="rounded-lg bg-[#080A12]/80 border border-slate-800 px-3 py-2 text-[#22C55E]">
-                  Safe Containment
-                </div>
-              </div>
-            </SpotlightCard>
-
-            {/* Vault Card */}
-            <SpotlightCard className="md:col-span-2 p-6 flex flex-col justify-between">
-              <div>
-                <div className="w-11 h-11 rounded-xl bg-[#171D2E] border border-slate-700/80 flex items-center justify-center text-[#22D3EE] mb-4">
-                  <Database className="w-5 h-5" />
-                </div>
-                <h3 className="text-lg font-bold text-[#F8FAFC] mb-2">Vault Disaster Recovery</h3>
-                <p className="text-sm text-[#94A3B8] leading-relaxed">
-                  Fernet AES-128-CBC + HMAC-SHA256 encrypted backups with fail-closed startup recovery and 6h delta
-                  structure snapshots.
-                </p>
-              </div>
-              <div className="mt-5 text-[11px] font-mono text-[#22C55E] bg-[#080A12]/80 border border-slate-800 rounded-lg px-3 py-2">
-                SHA-256 Checksum Verified
-              </div>
-            </SpotlightCard>
-
-            {/* Anti-Raid */}
-            <SpotlightCard className="md:col-span-2 p-6">
-              <div className="w-10 h-10 rounded-xl bg-[#171D2E] border border-slate-700/80 flex items-center justify-center text-[#F59E0B] mb-4">
-                <Radar className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold text-[#F8FAFC] mb-2">Composite Anti-Raid</h3>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
-                0–100 join risk scoring with SQLite channel-overwrite backups and automatic 15-minute unlockdown.
-              </p>
-            </SpotlightCard>
-
-            {/* Phishing */}
-            <SpotlightCard className="md:col-span-2 p-6">
-              <div className="w-10 h-10 rounded-xl bg-[#171D2E] border border-slate-700/80 flex items-center justify-center text-[#22D3EE] mb-4">
-                <Lock className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold text-[#F8FAFC] mb-2">Zero-Day Phishing</h3>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
-                Detects Unicode homoglyphs, punycode lookalikes, shortened scam URLs, .exe/.ps1 payloads, and edit
-                bypasses.
-              </p>
-            </SpotlightCard>
-
-            {/* Least Privilege */}
-            <SpotlightCard className="md:col-span-2 p-6">
-              <div className="w-10 h-10 rounded-xl bg-[#171D2E] border border-slate-700/80 flex items-center justify-center text-[#8B5CF6] mb-4">
-                <KeyRound className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold text-[#F8FAFC] mb-2">Quarantine Guard</h3>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
-                Runs without Administrator (8) and auto-reapplies quarantine if removed by a compromised staff role.
-              </p>
-            </SpotlightCard>
-
-            {/* Isolated Core Wide Strip */}
-            <SpotlightCard className="md:col-span-6 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-start gap-4">
-                <div className="w-10 h-10 rounded-xl bg-[#171D2E] border border-slate-700/80 flex items-center justify-center text-[#22D3EE] shrink-0">
-                  <Music className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-[#F8FAFC]">Isolated All-in-One Core</h3>
-                  <p className="text-sm text-[#94A3B8] mt-0.5">
-                    Music V2 (Lavalink + FFmpeg), Moderation, Appeals, Tickets, and Economy run completely isolated from
-                    the Security &amp; Vault engine.
-                  </p>
-                </div>
-              </div>
-              <Link
-                href="/docs"
-                className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#171D2E] border border-slate-700 hover:border-[#22D3EE] text-xs font-semibold text-[#F8FAFC] transition"
-              >
-                Read Architecture Docs <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </SpotlightCard>
-          </div>
+          <SecurityTopology />
         </section>
 
-        {/* Interactive 5-Pillar Defense Matrix */}
-        <section className="max-w-6xl mx-auto px-6 pb-16">
-          <div className="rounded-2xl border border-slate-800/90 bg-[#101421]/85 p-6 md:p-8">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#22D3EE] mb-2">
-              <Layers className="w-3.5 h-3.5" /> 5-Pillar Defense Lifecycle
-            </div>
-            <h2 className="text-2xl font-bold text-[#F8FAFC] mb-6">Click Any Pillar to Inspect Guarantees</h2>
-
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-6">
-              {PILLARS.map((p, idx) => {
-                const isSelected = activePillar === idx;
-                return (
-                  <button
-                    key={p.step}
-                    type="button"
-                    onClick={() => setActivePillar(idx)}
-                    className={`text-left rounded-xl p-3.5 border transition ${
-                      isSelected
-                        ? "bg-[#171D2E] border-[#8B5CF6] shadow-[0_0_20px_rgba(139,92,246,0.22)]"
-                        : "bg-[#080A12]/70 border-slate-800 hover:border-slate-700"
-                    }`}
-                  >
-                    <div className="text-[11px] font-mono text-[#22D3EE]">{p.step}</div>
-                    <div className="font-semibold text-sm text-[#F8FAFC] mt-0.5">{p.title}</div>
-                    <div className="text-[11px] text-[#94A3B8] mt-0.5 truncate">{p.short}</div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentPillar.step}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2 }}
-                className="rounded-xl bg-[#080A12]/90 border border-slate-800 p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center"
-              >
-                <div className="md:col-span-7">
-                  <div className="flex items-center gap-2 text-xs font-mono text-[#8B5CF6] mb-1">
-                    <Cpu className="w-3.5 h-3.5" /> PILLAR {currentPillar.step} // {currentPillar.title.toUpperCase()}
-                  </div>
-                  <p className="text-sm text-[#94A3B8] leading-relaxed">{currentPillar.desc}</p>
-                </div>
-                <div className="md:col-span-5 flex flex-wrap gap-2 md:justify-end">
-                  {currentPillar.checks.map((c) => (
-                    <span
-                      key={c}
-                      className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-[#171D2E] border border-slate-700/70 text-[#F8FAFC]"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" /> {c}
-                    </span>
-                  ))}
-                </div>
-              </motion.div>
-            </AnimatePresence>
+        {/* Interactive Radar + Audit Trace Sandbox */}
+        <section className="max-w-5xl mx-auto px-6 py-12">
+          <div className="text-center mb-7">
+            <span className="text-xs font-mono uppercase tracking-widest text-[#22D3EE]">
+              INTERACTIVE SANDBOX
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mt-1">
+              Test KROVEX Against Real Attack Vectors
+            </h2>
           </div>
+          <ThreatHudSimulator />
         </section>
 
-        {/* Interactive FAQ Accordion */}
-        <section className="max-w-4xl mx-auto px-6 pb-20">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl font-bold text-[#F8FAFC]">Frequently Asked Questions</h2>
-            <p className="text-sm text-[#94A3B8] mt-1">
-              Key architectural guarantees of KROVEX Security &amp; Owner-Only OAuth2.
-            </p>
-          </div>
-          <div className="space-y-3">
+        {/* Interactive Channel Overwrite Lockdown Visualizer */}
+        <section className="max-w-6xl mx-auto px-6 py-14 border-t border-slate-800/60">
+          <LockdownVisualizer />
+        </section>
+
+        {/* Compact Interactive FAQ */}
+        <section className="max-w-4xl mx-auto px-6 py-14">
+          <h2 className="text-2xl font-bold text-[#F8FAFC] text-center mb-7">Frequently Asked Questions</h2>
+          <div className="divide-y divide-slate-800/80 border-y border-slate-800/80">
             {FAQS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div
-                  key={item.q}
-                  className="rounded-xl border border-slate-800/90 bg-[#101421]/90 overflow-hidden"
-                >
+                <div key={item.q}>
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left"
+                    className="w-full py-4 flex items-center justify-between gap-4 text-left"
                   >
                     <span className="text-sm font-semibold text-[#F8FAFC]">{item.q}</span>
                     <ChevronDown
@@ -540,9 +244,7 @@ export default function HomePage() {
                         transition={{ duration: 0.22 }}
                         className="overflow-hidden"
                       >
-                        <p className="px-5 pb-4 text-sm text-[#94A3B8] leading-relaxed border-t border-slate-800/60 pt-3">
-                          {item.a}
-                        </p>
+                        <p className="pb-4 text-sm text-[#94A3B8] leading-relaxed">{item.a}</p>
                       </motion.div>
                     )}
                   </AnimatePresence>

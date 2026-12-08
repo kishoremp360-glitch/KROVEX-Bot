@@ -49,6 +49,21 @@ body {
   100% { transform: scale(1.45); opacity: 0; }
 }
 
+@keyframes marqueeScroll {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
 .animate-float-slow {
   animation: floatSlow 9s ease-in-out infinite;
 }
