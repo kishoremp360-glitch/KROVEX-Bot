@@ -166,6 +166,7 @@ class DashboardServer:
 
     def _register_routes(self) -> None:
         """Register API and OAuth2 endpoints."""
+        self.app.router.add_get("/", self.handle_root)
         self.app.router.add_get("/health", self.handle_health)
         self.app.router.add_get("/login", self.handle_login)
         self.app.router.add_get("/callback", self.handle_callback)
@@ -180,6 +181,13 @@ class DashboardServer:
     # =========================================================================
     # ROUTE HANDLERS
     # =========================================================================
+
+    async def handle_root(self, request: web.Request) -> web.StreamResponse:
+        """Redirect root API traffic to frontend website or return service status."""
+        frontend_url = os.getenv("DASHBOARD_FRONTEND_URL", "").strip().rstrip("/")
+        if frontend_url:
+            raise web.HTTPFound(location=frontend_url)
+        return web.json_response({"service": "KROVEX API", "status": "ok", "security_ui": "/dashboard/security"})
 
     async def handle_health(self, request: web.Request) -> web.Response:
         """Minimal public health check endpoint."""
