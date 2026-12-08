@@ -183,9 +183,10 @@ class DashboardServer:
     # =========================================================================
 
     async def handle_root(self, request: web.Request) -> web.StreamResponse:
-        """Redirect root API traffic to frontend website or return service status."""
+        """Redirect root API traffic to external frontend website, guarding against self-redirect loops."""
         frontend_url = os.getenv("DASHBOARD_FRONTEND_URL", "").strip().rstrip("/")
-        if frontend_url:
+        req_host = (request.host or "").lower()
+        if frontend_url and req_host and req_host not in frontend_url.lower():
             raise web.HTTPFound(location=frontend_url)
         return web.json_response({"service": "KROVEX API", "status": "ok", "security_ui": "/dashboard/security"})
 
