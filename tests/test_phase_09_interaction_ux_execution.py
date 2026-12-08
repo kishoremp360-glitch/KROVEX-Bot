@@ -212,17 +212,21 @@ def test_p9_tc03_unified_context_double_ack_protection():
         fresh_interaction.followup.send.assert_not_called()
         assert res1 == "msg_sent"
 
-        # 2. Deferred interaction -> followup.send
+        # 2. Deferred interaction -> edit_original_response then followup.send
         deferred_interaction = MagicMock(spec=discord.Interaction)
         deferred_interaction.response = MagicMock()
         deferred_interaction.response.is_done.return_value = True
+        deferred_interaction.edit_original_response = AsyncMock(return_value="edited_sent")
         deferred_interaction.followup = MagicMock()
         deferred_interaction.followup.send = AsyncMock(return_value="followup_sent")
 
         ctx2 = UnifiedContext(bot=mock_bot, interaction=deferred_interaction)
         res2 = await ctx2.reply(content="Deferred Reply", ephemeral=True)
+        res3 = await ctx2.reply(content="Second Reply", ephemeral=True)
+        deferred_interaction.edit_original_response.assert_awaited_once()
         deferred_interaction.followup.send.assert_awaited_once()
-        assert res2 == "followup_sent"
+        assert res2 == "edited_sent"
+        assert res3 == "followup_sent"
     run_async(_test())
 
 

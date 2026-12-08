@@ -5,14 +5,17 @@ import { useParams } from "next/navigation";
 import { Activity } from "lucide-react";
 import { SecurityDashboardData, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
+import { DashboardSkeleton } from "@/components/DashboardSkeleton";
 
 export default function StaffActivityPage() {
   const { guildId } = useParams<{ guildId: string }>();
   const [cases, setCases] = useState<Array<Record<string, any>>>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const r = await apiFetch<SecurityDashboardData>(`/api/guilds/${guildId}/security`);
+    setLoading(false);
     if (r.ok && r.data) {
       setCases(r.data.moderation_cases || []);
       setErr(null);
@@ -34,7 +37,10 @@ export default function StaffActivityPage() {
 
       {err && <div className="mb-4 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 text-sm text-[#EF4444]">{err}</div>}
 
-      <div className="rounded-xl bg-[#171D2E] border border-slate-800 overflow-x-auto">
+      {loading ? (
+        <DashboardSkeleton rows={5} />
+      ) : (
+        <div className="rounded-xl bg-[#171D2E] border border-slate-800 overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-[#101421] text-[#22D3EE] uppercase">
             <tr>
@@ -67,6 +73,7 @@ export default function StaffActivityPage() {
           </tbody>
         </table>
       </div>
+      )}
     </DashboardShell>
   );
 }

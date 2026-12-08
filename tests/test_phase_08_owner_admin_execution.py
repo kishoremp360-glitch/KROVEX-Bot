@@ -370,6 +370,7 @@ def test_p8_tc05_owner_panel_voice_decoupling(mock_bot):
 def test_p8_tc06_disaster_recovery_vault(tmp_path: Path, monkeypatch, mock_bot):
     """P8-TC06: Fernet 44-byte key creation, AES-256 roundtrip, checksum verification."""
     test_key_file = tmp_path / ".vault_key"
+    monkeypatch.delenv("VAULT_ENCRYPTION_KEY", raising=False)
     monkeypatch.setattr("bot.cogs.vault.cog.KEY_FILE", test_key_file)
 
     # 1. Key generation

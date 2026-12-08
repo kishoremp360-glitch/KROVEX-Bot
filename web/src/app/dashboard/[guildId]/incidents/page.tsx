@@ -2,20 +2,24 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import { AlertOctagon, Check, XCircle } from "lucide-react";
 import { AuthUser, SecurityDashboardData, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
+import { DashboardSkeleton } from "@/components/DashboardSkeleton";
 
 export default function IncidentCenterPage() {
   const params = useParams<{ guildId: string }>();
   const guildId = params.guildId;
   const [incidents, setIncidents] = useState<Array<Record<string, any>>>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [csrfToken, setCsrfToken] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await apiFetch<SecurityDashboardData>(`/api/guilds/${guildId}/security`);
+    setLoading(false);
     if (!res.ok || !res.data) {
       setError(res.error || "Unable to load incidents.");
       return;
@@ -75,12 +79,21 @@ export default function IncidentCenterPage() {
         </div>
       )}
 
-      <div className="space-y-3">
-        {filtered.map((inc) => (
-          <div
-            key={inc.id}
-            className="rounded-xl bg-[#171D2E] border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-4"
-          >
+      {loading ? (
+        <DashboardSkeleton rows={4} />
+      ) : (
+        <div className="space-y-3">
+          <AnimatePresence>
+            {filtered.map((inc) => (
+              <motion.div
+                key={inc.id}
+                layout
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="rounded-xl bg-[#171D2E] border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-4 hover:border-slate-700 transition"
+              >
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs text-[#22D3EE]">#{inc.id}</span>
@@ -105,14 +118,16 @@ export default function IncidentCenterPage() {
                 <XCircle className="w-3.5 h-3.5" /> Close
               </button>
             </div>
-          </div>
-        ))}
-        {filtered.length === 0 && (
-          <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-6 text-sm text-[#94A3B8]">
-            No incidents match this filter.
-          </div>
-        )}
-      </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+          {filtered.length === 0 && (
+            <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-6 text-sm text-[#94A3B8]">
+              No incidents match this filter.
+            </div>
+          )}
+        </div>
+      )}
     </DashboardShell>
   );
 }

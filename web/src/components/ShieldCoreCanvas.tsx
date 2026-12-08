@@ -165,13 +165,38 @@ export function ShieldCoreCanvas({
       ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
-      rafId = requestAnimationFrame(render);
+      if (!reducedMotion && !document.hidden && isVisible) {
+        rafId = requestAnimationFrame(render);
+      } else {
+        rafId = 0;
+      }
     };
+
+    let isVisible = true;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisible = entry?.isIntersecting ?? true;
+        if (isVisible && !reducedMotion && !document.hidden && rafId === 0) {
+          rafId = requestAnimationFrame(render);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(canvas);
+
+    const onVisibility = () => {
+      if (!document.hidden && isVisible && !reducedMotion && rafId === 0) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     render();
 
     return () => {
       cancelAnimationFrame(rafId);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
       canvas.removeEventListener("pointermove", onPointerMove);
     };
   }, [accent, threatMode]);

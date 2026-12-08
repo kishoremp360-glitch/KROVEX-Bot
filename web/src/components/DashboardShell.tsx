@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import { AuthUser, apiFetch } from "@/lib/api";
 import {
   ShieldCheck,
@@ -71,12 +72,19 @@ export function DashboardShell({
               key={item.href}
               href={item.href}
               onClick={() => setDrawerOpen(false)}
-              className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition border-l-2 ${
+              className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition ${
                 active
-                  ? "bg-[#171D2E] text-[#F8FAFC] border-[#8B5CF6]"
-                  : "text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#171D2E]/50 border-transparent"
+                  ? "text-[#F8FAFC]"
+                  : "text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#171D2E]/50"
               }`}
             >
+              {active && (
+                <motion.span
+                  layoutId="soc-nav-active"
+                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                  className="absolute inset-0 rounded-lg bg-[#171D2E] border-l-2 border-[#8B5CF6] -z-10"
+                />
+              )}
               <item.icon className={`w-4 h-4 shrink-0 ${active ? "text-[#22D3EE]" : ""}`} />
               <span className="truncate">{item.label}</span>
             </Link>
@@ -105,22 +113,38 @@ export function DashboardShell({
     <div className="min-h-screen flex bg-[#080A12] cyber-grid">
       <aside className="hidden lg:block shrink-0">{navContent}</aside>
 
-      {drawerOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden flex">
-          <div className="relative z-10">{navContent}</div>
-          <div
-            className="flex-1 bg-black/60 backdrop-blur-sm"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <button
-            onClick={() => setDrawerOpen(false)}
-            className="absolute top-4 right-4 z-20 p-2 rounded-lg bg-[#171D2E] text-[#F8FAFC]"
-            aria-label="Close navigation"
+      <AnimatePresence>
+        {drawerOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-40 lg:hidden flex"
           >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-      )}
+            <motion.div
+              initial={{ x: -240 }}
+              animate={{ x: 0 }}
+              exit={{ x: -240 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="relative z-10 h-full"
+            >
+              {navContent}
+            </motion.div>
+            <div
+              className="flex-1 bg-black/60 backdrop-blur-sm"
+              onClick={() => setDrawerOpen(false)}
+            />
+            <button
+              onClick={() => setDrawerOpen(false)}
+              className="absolute top-4 right-4 z-20 p-2 rounded-lg bg-[#171D2E] text-[#F8FAFC]"
+              aria-label="Close navigation"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="flex-1 min-w-0 flex flex-col">
         <div className="lg:hidden h-14 px-4 border-b border-slate-800 bg-[#101421] flex items-center justify-between">

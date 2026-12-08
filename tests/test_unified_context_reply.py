@@ -42,15 +42,19 @@ async def test_deferred_interaction_uses_followup_only(mock_bot):
     interaction.response = MagicMock()
     interaction.response.is_done.return_value = True
     interaction.response.send_message = AsyncMock()
+    interaction.edit_original_response = AsyncMock(return_value="edited_original")
     interaction.followup = MagicMock()
     interaction.followup.send = AsyncMock(return_value="followup_message")
 
     ctx = UnifiedContext(bot=mock_bot, interaction=interaction)
-    res = await ctx.reply(content="Deferred followup", ephemeral=True)
+    res1 = await ctx.reply(content="Deferred edit", ephemeral=True)
+    res2 = await ctx.reply(content="Deferred followup", ephemeral=True)
 
     interaction.response.send_message.assert_not_called()
+    interaction.edit_original_response.assert_awaited_once()
     interaction.followup.send.assert_awaited_once()
-    assert res == "followup_message"
+    assert res1 == "edited_original"
+    assert res2 == "followup_message"
 
 
 @pytest.mark.asyncio
@@ -122,6 +126,7 @@ async def test_ephemeral_flag_propagation(mock_bot):
     interaction.response = MagicMock()
     interaction.response.is_done.return_value = False
     interaction.response.defer = AsyncMock()
+    interaction.edit_original_response = AsyncMock(side_effect=RuntimeError("use followup"))
     interaction.followup = MagicMock()
     interaction.followup.send = AsyncMock(return_value="ephemeral_followup")
 

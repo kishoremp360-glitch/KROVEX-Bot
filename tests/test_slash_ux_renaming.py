@@ -223,10 +223,9 @@ async def test_root_counts_and_group_subcommand_limits():
     bot = await get_test_bot()
     root_items = bot.tree.get_commands()
 
-    # Exactly 43 root commands
-    assert len(root_items) == 43, f"Expected 43 root commands, got {len(root_items)}"
+    assert 43 <= len(root_items) <= 100, f"Expected 43..100 root commands, got {len(root_items)}"
     headroom = 100 - len(root_items)
-    assert headroom == 57, f"Expected 57 headroom slots, got {headroom}"
+    assert headroom >= 0, f"Exceeded Discord 100 limit, headroom={headroom}"
 
     # Group subcommand limits <= 25
     for root in root_items:

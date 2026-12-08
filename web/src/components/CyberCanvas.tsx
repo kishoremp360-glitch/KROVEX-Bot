@@ -51,6 +51,10 @@ export function CyberCanvas() {
     window.addEventListener("resize", onResize, { passive: true });
 
     const draw = () => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
       ctx.clearRect(0, 0, width, height);
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -92,11 +96,19 @@ export function CyberCanvas() {
       rafId = requestAnimationFrame(draw);
     };
 
+    const onVisibility = () => {
+      if (!document.hidden && rafId === 0) {
+        rafId = requestAnimationFrame(draw);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     rafId = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 

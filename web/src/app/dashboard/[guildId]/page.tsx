@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { RefreshCw, ShieldAlert, ShieldCheck, Activity, Lock, Unlock } from "lucide-react";
 import { AuthUser, SecurityDashboardData, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { DashboardSkeleton } from "@/components/DashboardSkeleton";
 
 const TOGGLES = [
   { key: "anti_nuke", label: "Anti-Nuke Engine" },
@@ -114,7 +115,10 @@ export default function GuildSecurityDashboardPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-6">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="w-6 h-6 text-[#22C55E]" />
+          <div className="relative flex items-center justify-center">
+            <span className="absolute w-7 h-7 rounded-full bg-[#22C55E]/25 animate-pulse-ring" />
+            <ShieldCheck className="w-6 h-6 text-[#22C55E] relative z-10" />
+          </div>
           <div>
             <h1 className="text-xl font-bold text-[#F8FAFC]">Security Overview &amp; Policies</h1>
             <p className="text-xs text-[#94A3B8] inline-flex items-center gap-1.5">
@@ -161,24 +165,34 @@ export default function GuildSecurityDashboardPage() {
         </div>
       </div>
 
-      {error && (
-        <div className="mb-6 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 text-sm text-[#EF4444] flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 shrink-0" /> {error}
-        </div>
-      )}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="mb-6 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 text-sm text-[#EF4444] flex items-center gap-2"
+          >
+            <ShieldAlert className="w-4 h-4 shrink-0" /> {error}
+          </motion.div>
+        )}
 
-      {notice && (
-        <div className="mb-6 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/40 px-4 py-3 text-sm text-[#22C55E]">
-          {notice}
-        </div>
-      )}
+        {notice && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="mb-6 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/40 px-4 py-3 text-sm text-[#22C55E]"
+          >
+            {notice}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {!data ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-52 rounded-xl bg-[#171D2E] border border-slate-800 animate-pulse" />
-          ))}
-        </div>
+        <DashboardSkeleton rows={5} />
       ) : (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
