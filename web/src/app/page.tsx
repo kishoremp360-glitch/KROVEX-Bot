@@ -22,6 +22,7 @@ import { API_BASE, INVITE_URL, apiFetch } from "@/lib/api";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { MagneticButton } from "@/components/MagneticButton";
 import { SpotlightCard } from "@/components/SpotlightCard";
+import { InviteCommandBuilder } from "@/components/InviteCommandBuilder";
 
 type PreviewTab = "policies" | "overwrites" | "commands";
 
@@ -479,6 +480,11 @@ export default function HomePage() {
               </AnimatePresence>
             </div>
           </motion.div>
+        </section>
+
+        {/* Interactive Function, Permission & Command Builder */}
+        <section className="max-w-6xl mx-auto px-6 pb-16">
+          <InviteCommandBuilder />
         </section>
 
         {/* Clean Hairline Architecture Matrix (No Card Soup) */}
