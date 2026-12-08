@@ -837,9 +837,10 @@ async def test_phase_d_security_dashboard_routes_and_cross_guild_isolation(mock_
         oauth_client=MagicMock(),
     )
     srv.oauth_client = MagicMock()
-    # User only has Manage Guild (0x20) on guild 1111, NOT on guild 9999
+    # User is ONLY Admin (0x8) on guild 9999 (NOT owner) and IS Owner on guild 1111
     srv.oauth_client.fetch_user_guilds = AsyncMock(return_value=[
-        {"id": "1111", "permissions": 0x20, "owner": False},
+        {"id": "1111", "permissions": 0x20, "owner": True},
+        {"id": "9999", "permissions": 0x8, "owner": False},
     ])
 
     session = MagicMock(access_token="tok", csrf_token="csrf")
@@ -848,7 +849,7 @@ async def test_phase_d_security_dashboard_routes_and_cross_guild_isolation(mock_
     req_forbidden.__getitem__ = lambda self, k: session if k == SESSION_KEY else None
     gid_f, err_f = await srv._authorize_guild_request(req_forbidden)
     assert gid_f is None
-    assert err_f.status == 403
+    assert err_f.status == 403  # Admin without owner=True must be denied!
 
     req_ok = MagicMock()
     req_ok.match_info = {"guild_id": "1111"}

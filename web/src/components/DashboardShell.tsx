@@ -1,0 +1,109 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  ShieldCheck,
+  AlertOctagon,
+  Database,
+  ArrowLeft,
+  Menu,
+  X,
+  Lock,
+} from "lucide-react";
+
+export function DashboardShell({
+  guildId,
+  children,
+}: {
+  guildId: string;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const navItems = [
+    { href: `/dashboard/${guildId}`, label: "Overview & Policies", icon: ShieldCheck },
+    { href: `/dashboard/${guildId}/incidents`, label: "Incident Center", icon: AlertOctagon },
+    { href: `/dashboard/${guildId}/integrity`, label: "Server Integrity", icon: Database },
+  ];
+
+  const navContent = (
+    <div className="flex flex-col h-full bg-[#101421] border-r border-slate-800/80 w-60 p-4">
+      <div className="flex items-center justify-between mb-6 px-2">
+        <span className="font-bold tracking-wider text-sm text-[#F8FAFC]">KROVEX SOC</span>
+        <span className="text-[10px] px-2 py-0.5 rounded bg-[#8B5CF6]/20 text-[#8B5CF6] font-semibold inline-flex items-center gap-1">
+          <Lock className="w-2.5 h-2.5" /> OWNER
+        </span>
+      </div>
+
+      <nav className="space-y-1.5 flex-1">
+        {navItems.map((item) => {
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setDrawerOpen(false)}
+              className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition border-l-2 ${
+                active
+                  ? "bg-[#171D2E] text-[#F8FAFC] border-[#8B5CF6]"
+                  : "text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#171D2E]/50 border-transparent"
+              }`}
+            >
+              <item.icon className={`w-4 h-4 ${active ? "text-[#22D3EE]" : ""}`} />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <Link
+        href="/dashboard"
+        className="mt-4 flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#94A3B8] hover:text-[#F8FAFC] border border-slate-800 hover:border-slate-700"
+      >
+        <ArrowLeft className="w-3.5 h-3.5" /> Switch Server
+      </Link>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-[#080A12] cyber-grid">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:block shrink-0">{navContent}</aside>
+
+      {/* Mobile Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden flex">
+          <div className="relative z-10">{navContent}</div>
+          <div
+            className="flex-1 bg-black/60 backdrop-blur-sm"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <button
+            onClick={() => setDrawerOpen(false)}
+            className="absolute top-4 right-4 z-20 p-2 rounded-lg bg-[#171D2E] text-[#F8FAFC]"
+            aria-label="Close navigation"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      )}
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <div className="lg:hidden h-14 px-4 border-b border-slate-800 bg-[#101421] flex items-center justify-between">
+          <button
+            onClick={() => setDrawerOpen(true)}
+            className="p-2 rounded-lg text-[#F8FAFC] hover:bg-[#171D2E]"
+            aria-label="Open navigation"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <span className="text-xs font-mono text-[#22D3EE]">Guild {guildId}</span>
+        </div>
+        <main className="flex-1 p-5 sm:p-8 max-w-6xl w-full mx-auto">{children}</main>
+      </div>
+    </div>
+  );
+}

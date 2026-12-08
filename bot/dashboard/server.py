@@ -176,6 +176,10 @@ class DashboardServer:
         self.app.router.add_get("/api/guilds/{guild_id}/permissions", self.handle_guild_permissions)
         self.app.router.add_get("/api/guilds/{guild_id}/security", self.handle_guild_security)
         self.app.router.add_post("/api/guilds/{guild_id}/security/settings", self.handle_guild_security_update)
+        self.app.router.add_post("/api/guilds/{guild_id}/security/incidents/{incident_id}/status", self.handle_incident_status_update)
+        self.app.router.add_get("/api/guilds/{guild_id}/security/snapshots", self.handle_guild_snapshots)
+        self.app.router.add_post("/api/guilds/{guild_id}/security/snapshots", self.handle_guild_snapshot_create)
+        self.app.router.add_post("/api/guilds/{guild_id}/security/lockdown", self.handle_guild_lockdown)
         self.app.router.add_get("/dashboard/security", self.handle_security_dashboard_page)
 
     # =========================================================================
@@ -384,7 +388,7 @@ class DashboardServer:
         )
 
     async def _authorize_guild_request(self, request: web.Request) -> tuple[Optional[int], Optional[web.Response]]:
-        """Validate session user has Manage Server / Admin permissions for match_info guild_id."""
+        """Validate session user is the verified Discord Server Owner for match_info guild_id."""
         session: Session = request[SESSION_KEY]  # type: ignore
         try:
             guild_id = int(request.match_info.get("guild_id"))  # type: ignore
@@ -394,8 +398,14 @@ class DashboardServer:
         if guilds is None:
             return None, web.json_response({"error": "DiscordAPIError", "message": "Unable to verify permissions"}, status=502)
         matched = next((g for g in guilds if int(g["id"]) == guild_id), None)
-        if not matched or not has_manage_guild_permission(matched):
-            return None, web.json_response({"error": "Forbidden", "message": "Guild authorization denied"}, status=403)
+        if not matched or not bool(matched.get("owner", False)):
+            return None, web.json_response(
+                {
+                    "error": "Forbidden",
+                    "message": "Owner-Only Access Required: Only the verified Discord Server Owner can access this dashboard.",
+                },
+                status=403,
+            )
         return guild_id, None
 
     @require_auth
@@ -435,9 +445,124 @@ class DashboardServer:
                     updates["response_level"] = lvl
             except (ValueError, TypeError):
                 return web.json_response({"error": "BadRequest", "message": "Invalid response_level"}, status=400)
+        int_bounds = {
+            "mass_ban_threshold": (1, 20),
+            "mass_kick_threshold": (1, 20),
+            "channel_del_threshold": (1, 20),
+            "role_del_threshold": (1, 20),
+            "time_window_seconds": (5, 120),
+            "join_rate_max": (2, 50),
+            "join_rate_seconds": (5, 60),
+            "account_age_threshold_hours": (0, 720),
+        }
+        for key, (lo, hi) in int_bounds.items():
+            if key in payload:
+                try:
+                    val = int(payload[key])
+                    if lo <= val <= hi:
+                        updates[key] = val
+                except (ValueError, TypeError):
+                    return web.json_response({"error": "BadRequest", "message": f"Invalid {key}"}, status=400)
         if updates:
             await repo.update_settings(guild_id, **updates)
         return web.json_response({"status": "updated", "guild_id": str(guild_id), "updates": updates})
+
+    @require_auth
+    @require_csrf
+    async def handle_incident_status_update(self, request: web.Request) -> web.Response:
+        """Acknowledge or close a security incident for an owned guild."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        session: Session = request[SESSION_KEY]  # type: ignore
+        repo = getattr(self.bot, "security_repo", None)
+        if not repo:
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+        try:
+            inc_id = int(request.match_info.get("incident_id"))  # type: ignore
+            payload = await request.json()
+        except Exception:
+            return web.json_response({"error": "BadRequest", "message": "Invalid incident ID or JSON"}, status=400)
+        status_val = str(payload.get("status", "")).lower().strip()
+        if status_val not in ("acknowledged", "closed", "open"):
+            return web.json_response({"error": "BadRequest", "message": "Status must be open, acknowledged, or closed"}, status=400)
+        note = payload.get("note")
+        ok = await repo.update_incident_status(guild_id, inc_id, status_val, int(session.user_id), note=note)
+        if not ok:
+            return web.json_response({"error": "NotFound", "message": "Incident not found"}, status=404)
+        return web.json_response({"status": "updated", "incident_id": inc_id, "new_status": status_val})
+
+    @require_auth
+    async def handle_guild_snapshots(self, request: web.Request) -> web.Response:
+        """Return guild structure snapshot history and live diff against the latest snapshot."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return web.json_response({"snapshots": [], "latest_diff": None})
+        rows = await db.fetchall(
+            "SELECT id, created_by, sha256, created_at, snapshot_json FROM guild_structure_snapshots WHERE guild_id = ? ORDER BY id DESC LIMIT 10",
+            (guild_id,),
+        ) or []
+        snapshots = [
+            {"id": r["id"], "created_by": r["created_by"], "sha256": r["sha256"], "created_at": r["created_at"]}
+            for r in rows
+        ]
+        latest_diff = None
+        guild = self.bot.get_guild(guild_id) if hasattr(self.bot, "get_guild") else None
+        if rows and guild is not None:
+            try:
+                import json as _json
+                from bot.services.security_service import diff_guild_structure
+                latest_diff = diff_guild_structure(guild, _json.loads(rows[0]["snapshot_json"]))
+            except Exception:
+                latest_diff = None
+        return web.json_response({"snapshots": snapshots, "latest_diff": latest_diff})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_snapshot_create(self, request: web.Request) -> web.Response:
+        """Capture a new SHA-256 guild structure snapshot for an owned guild."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        session: Session = request[SESSION_KEY]  # type: ignore
+        db = getattr(self.bot, "db", None)
+        guild = self.bot.get_guild(guild_id) if hasattr(self.bot, "get_guild") else None
+        if db is None or guild is None:
+            return web.json_response({"error": "ServiceUnavailable", "message": "Guild or DB unavailable"}, status=503)
+        import json as _json
+        from bot.services.security_service import capture_guild_structure_snapshot
+        snap = capture_guild_structure_snapshot(guild)
+        await db.execute(
+            "INSERT INTO guild_structure_snapshots (guild_id, created_by, snapshot_json, sha256) VALUES (?, ?, ?, ?)",
+            (guild_id, int(session.user_id), _json.dumps(snap), snap["sha256"]),
+        )
+        return web.json_response({"status": "created", "sha256": snap["sha256"], "roles": len(snap["roles"]), "channels": len(snap["channels"])})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_lockdown(self, request: web.Request) -> web.Response:
+        """Engage or lift safe channel-overwrite-preserving lockdown for an owned guild."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        guild = self.bot.get_guild(guild_id) if hasattr(self.bot, "get_guild") else None
+        if guild is None:
+            return web.json_response({"error": "NotFound", "message": "Bot is not in this server"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        action = str(payload.get("action", "lock")).lower().strip()
+        from bot.services.security_service import safe_lockdown_guild, safe_unlockdown_guild
+        db = getattr(self.bot, "db", None)
+        if action == "unlock":
+            cnt, failed = await safe_unlockdown_guild(guild, db, reason="KROVEX Web Dashboard Owner Unlockdown")
+        else:
+            cnt, failed = await safe_lockdown_guild(guild, db, reason="KROVEX Web Dashboard Owner Lockdown")
+        return web.json_response({"status": "ok", "action": action, "channels_updated": cnt, "failed": failed})
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the Cyber Void auto-refreshing Security Dashboard HTML page."""

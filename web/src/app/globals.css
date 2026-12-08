@@ -1,35 +1,39 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #09090b;
-  --card: #18181b;
+  --bg-main: #080a12;
+  --bg-secondary: #101421;
+  --bg-card: #171d2e;
   --purple: #8b5cf6;
   --cyan: #22d3ee;
   --success: #22c55e;
+  --warning: #f59e0b;
   --error: #ef4444;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
 }
 
 body {
-  background-color: var(--bg);
-  color: #f4f4f5;
+  background-color: var(--bg-main);
+  color: var(--text-main);
   font-family: Inter, system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
 }
 
 .cyber-grid {
   background-image:
-    linear-gradient(to right, rgba(139, 92, 246, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(34, 211, 238, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgba(139, 92, 246, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.04) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 
 @keyframes floatSlow {
   0%, 100% { transform: translateY(0px) scale(1); }
-  50% { transform: translateY(-14px) scale(1.04); }
+  50% { transform: translateY(-12px) scale(1.03); }
 }
 
 .animate-float-slow {
-  animation: floatSlow 8s ease-in-out infinite;
+  animation: floatSlow 9s ease-in-out infinite;
 }
 
 ::-webkit-scrollbar {
@@ -37,10 +41,10 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #09090b;
+  background: #080a12;
 }
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: #1e293b;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "KROVEX • Enterprise Discord Security & All-in-One Platform",
+  title: "KROVEX SECURITY • Enterprise Discord Protection Platform",
   description:
-    "Anti-nuke, anti-raid, zero-day phishing protection, encrypted Vault disaster recovery, and all-in-one Discord server control.",
+    "Prevention, Detection, Safe Containment, Encrypted Recovery, and Live Verification for Discord communities.",
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#09090B] text-zinc-100 antialiased">
+      <body className="min-h-screen bg-[#080A12] text-[#F8FAFC] antialiased">
         {children}
       </body>
     </html>
