@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { API_BASE, INVITE_URL, apiFetch } from "@/lib/api";
 import { PublicNavbar } from "@/components/PublicNavbar";
+import { MagneticButton } from "@/components/MagneticButton";
+import { SpotlightCard } from "@/components/SpotlightCard";
 
 type PreviewTab = "policies" | "overwrites" | "commands";
 
@@ -159,7 +161,12 @@ export default function HomePage() {
         {/* Clean Editorial Hero */}
         <section className="max-w-6xl mx-auto px-6 pt-16 pb-12 sm:pt-24 sm:pb-16">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#101421] border border-slate-800 text-xs text-[#94A3B8] mb-6">
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#101421] border border-slate-800 text-xs text-[#94A3B8] mb-6"
+            >
               <span
                 className={`w-2 h-2 rounded-full ${
                   apiOnline === null
@@ -174,44 +181,68 @@ export default function HomePage() {
                 : apiOnline
                   ? "API Online • krovex-bot.onrender.com"
                   : `API Waking (${API_BASE})`}
-            </div>
+            </motion.div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-semibold tracking-tight text-[#F8FAFC] leading-[1.08]">
+            <motion.h1
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+              className="text-4xl sm:text-5xl lg:text-[56px] font-semibold tracking-tight text-[#F8FAFC] leading-[1.08]"
+            >
               Discord server security, built for server owners.
-            </h1>
+            </motion.h1>
 
-            <p className="mt-5 text-[#94A3B8] text-base sm:text-lg leading-relaxed max-w-2xl">
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.11, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-5 text-[#94A3B8] text-base sm:text-lg leading-relaxed max-w-2xl"
+            >
               Audit-log correlated Anti-Nuke, 0–100 composite Anti-Raid scoring, and Fernet-encrypted Vault recovery.
               Managed through a strict <span className="text-[#F8FAFC]">guild.owner</span> console without
               granting Discord Administrator.
-            </p>
+            </motion.p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <a
-                href={INVITE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-sm font-medium transition"
-              >
-                Add to Discord <ArrowRight className="w-4 h-4" />
-              </a>
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#101421] border border-slate-700/90 hover:border-slate-500 text-[#F8FAFC] text-sm font-medium transition"
-              >
-                Open Owner Dashboard
-              </Link>
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.17, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-8 flex flex-wrap items-center gap-3"
+            >
+              <MagneticButton>
+                <a
+                  href={INVITE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] hover:-translate-y-0.5 text-white text-sm font-medium transition"
+                >
+                  Add to Discord <ArrowRight className="w-4 h-4" />
+                </a>
+              </MagneticButton>
+              <MagneticButton>
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#101421] border border-slate-700/90 hover:border-slate-500 hover:-translate-y-0.5 text-[#F8FAFC] text-sm font-medium transition"
+                >
+                  Open Owner Dashboard
+                </Link>
+              </MagneticButton>
               <Link
                 href="/docs"
                 className="inline-flex items-center gap-1.5 px-3 py-2.5 text-sm text-[#94A3B8] hover:text-[#F8FAFC] transition"
               >
                 Read Documentation
               </Link>
-            </div>
+            </motion.div>
           </div>
 
           {/* Authentic Interactive Console Preview */}
-          <div className="mt-14 rounded-xl border border-slate-800/90 bg-[#0D111C] shadow-2xl overflow-hidden">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-14 rounded-xl border border-slate-800/90 bg-[#0D111C] shadow-2xl overflow-hidden"
+          >
             {/* Window Header & Tabs */}
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-800/80 bg-[#101421]">
               <div className="flex items-center gap-2 text-xs text-[#94A3B8] font-mono">
@@ -235,12 +266,17 @@ export default function HomePage() {
                       key={item.id}
                       type="button"
                       onClick={() => setTab(item.id as PreviewTab)}
-                      className={`px-3 py-1.5 rounded-md transition ${
-                        active
-                          ? "bg-[#171D2E] text-[#F8FAFC] font-medium border border-slate-700"
-                          : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                      className={`relative px-3 py-1.5 rounded-md transition-colors z-10 ${
+                        active ? "text-[#F8FAFC] font-medium" : "text-[#94A3B8] hover:text-[#F8FAFC]"
                       }`}
                     >
+                      {active && (
+                        <motion.span
+                          layoutId="preview-tab-pill"
+                          transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                          className="absolute inset-0 rounded-md bg-[#171D2E] border border-slate-700 -z-10"
+                        />
+                      )}
                       {item.label}
                     </button>
                   );
@@ -268,12 +304,17 @@ export default function HomePage() {
                             key={l.lvl}
                             type="button"
                             onClick={() => setSelectedLevel(l.lvl)}
-                            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-xs border transition ${
-                              selected
-                                ? "bg-[#171D2E] border-[#8B5CF6]/70 text-[#F8FAFC]"
-                                : "bg-transparent border-transparent text-[#94A3B8] hover:bg-[#101421]"
+                            className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-xs transition-colors z-10 ${
+                              selected ? "text-[#F8FAFC]" : "text-[#94A3B8] hover:bg-[#101421]"
                             }`}
                           >
+                            {selected && (
+                              <motion.span
+                                layoutId="level-active-pill"
+                                transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                                className="absolute inset-0 rounded-lg bg-[#171D2E] border border-[#8B5CF6]/70 -z-10"
+                              />
+                            )}
                             <span className="font-medium">{l.label}</span>
                             <span className="font-mono text-[11px] text-[#94A3B8]">{l.mode}</span>
                           </button>
@@ -292,7 +333,20 @@ export default function HomePage() {
                         </span>
                       </div>
                       <p className="text-sm text-[#94A3B8] leading-relaxed">{activeLevel.desc}</p>
-                      <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
+                      <div className="space-y-1.5">
+                        <div className="flex justify-between text-[11px] font-mono text-[#94A3B8]">
+                          <span>Containment Strictness</span>
+                          <span className="text-[#F8FAFC]">{(activeLevel.lvl + 1) * 20}%</span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-[#101421] overflow-hidden">
+                          <motion.div
+                            animate={{ width: `${(activeLevel.lvl + 1) * 20}%` }}
+                            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                            className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#22D3EE]"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
                         <div className="p-3 rounded-md bg-[#101421] border border-slate-800/80">
                           <div className="text-[#94A3B8]">Owner Access</div>
                           <div className="font-mono text-[#22C55E] mt-1">guild.owner === true</div>
@@ -424,7 +478,7 @@ export default function HomePage() {
                 )}
               </AnimatePresence>
             </div>
-          </div>
+          </motion.div>
         </section>
 
         {/* Clean Hairline Architecture Matrix (No Card Soup) */}
@@ -447,18 +501,24 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border-t border-l border-slate-800/80">
-            {CAPABILITIES.map((cap) => (
-              <div
+            {CAPABILITIES.map((cap, idx) => (
+              <motion.div
                 key={cap.title}
-                className="p-6 border-r border-b border-slate-800/80 bg-[#080A12] hover:bg-[#0D111C] transition-colors"
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.4, delay: idx * 0.05, ease: [0.16, 1, 0.3, 1] }}
+                className="border-r border-b border-slate-800/80"
               >
-                <div className="flex items-center justify-between gap-2 mb-4">
-                  <cap.icon className="w-4 h-4 text-[#8B5CF6]" />
-                  <span className="text-[11px] font-mono text-[#94A3B8]">{cap.meta}</span>
-                </div>
-                <h3 className="text-base font-semibold text-[#F8FAFC] mb-2">{cap.title}</h3>
-                <p className="text-sm text-[#94A3B8] leading-relaxed">{cap.desc}</p>
-              </div>
+                <SpotlightCard className="p-6 h-full rounded-none border-0 bg-[#080A12] hover:bg-[#0D111C] transition-colors">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <cap.icon className="w-4 h-4 text-[#8B5CF6]" />
+                    <span className="text-[11px] font-mono text-[#94A3B8]">{cap.meta}</span>
+                  </div>
+                  <h3 className="text-base font-semibold text-[#F8FAFC] mb-2">{cap.title}</h3>
+                  <p className="text-sm text-[#94A3B8] leading-relaxed">{cap.desc}</p>
+                </SpotlightCard>
+              </motion.div>
             ))}
           </div>
         </section>

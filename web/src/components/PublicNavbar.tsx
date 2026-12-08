@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Shield } from "lucide-react";
+import { motion, AnimatePresence, useScroll, useSpring } from "framer-motion";
+import { Menu, X } from "lucide-react";
 import { INVITE_URL } from "@/lib/api";
+import { KrovexEmblemReveal } from "@/components/KrovexEmblemReveal";
 
 const LINKS = [
   { href: "/", label: "Overview" },
@@ -17,13 +18,19 @@ const LINKS = [
 export function PublicNavbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 240, damping: 32, restDelta: 0.001 });
 
   return (
     <header className="border-b border-slate-800/80 bg-[#080A12]/90 backdrop-blur-md sticky top-0 z-30">
+      <motion.div
+        style={{ scaleX }}
+        className="h-[1.5px] origin-left bg-gradient-to-r from-[#8B5CF6] to-[#22D3EE]"
+      />
       <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between gap-4">
         <div className="flex items-center gap-8">
           <Link href="/" className="flex items-center gap-2 text-[#F8FAFC] hover:opacity-90 transition">
-            <Shield className="w-4 h-4 text-[#8B5CF6]" />
+            <KrovexEmblemReveal size={20} />
             <span className="font-semibold tracking-tight text-sm">KROVEX</span>
           </Link>
 
