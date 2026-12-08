@@ -47,6 +47,7 @@ async def cors_middleware(request: web.Request, handler: Callable) -> web.Stream
     is_allowed = (
         origin in ALLOWED_ORIGINS
         or origin.endswith(".vercel.app")
+        or origin.endswith(".onrender.com")
         or origin.endswith("krovex.bot")
         or (bool(frontend_url) and origin == frontend_url)
     )
