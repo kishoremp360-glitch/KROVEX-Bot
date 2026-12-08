@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Database, Camera } from "lucide-react";
+import { Database, Camera, RotateCcw } from "lucide-react";
 import { AuthUser, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
+import { ConfirmModal } from "@/components/ConfirmModal";
 
 interface SnapshotResponse {
   snapshots: Array<{ id: number; created_by: number; sha256: string; created_at: string }>;
@@ -21,7 +22,9 @@ export default function ServerIntegrityPage() {
   const [data, setData] = useState<SnapshotResponse | null>(null);
   const [csrfToken, setCsrfToken] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const load = useCallback(async () => {
     const res = await apiFetch<SnapshotResponse>(`/api/guilds/${guildId}/security/snapshots`);
@@ -42,34 +45,86 @@ export default function ServerIntegrityPage() {
 
   async function captureSnapshot() {
     setSaving(true);
+    setNotice(null);
     const res = await apiFetch(`/api/guilds/${guildId}/security/snapshots`, {
       method: "POST",
       headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
     });
     setSaving(false);
-    if (res.ok) await load();
-    else setError(res.error || "Failed to capture snapshot.");
+    if (res.ok) {
+      setNotice("New SHA-256 guild structure snapshot saved.");
+      await load();
+    } else {
+      setError(res.error || "Failed to capture snapshot.");
+    }
+  }
+
+  async function restoreMissing() {
+    setSaving(true);
+    setNotice(null);
+    const res = await apiFetch<{ restored_roles: number; restored_channels: number }>(
+      `/api/guilds/${guildId}/security/snapshots/restore`,
+      {
+        method: "POST",
+        headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
+      }
+    );
+    setSaving(false);
+    if (res.ok) {
+      setNotice(
+        `Restored ${res.data?.restored_roles ?? 0} role(s) and ${res.data?.restored_channels ?? 0} text channel(s) safely (dangerous permissions stripped).`
+      );
+      await load();
+    } else {
+      setError(res.error || "Snapshot restore failed.");
+    }
   }
 
   return (
     <DashboardShell guildId={guildId}>
+      <ConfirmModal
+        open={confirmOpen}
+        title="Confirm Owner Structure Restore"
+        description="KROVEX will recreate missing roles and text channels from your latest snapshot. Dangerous permissions (Administrator, Manage Guild, Manage Roles, Ban/Kick) are intentionally stripped for safety."
+        confirmLabel="Restore Missing Structure"
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          restoreMissing();
+        }}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-6">
         <div className="flex items-center gap-3">
           <Database className="w-6 h-6 text-[#8B5CF6]" />
           <h1 className="text-xl font-bold text-[#F8FAFC]">Server Integrity &amp; Snapshots</h1>
         </div>
-        <button
-          disabled={saving}
-          onClick={captureSnapshot}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-xs font-semibold text-white cursor-pointer"
-        >
-          <Camera className="w-4 h-4" /> Capture Snapshot
-        </button>
+        <div className="flex gap-2">
+          <button
+            disabled={saving}
+            onClick={captureSnapshot}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-xs font-semibold text-white cursor-pointer"
+          >
+            <Camera className="w-4 h-4" /> Capture Snapshot
+          </button>
+          <button
+            disabled={saving || !data?.snapshots?.length}
+            onClick={() => setConfirmOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#171D2E] border border-[#22D3EE]/50 hover:border-[#22D3EE] text-xs font-semibold text-[#22D3EE] cursor-pointer disabled:opacity-40"
+          >
+            <RotateCcw className="w-4 h-4" /> Restore Missing
+          </button>
+        </div>
       </div>
 
       {error && (
         <div className="mb-4 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 text-sm text-[#EF4444]">
           {error}
+        </div>
+      )}
+      {notice && (
+        <div className="mb-4 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/40 px-4 py-3 text-sm text-[#22C55E]">
+          {notice}
         </div>
       )}
 

@@ -182,6 +182,10 @@ class DashboardServer:
         self.app.router.add_post("/api/guilds/{guild_id}/security/lockdown", self.handle_guild_lockdown)
         self.app.router.add_get("/api/guilds/{guild_id}/security/allowlist", self.handle_guild_allowlist)
         self.app.router.add_post("/api/guilds/{guild_id}/security/allowlist", self.handle_guild_allowlist_update)
+        self.app.router.add_get("/api/guilds/{guild_id}/security/whitelist", self.handle_guild_whitelist)
+        self.app.router.add_post("/api/guilds/{guild_id}/security/whitelist", self.handle_guild_whitelist_update)
+        self.app.router.add_post("/api/guilds/{guild_id}/security/snapshots/restore", self.handle_guild_snapshot_restore)
+        self.app.router.add_get("/api/guilds/{guild_id}/modules", self.handle_guild_modules)
         self.app.router.add_get("/dashboard/security", self.handle_security_dashboard_page)
 
     # =========================================================================
@@ -621,6 +625,158 @@ class DashboardServer:
         if am_svc and hasattr(am_svc, "invalidate_guild_cache"):
             am_svc.invalidate_guild_cache(guild_id)
         return web.json_response({"status": "updated", "allowlist": allowlist})
+
+    @require_auth
+    async def handle_guild_whitelist(self, request: web.Request) -> web.Response:
+        """Return trusted users, whitelisted roles, log channel, and guild roles/channels."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        repo = getattr(self.bot, "security_repo", None)
+        if not repo:
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+        settings = await repo.get_settings(guild_id)
+        guild = self.bot.get_guild(guild_id) if hasattr(self.bot, "get_guild") else None
+        roles = (
+            [{"id": str(r.id), "name": r.name} for r in getattr(guild, "roles", []) if not r.is_default()]
+            if guild is not None
+            else []
+        )
+        channels = (
+            [{"id": str(c.id), "name": c.name} for c in getattr(guild, "text_channels", [])]
+            if guild is not None
+            else []
+        )
+        return web.json_response({
+            "whitelist_users": [str(u) for u in (settings.get("whitelist_users") or [])],
+            "whitelist_roles": [str(r) for r in (settings.get("whitelist_roles") or [])],
+            "log_channel_id": str(settings["log_channel_id"]) if settings.get("log_channel_id") else "",
+            "roles": roles,
+            "channels": channels,
+        })
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_whitelist_update(self, request: web.Request) -> web.Response:
+        """Update trusted users, whitelisted roles, or security log channel for an owned guild."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        session: Session = request[SESSION_KEY]  # type: ignore
+        repo = getattr(self.bot, "security_repo", None)
+        if not repo:
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+        try:
+            payload = await request.json()
+        except Exception:
+            return web.json_response({"error": "BadRequest"}, status=400)
+        settings = await repo.get_settings(guild_id)
+        users = [int(u) for u in (settings.get("whitelist_users") or [])]
+        roles = [int(r) for r in (settings.get("whitelist_roles") or [])]
+        action = str(payload.get("action", "")).lower().strip()
+        if action == "add_user":
+            uid = int(payload["user_id"])
+            if uid not in users:
+                users.append(uid)
+            await repo.add_trusted_user(guild_id, uid, int(session.user_id))
+            await repo.update_settings(guild_id, whitelist_users=users)
+        elif action == "remove_user":
+            uid = int(payload["user_id"])
+            users = [u for u in users if u != uid]
+            await repo.remove_trusted_user(guild_id, uid)
+            await repo.update_settings(guild_id, whitelist_users=users)
+        elif action == "add_role":
+            rid = int(payload["role_id"])
+            if rid not in roles:
+                roles.append(rid)
+            await repo.update_settings(guild_id, whitelist_roles=roles)
+        elif action == "remove_role":
+            rid = int(payload["role_id"])
+            roles = [r for r in roles if r != rid]
+            await repo.update_settings(guild_id, whitelist_roles=roles)
+        elif action == "set_log_channel":
+            raw_cid = payload.get("channel_id")
+            cid = int(raw_cid) if raw_cid else None
+            await repo.update_settings(guild_id, log_channel_id=cid)
+        else:
+            return web.json_response({"error": "BadRequest", "message": "Unsupported action"}, status=400)
+        return web.json_response({"status": "updated"})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_snapshot_restore(self, request: web.Request) -> web.Response:
+        """Owner-confirmed restoration of missing roles/channels from latest snapshot (strips dangerous perms)."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        db = getattr(self.bot, "db", None)
+        guild = self.bot.get_guild(guild_id) if hasattr(self.bot, "get_guild") else None
+        if db is None or guild is None:
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+        row = await db.fetchone(
+            "SELECT snapshot_json FROM guild_structure_snapshots WHERE guild_id = ? ORDER BY id DESC LIMIT 1",
+            (guild_id,),
+        )
+        if not row:
+            return web.json_response({"error": "NotFound", "message": "No snapshot found"}, status=404)
+        import json as _json
+        import discord as _discord
+        snap = _json.loads(row["snapshot_json"])
+        live_role_ids = {int(r.id) for r in getattr(guild, "roles", [])}
+        live_ch_ids = {int(c.id) for c in getattr(guild, "channels", [])}
+        restored_roles = 0
+        restored_channels = 0
+        for r in snap.get("roles", []):
+            if int(r["id"]) not in live_role_ids:
+                try:
+                    perms = _discord.Permissions(int(r.get("permissions", 0)))
+                    # Safety rule: never auto-restore dangerous permissions
+                    perms.update(
+                        administrator=False,
+                        manage_guild=False,
+                        manage_roles=False,
+                        manage_channels=False,
+                        ban_members=False,
+                        kick_members=False,
+                        manage_webhooks=False,
+                    )
+                    await guild.create_role(name=str(r["name"])[:100], permissions=perms, reason="KROVEX Snapshot Restore")
+                    restored_roles += 1
+                except Exception:
+                    pass
+        for c in snap.get("channels", []):
+            if int(c["id"]) not in live_ch_ids and str(c.get("type", "text")) == "text":
+                try:
+                    await guild.create_text_channel(name=str(c["name"])[:100], reason="KROVEX Snapshot Restore")
+                    restored_channels += 1
+                except Exception:
+                    pass
+        return web.json_response({
+            "status": "restored",
+            "restored_roles": restored_roles,
+            "restored_channels": restored_channels,
+        })
+
+    @require_auth
+    async def handle_guild_modules(self, request: web.Request) -> web.Response:
+        """Return All-in-One module summaries (Tickets, Leveling, Economy, Shop, Minigames)."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        from bot.dashboard.router import DashboardAPI
+        api = DashboardAPI(self.bot)
+        tickets = await api.get_ticket_dashboard_data(guild_id)
+        leveling = await api.get_leveling_dashboard_data(guild_id)
+        economy = await api.get_economy_dashboard_data(guild_id)
+        shop = await api.get_shop_dashboard_data(guild_id)
+        minigames = await api.get_minigames_dashboard_data(guild_id)
+        return web.json_response({
+            "tickets": tickets,
+            "leveling": leveling,
+            "economy": economy,
+            "shop": shop,
+            "minigames": minigames,
+        })
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the Cyber Void auto-refreshing Security Dashboard HTML page."""

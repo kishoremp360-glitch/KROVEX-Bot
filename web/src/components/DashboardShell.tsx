@@ -11,6 +11,8 @@ import {
   AlertOctagon,
   Database,
   Activity,
+  Settings,
+  Layers,
   ArrowLeft,
   Menu,
   X,
@@ -35,6 +37,8 @@ export function DashboardShell({
     { href: `/dashboard/${guildId}/incidents`, label: "Incident Center", icon: AlertOctagon },
     { href: `/dashboard/${guildId}/integrity`, label: "Server Integrity", icon: Database },
     { href: `/dashboard/${guildId}/activity`, label: "Staff Activity", icon: Activity },
+    { href: `/dashboard/${guildId}/settings`, label: "Settings & Exemptions", icon: Settings },
+    { href: `/dashboard/${guildId}/modules`, label: "All-in-One Modules", icon: Layers },
   ];
 
   const navContent = (
