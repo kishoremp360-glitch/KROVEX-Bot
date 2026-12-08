@@ -4,8 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence, useScroll, useSpring } from "framer-motion";
-import { Shield, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { INVITE_URL } from "@/lib/api";
+import { KrovexEmblemReveal } from "@/components/KrovexEmblemReveal";
 
 const LINKS = [
   { href: "/", label: "Home" },
@@ -29,7 +30,7 @@ export function PublicNavbar() {
       <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5 group">
           <div className="relative flex items-center justify-center">
-            <Shield className="w-5 h-5 text-[#8B5CF6] group-hover:text-[#22D3EE] transition-colors" />
+            <KrovexEmblemReveal size={24} />
           </div>
           <span className="font-bold tracking-wider text-base text-[#F8FAFC]">KROVEX</span>
           <span className="text-[11px] px-2 py-0.5 rounded bg-[#171D2E] border border-slate-700/60 text-[#22D3EE] font-medium">

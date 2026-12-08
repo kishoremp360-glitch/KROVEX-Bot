@@ -20,6 +20,7 @@ import { ShieldCoreCanvas } from "@/components/ShieldCoreCanvas";
 import { ThreatHudSimulator } from "@/components/ThreatHudSimulator";
 import { SecurityTopology } from "@/components/SecurityTopology";
 import { LockdownVisualizer } from "@/components/LockdownVisualizer";
+import { MagneticButton } from "@/components/MagneticButton";
 
 const TICKER_ITEMS = [
   "ANTI-NUKE LEVELS 0–4",
@@ -115,20 +116,24 @@ export default function HomePage() {
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                <a
-                  href={INVITE_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold transition shadow-[0_0_28px_rgba(139,92,246,0.4)]"
-                >
-                  Add to Discord <ArrowRight className="w-4 h-4" />
-                </a>
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#101421] border border-slate-700 hover:border-[#22D3EE] text-[#F8FAFC] font-semibold transition"
-                >
-                  Owner Dashboard
-                </Link>
+                <MagneticButton>
+                  <a
+                    href={INVITE_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] hover:-translate-y-0.5 text-white font-semibold transition shadow-[0_0_28px_rgba(139,92,246,0.4)]"
+                  >
+                    Add to Discord <ArrowRight className="w-4 h-4" />
+                  </a>
+                </MagneticButton>
+                <MagneticButton>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#101421] border border-slate-700 hover:border-[#22D3EE] hover:-translate-y-0.5 text-[#F8FAFC] font-semibold transition"
+                  >
+                    Owner Dashboard
+                  </Link>
+                </MagneticButton>
                 <Link
                   href="/features"
                   className="inline-flex items-center gap-1.5 px-3 py-3 text-sm text-[#94A3B8] hover:text-[#22D3EE] transition"

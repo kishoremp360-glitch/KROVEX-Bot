@@ -1,4 +1,6 @@
 import { PublicNavbar } from "@/components/PublicNavbar";
+import { SpotlightCard } from "@/components/SpotlightCard";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { Shield, Radar, Lock, Database, AlertOctagon, UserCheck } from "lucide-react";
 
 const VERIFIED_MODULES = [
@@ -79,21 +81,25 @@ export default function FeaturesPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {VERIFIED_MODULES.map((m) => (
-            <div key={m.name} className="rounded-xl bg-[#171D2E] border border-slate-800 p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <m.icon className="w-5 h-5 text-[#8B5CF6]" />
-                <h2 className="text-lg font-bold text-[#F8FAFC]">{m.name}</h2>
-              </div>
-              <ul className="space-y-2 text-sm text-[#94A3B8]">
-                {m.items.map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <span className="text-[#22C55E] mt-0.5">•</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {VERIFIED_MODULES.map((m, idx) => (
+            <ScrollReveal key={m.name} delay={idx * 0.05}>
+              <SpotlightCard className="p-6 h-full">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-9 h-9 rounded-lg bg-[#101421] border border-slate-800 flex items-center justify-center text-[#8B5CF6]">
+                    <m.icon className="w-4 h-4" />
+                  </div>
+                  <h2 className="text-lg font-bold text-[#F8FAFC]">{m.name}</h2>
+                </div>
+                <ul className="space-y-2 text-sm text-[#94A3B8]">
+                  {m.items.map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <span className="text-[#22C55E] mt-0.5">•</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </SpotlightCard>
+            </ScrollReveal>
           ))}
         </div>
       </main>

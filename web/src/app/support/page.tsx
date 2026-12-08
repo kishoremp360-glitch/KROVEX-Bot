@@ -1,4 +1,6 @@
 import { PublicNavbar } from "@/components/PublicNavbar";
+import { ScrollReveal } from "@/components/ScrollReveal";
+import { SpotlightCard } from "@/components/SpotlightCard";
 import { INVITE_URL } from "@/lib/api";
 
 export default function SupportPage() {
@@ -16,37 +18,41 @@ export default function SupportPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-6">
-            <h2 className="text-base font-bold text-[#F8FAFC] mb-2">Bug Reports & Security Issues</h2>
-            <p className="text-sm text-[#94A3B8] mb-4">
-              Report bugs or security findings via GitHub Issues on the official repository. Never post
-              Discord tokens, client secrets, or Vault encryption keys in public reports.
-            </p>
-            <a
-              href="https://github.com/kishorerai390/krovex/issues"
-              target="_blank"
-              rel="noreferrer"
-              className="text-sm font-semibold text-[#22D3EE] hover:underline"
-            >
-              Open GitHub Issues →
-            </a>
-          </div>
+          <ScrollReveal>
+            <SpotlightCard className="p-6 h-full">
+              <h2 className="text-base font-bold text-[#F8FAFC] mb-2">Bug Reports & Security Issues</h2>
+              <p className="text-sm text-[#94A3B8] mb-4">
+                Report bugs or security findings via GitHub Issues on the official repository. Never post
+                Discord tokens, client secrets, or Vault encryption keys in public reports.
+              </p>
+              <a
+                href="https://github.com/kishorerai390/krovex/issues"
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-[#22D3EE] hover:underline"
+              >
+                Open GitHub Issues →
+              </a>
+            </SpotlightCard>
+          </ScrollReveal>
 
-          <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-6">
-            <h2 className="text-base font-bold text-[#F8FAFC] mb-2">Bot Permissions & Setup</h2>
-            <p className="text-sm text-[#94A3B8] mb-4">
-              If KROVEX cannot quarantine or lock channels, run <code className="text-[#22D3EE]">/security audit</code>{" "}
-              in Discord or re-invite using the least-privilege OAuth2 link.
-            </p>
-            <a
-              href={INVITE_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="text-sm font-semibold text-[#8B5CF6] hover:underline"
-            >
-              Invite with Least-Privilege →
-            </a>
-          </div>
+          <ScrollReveal delay={0.06}>
+            <SpotlightCard className="p-6 h-full">
+              <h2 className="text-base font-bold text-[#F8FAFC] mb-2">Bot Permissions & Setup</h2>
+              <p className="text-sm text-[#94A3B8] mb-4">
+                If KROVEX cannot quarantine or lock channels, run <code className="text-[#22D3EE]">/security audit</code>{" "}
+                in Discord or re-invite using the least-privilege OAuth2 link.
+              </p>
+              <a
+                href={INVITE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-[#8B5CF6] hover:underline"
+              >
+                Invite with Least-Privilege →
+              </a>
+            </SpotlightCard>
+          </ScrollReveal>
         </div>
       </main>
     </div>

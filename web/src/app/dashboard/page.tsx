@@ -3,18 +3,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Shield, ArrowLeft, LogIn, Server, Lock } from "lucide-react";
+import { Shield, ArrowLeft, LogIn, Server, Lock, CheckCircle2, Loader2 } from "lucide-react";
 import { API_BASE, AuthUser, GuildSummary, apiFetch } from "@/lib/api";
 
 export default function DashboardGuildSelectorPage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [guilds, setGuilds] = useState<GuildSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [authStage, setAuthStage] = useState<"session" | "ownership" | "ready">("session");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
       setLoading(true);
+      setAuthStage("session");
       const me = await apiFetch<AuthUser>("/api/auth/me");
       if (!me.ok || !me.data) {
         setError("Sign in with Discord to manage servers you own.");
@@ -22,11 +24,13 @@ export default function DashboardGuildSelectorPage() {
         return;
       }
       setUser(me.data);
+      setAuthStage("ownership");
       const gRes = await apiFetch<{ guilds: GuildSummary[] }>("/api/auth/guilds");
       if (gRes.ok && gRes.data) {
         // Strict Owner-Only Policy: only actual Discord Server Owners (g.owner === true)
         const owned = (gRes.data.guilds || []).filter((g) => Boolean(g.owner));
         setGuilds(owned);
+        setAuthStage("ready");
       } else {
         setError(gRes.error || "Could not load owned servers.");
       }
@@ -66,10 +70,41 @@ export default function DashboardGuildSelectorPage() {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="h-28 rounded-xl bg-[#171D2E] border border-slate-800 animate-pulse" />
-            ))}
+          <div className="space-y-5">
+            <div className="rounded-xl bg-[#101421] border border-slate-800 p-4 flex flex-wrap items-center gap-4 text-xs font-mono">
+              <span className="inline-flex items-center gap-2 text-[#22D3EE]">
+                {authStage === "session" ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
+                )}
+                1. Checking OAuth2 Session
+              </span>
+              <span className="text-slate-700">→</span>
+              <span
+                className={`inline-flex items-center gap-2 ${
+                  authStage === "ownership"
+                    ? "text-[#8B5CF6]"
+                    : authStage === "ready"
+                      ? "text-[#22C55E]"
+                      : "text-[#94A3B8]"
+                }`}
+              >
+                {authStage === "ownership" ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : authStage === "ready" ? (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Lock className="w-3.5 h-3.5" />
+                )}
+                2. Verifying guild.owner === true
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="h-28 rounded-xl bg-[#171D2E] border border-slate-800 animate-pulse" />
+              ))}
+            </div>
           </div>
         ) : error ? (
           <motion.div

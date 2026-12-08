@@ -8,6 +8,7 @@ import { AuthUser, SecurityDashboardData, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { DashboardSkeleton } from "@/components/DashboardSkeleton";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
 
 const TOGGLES = [
   { key: "anti_nuke", label: "Anti-Nuke Engine" },
@@ -200,12 +201,69 @@ export default function GuildSecurityDashboardPage() {
           transition={{ duration: 0.3 }}
           className="space-y-6"
         >
+          {/* Real-Time SOC Telemetry Summary Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-xl bg-[#101421] border border-slate-800 p-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-mono uppercase text-[#94A3B8]">Active Modules</div>
+                <div className="text-xl font-bold text-[#F8FAFC] mt-1">
+                  {TOGGLES.filter((t) => Boolean(data.settings?.[t.key])).length} / {TOGGLES.length}
+                </div>
+              </div>
+              <svg viewBox="0 0 44 44" className="w-10 h-10 shrink-0">
+                <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(148,163,184,0.16)" strokeWidth="1.5" />
+                <circle cx="22" cy="22" r="9" fill="none" stroke="rgba(139,92,246,0.28)" strokeWidth="1" />
+                {Boolean(data.settings?.anti_nuke || data.settings?.anti_raid) && (
+                  <g className="animate-radar-spin" style={{ transformOrigin: "22px 22px" }}>
+                    <line x1="22" y1="22" x2="22" y2="4" stroke="#22D3EE" strokeWidth="1.5" />
+                  </g>
+                )}
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="2.5"
+                  fill={Boolean(data.settings?.anti_nuke || data.settings?.anti_raid) ? "#22C55E" : "#94A3B8"}
+                />
+              </svg>
+            </div>
+
+            <div className="rounded-xl bg-[#101421] border border-slate-800 p-4">
+              <div className="text-[11px] font-mono uppercase text-[#94A3B8]">Open Incidents</div>
+              <div className="text-xl font-bold text-[#F8FAFC] mt-1">
+                {(data.incidents || []).filter((i) => i.status !== "closed").length}
+              </div>
+              <div className="text-[11px] text-[#22D3EE] mt-0.5">
+                {(data.incidents || []).length} total recorded
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-[#101421] border border-slate-800 p-4">
+              <div className="text-[11px] font-mono uppercase text-[#94A3B8]">Response Policy</div>
+              <div className="text-xl font-bold text-[#8B5CF6] mt-1">
+                Level {Number(data.settings?.response_level ?? 3)}
+              </div>
+              <div className="text-[11px] text-[#94A3B8] mt-0.5">
+                {Boolean(data.settings?.auto_lockdown_enabled) ? "Auto-Lockdown Armed" : "Manual Lockdown"}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-[#101421] border border-slate-800 p-4">
+              <div className="text-[11px] font-mono uppercase text-[#94A3B8]">Staff Mod Cases</div>
+              <div className="text-xl font-bold text-[#F8FAFC] mt-1">
+                {(data.moderation_cases || []).length}
+              </div>
+              <div className="text-[11px] text-[#94A3B8] mt-0.5">Synced from SQLite</div>
+            </div>
+          </div>
+
           <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-5">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
                 Computed Protection Coverage
               </span>
-              <span className="text-sm font-bold text-[#F8FAFC]">{healthScore}%</span>
+              <span className="text-sm font-bold text-[#F8FAFC]">
+                <AnimatedNumber value={healthScore} suffix="%" />
+              </span>
             </div>
             <div className="w-full h-2.5 rounded-full bg-[#080A12] overflow-hidden border border-slate-800">
               <motion.div
