@@ -180,6 +180,8 @@ class DashboardServer:
         self.app.router.add_get("/api/guilds/{guild_id}/security/snapshots", self.handle_guild_snapshots)
         self.app.router.add_post("/api/guilds/{guild_id}/security/snapshots", self.handle_guild_snapshot_create)
         self.app.router.add_post("/api/guilds/{guild_id}/security/lockdown", self.handle_guild_lockdown)
+        self.app.router.add_get("/api/guilds/{guild_id}/security/allowlist", self.handle_guild_allowlist)
+        self.app.router.add_post("/api/guilds/{guild_id}/security/allowlist", self.handle_guild_allowlist_update)
         self.app.router.add_get("/dashboard/security", self.handle_security_dashboard_page)
 
     # =========================================================================
@@ -563,6 +565,62 @@ class DashboardServer:
         else:
             cnt, failed = await safe_lockdown_guild(guild, db, reason="KROVEX Web Dashboard Owner Lockdown")
         return web.json_response({"status": "ok", "action": action, "channels_updated": cnt, "failed": failed})
+
+    @require_auth
+    async def handle_guild_allowlist(self, request: web.Request) -> web.Response:
+        """Return per-guild phishing domain allowlist."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        db = getattr(self.bot, "db", None)
+        allowlist: List[str] = []
+        if db is not None:
+            row = await db.fetchone("SELECT phishing_allowlist FROM automod_settings WHERE guild_id = ?", (guild_id,))
+            if row and row.get("phishing_allowlist"):
+                import json as _json
+                try:
+                    allowlist = _json.loads(row["phishing_allowlist"]) or []
+                except Exception:
+                    allowlist = []
+        return web.json_response({"allowlist": allowlist})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_allowlist_update(self, request: web.Request) -> web.Response:
+        """Add or remove a domain from a guild's phishing allowlist."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+        try:
+            payload = await request.json()
+        except Exception:
+            return web.json_response({"error": "BadRequest"}, status=400)
+        action = str(payload.get("action", "")).lower().strip()
+        domain = str(payload.get("domain", "")).lower().strip().lstrip("https://").lstrip("http://").split("/")[0]
+        if action not in ("add", "remove") or not domain or "." not in domain:
+            return web.json_response({"error": "BadRequest", "message": "Provide valid action and domain"}, status=400)
+        import json as _json
+        await db.execute("INSERT OR IGNORE INTO automod_settings (guild_id) VALUES (?)", (guild_id,))
+        row = await db.fetchone("SELECT phishing_allowlist FROM automod_settings WHERE guild_id = ?", (guild_id,))
+        try:
+            allowlist = _json.loads((row or {}).get("phishing_allowlist") or "[]")
+        except Exception:
+            allowlist = []
+        if action == "add" and domain not in allowlist:
+            allowlist.append(domain)
+        elif action == "remove" and domain in allowlist:
+            allowlist.remove(domain)
+        await db.execute(
+            "UPDATE automod_settings SET phishing_allowlist = ? WHERE guild_id = ?",
+            (_json.dumps(allowlist), guild_id),
+        )
+        am_svc = self.bot.get_cog("AutoModService") if hasattr(self.bot, "get_cog") else None
+        if am_svc and hasattr(am_svc, "invalidate_guild_cache"):
+            am_svc.invalidate_guild_cache(guild_id)
+        return web.json_response({"status": "updated", "allowlist": allowlist})
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the Cyber Void auto-refreshing Security Dashboard HTML page."""

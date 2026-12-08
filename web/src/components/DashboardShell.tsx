@@ -5,8 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ShieldCheck,
+  ShieldAlert,
+  Radar,
+  Filter,
   AlertOctagon,
   Database,
+  Activity,
   ArrowLeft,
   Menu,
   X,
@@ -24,9 +28,13 @@ export function DashboardShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const navItems = [
-    { href: `/dashboard/${guildId}`, label: "Overview & Policies", icon: ShieldCheck },
+    { href: `/dashboard/${guildId}`, label: "Overview", icon: ShieldCheck },
+    { href: `/dashboard/${guildId}/antinuke`, label: "Anti-Nuke", icon: ShieldAlert },
+    { href: `/dashboard/${guildId}/antiraid`, label: "Anti-Raid", icon: Radar },
+    { href: `/dashboard/${guildId}/antispam`, label: "Anti-Spam & Phishing", icon: Filter },
     { href: `/dashboard/${guildId}/incidents`, label: "Incident Center", icon: AlertOctagon },
     { href: `/dashboard/${guildId}/integrity`, label: "Server Integrity", icon: Database },
+    { href: `/dashboard/${guildId}/activity`, label: "Staff Activity", icon: Activity },
   ];
 
   const navContent = (
@@ -38,7 +46,7 @@ export function DashboardShell({
         </span>
       </div>
 
-      <nav className="space-y-1.5 flex-1">
+      <nav className="space-y-1 flex-1">
         {navItems.map((item) => {
           const active = pathname === item.href;
           return (
@@ -52,8 +60,8 @@ export function DashboardShell({
                   : "text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#171D2E]/50 border-transparent"
               }`}
             >
-              <item.icon className={`w-4 h-4 ${active ? "text-[#22D3EE]" : ""}`} />
-              {item.label}
+              <item.icon className={`w-4 h-4 shrink-0 ${active ? "text-[#22D3EE]" : ""}`} />
+              <span className="truncate">{item.label}</span>
             </Link>
           );
         })}
@@ -70,10 +78,8 @@ export function DashboardShell({
 
   return (
     <div className="min-h-screen flex bg-[#080A12] cyber-grid">
-      {/* Desktop Sidebar */}
       <aside className="hidden lg:block shrink-0">{navContent}</aside>
 
-      {/* Mobile Drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-40 lg:hidden flex">
           <div className="relative z-10">{navContent}</div>
