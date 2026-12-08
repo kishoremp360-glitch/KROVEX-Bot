@@ -36,6 +36,16 @@ body {
   animation: floatSlow 9s ease-in-out infinite;
 }
 
+.cyber-card {
+  background: linear-gradient(180deg, rgba(23, 29, 46, 0.92) 0%, rgba(16, 20, 33, 0.96) 100%);
+  transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.cyber-card:hover {
+  border-color: rgba(139, 92, 246, 0.6);
+  box-shadow: 0 12px 32px -12px rgba(139, 92, 246, 0.25);
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

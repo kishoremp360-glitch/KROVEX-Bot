@@ -15,9 +15,11 @@ import {
   Zap,
   KeyRound,
   Activity,
+  ChevronDown,
 } from "lucide-react";
 import { API_BASE, INVITE_URL, apiFetch } from "@/lib/api";
 import { PublicNavbar } from "@/components/PublicNavbar";
+import { CyberCanvas } from "@/components/CyberCanvas";
 
 const RESPONSE_LEVELS = [
   {
@@ -57,9 +59,37 @@ const RESPONSE_LEVELS = [
   },
 ];
 
+const PILLARS = [
+  { step: "01", title: "Prevention", desc: "Least-privilege invites, Joingate quarantine, and permission escalation guards." },
+  { step: "02", title: "Detection", desc: "Audit-log target/recency correlation, 0–100 join risk score, and homoglyph scans." },
+  { step: "03", title: "Containment", desc: "Staged Response Levels 0–4, quarantine anti-bypass, and per-guild async locks." },
+  { step: "04", title: "Recovery", desc: "Overwrite-restoring unlockdown, 15m auto-unlock, and Vault encrypted snapshots." },
+  { step: "05", title: "Verification", desc: "SHA-256 integrity checks, live diff previews, and repeatable security test suites." },
+];
+
+const FAQS = [
+  {
+    q: "Why does KROVEX restrict the web dashboard to Server Owners only?",
+    a: "If a moderator or administrator account is compromised, an attacker must not be able to disable anti-nuke or whitelist themselves via the web dashboard. KROVEX verifies guild.owner === true via Discord OAuth2.",
+  },
+  {
+    q: "Does KROVEX require Discord Administrator permission?",
+    a: "No. KROVEX invites with least-privilege permissions (bitmask 1374690864374, Administrator = false). Just place KROVEX's role above member and moderator roles.",
+  },
+  {
+    q: "Will /security unlockdown break my read-only #rules or #announcements channels?",
+    a: "No. Before locking any channel, KROVEX backs up each channel's existing @everyone send_messages overwrite in SQLite and restores the exact prior state on unlockdown.",
+  },
+  {
+    q: "How are backups and structure snapshots protected?",
+    a: "Vault database backups use Fernet AES-128-CBC + HMAC-SHA256 encryption with SHA-256 verification and fail-closed startup recovery. Structure snapshots run delta checks every 6 hours.",
+  },
+];
+
 export default function HomePage() {
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [selectedLevel, setSelectedLevel] = useState<number>(3);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
     apiFetch<{ status: string }>("/health").then((res) => {
@@ -104,6 +134,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col relative cyber-grid bg-[#080A12]">
+      <CyberCanvas />
       <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
         <div className="animate-float-slow absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-[#8B5CF6]/15 blur-[120px]" />
         <div className="animate-float-slow absolute top-1/3 right-1/5 w-80 h-80 rounded-full bg-[#22D3EE]/12 blur-[120px]" />
@@ -117,7 +148,7 @@ export default function HomePage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#101421] border border-slate-800 text-xs mb-7"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#101421]/90 border border-slate-800 text-xs mb-7"
           >
             {apiOnline === null ? (
               <span className="text-[#94A3B8] inline-flex items-center gap-1.5">
@@ -141,7 +172,7 @@ export default function HomePage() {
             className="text-4xl sm:text-6xl font-extrabold tracking-tight text-[#F8FAFC] mb-6"
           >
             Enterprise Discord{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#8B5CF6] to-[#22D3EE]">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#8B5CF6] via-[#22D3EE] to-[#8B5CF6]">
               Security Platform
             </span>
           </motion.h1>
@@ -166,7 +197,7 @@ export default function HomePage() {
               href={INVITE_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold transition shadow-[0_0_24px_rgba(139,92,246,0.4)]"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold transition shadow-[0_0_24px_rgba(139,92,246,0.4)] hover:scale-[1.02]"
             >
               Add to Discord <ArrowRight className="w-4 h-4" />
             </a>
@@ -185,9 +216,29 @@ export default function HomePage() {
           </motion.div>
         </section>
 
+        {/* 5-Pillar Security Workflow */}
+        <section className="max-w-6xl mx-auto px-6 pb-14">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {PILLARS.map((p, idx) => (
+              <motion.div
+                key={p.step}
+                initial={{ opacity: 0, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.35, delay: idx * 0.06 }}
+                className="cyber-card rounded-xl border border-slate-800 p-4"
+              >
+                <div className="font-mono text-xs text-[#22D3EE] font-bold">{p.step}</div>
+                <div className="text-sm font-bold text-[#F8FAFC] mt-1">{p.title}</div>
+                <p className="text-xs text-[#94A3B8] mt-1.5 leading-relaxed">{p.desc}</p>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
         {/* Interactive Response Level Simulator */}
         <section className="max-w-5xl mx-auto px-6 pb-14">
-          <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-6 sm:p-8">
+          <div className="cyber-card rounded-xl border border-slate-800 p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
               <div>
                 <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#22D3EE] uppercase tracking-wider">
@@ -204,7 +255,7 @@ export default function HomePage() {
                     onClick={() => setSelectedLevel(r.lvl)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                       selectedLevel === r.lvl
-                        ? "bg-[#8B5CF6] border-[#8B5CF6] text-white"
+                        ? "bg-[#8B5CF6] border-[#8B5CF6] text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]"
                         : "bg-[#101421] border-slate-700 text-[#94A3B8] hover:text-[#F8FAFC]"
                     }`}
                   >
@@ -239,7 +290,7 @@ export default function HomePage() {
         </section>
 
         {/* Verified Feature Cards */}
-        <section className="max-w-6xl mx-auto px-6 pb-20 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <section className="max-w-6xl mx-auto px-6 pb-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {features.map((f, i) => (
             <motion.div
               key={f.title}
@@ -248,7 +299,7 @@ export default function HomePage() {
               viewport={{ once: true }}
               transition={{ duration: 0.35, delay: i * 0.05 }}
               whileHover={{ y: -3 }}
-              className="rounded-xl bg-[#171D2E] border border-slate-800 p-6 hover:border-[#8B5CF6]/60 transition"
+              className="cyber-card rounded-xl border border-slate-800 p-6"
             >
               <div className="w-10 h-10 rounded-lg bg-[#8B5CF6]/15 border border-[#8B5CF6]/30 flex items-center justify-center mb-4">
                 <f.icon className="w-5 h-5 text-[#22D3EE]" />
@@ -257,6 +308,51 @@ export default function HomePage() {
               <p className="text-sm text-[#94A3B8] leading-relaxed">{f.desc}</p>
             </motion.div>
           ))}
+        </section>
+
+        {/* Interactive FAQ Accordion */}
+        <section className="max-w-4xl mx-auto px-6 pb-20">
+          <h2 className="text-2xl font-bold text-[#F8FAFC] text-center mb-6">
+            Security Architecture FAQ
+          </h2>
+          <div className="space-y-3">
+            {FAQS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={item.q}
+                  className="rounded-xl bg-[#171D2E] border border-slate-800 overflow-hidden"
+                >
+                  <button
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="w-full px-5 py-4 flex items-center justify-between text-left text-sm font-semibold text-[#F8FAFC] hover:text-[#22D3EE] transition cursor-pointer"
+                  >
+                    <span>{item.q}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                        isOpen ? "rotate-180 text-[#8B5CF6]" : ""
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        <p className="px-5 pb-4 text-sm text-[#94A3B8] leading-relaxed">
+                          {item.a}
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
         </section>
       </main>
 
