@@ -352,10 +352,22 @@ class DeathBot(commands.AutoShardedBot):
         try:
             from bot.dashboard.server import DashboardServer
 
+            # On Render/HF, hand over the single public $PORT from temporary health server to DashboardServer
+            cloud_runner = getattr(self, "_cloud_health_runner", None)
+            bind_port = int(os.environ.get("PORT", os.environ.get("SPACE_PORT", str(self.config.dashboard_port))))
+            if cloud_runner is not None:
+                try:
+                    await cloud_runner.cleanup()
+                    self._cloud_health_runner = None
+                except Exception as cleanup_err:
+                    logger.debug("Could not release temporary cloud health port: %s", cleanup_err)
+            else:
+                bind_port = self.config.dashboard_port
+
             self.dashboard_server = DashboardServer(
                 bot=self,
                 host=self.config.dashboard_host,
-                port=self.config.dashboard_port,
+                port=bind_port,
             )
             success = await self.dashboard_server.start()
             if not success:

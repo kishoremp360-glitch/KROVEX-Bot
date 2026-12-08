@@ -77,6 +77,7 @@ async def main() -> int:
 
     # Step 3: Instantiate bot
     bot = DeathBot(config=config)
+    bot._cloud_health_runner = health_runner  # Allow DashboardServer to take over $PORT when enabled
 
     # Step 4: Handle process signals for graceful shutdown
     loop = asyncio.get_running_loop()

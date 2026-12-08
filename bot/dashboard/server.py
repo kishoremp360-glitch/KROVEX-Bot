@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+import os
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from aiohttp import web
@@ -42,7 +43,13 @@ ALLOWED_ORIGINS = {
 async def cors_middleware(request: web.Request, handler: Callable) -> web.StreamResponse:
     """Handle Cross-Origin Resource Sharing (CORS) and preflight requests for Vercel."""
     origin = request.headers.get("Origin", "")
-    is_allowed = origin in ALLOWED_ORIGINS or origin.endswith(".vercel.app") or origin.endswith("krovex.bot")
+    frontend_url = os.getenv("DASHBOARD_FRONTEND_URL", "").strip().rstrip("/")
+    is_allowed = (
+        origin in ALLOWED_ORIGINS
+        or origin.endswith(".vercel.app")
+        or origin.endswith("krovex.bot")
+        or (bool(frontend_url) and origin == frontend_url)
+    )
 
     if request.method == "OPTIONS":
         resp = web.Response(status=204)
@@ -487,12 +494,13 @@ setInterval(loadSec, 10000);
             if hasattr(self.bot, "config") and hasattr(self.bot.config, "is_production")
             else False
         )
+        samesite_policy = "None" if secure_cookie else "Lax"
         response.set_cookie(
             name=SESSION_COOKIE_NAME,
             value=session_id,
             max_age=86400,
             httponly=True,
-            samesite="Lax",
+            samesite=samesite_policy,
             secure=secure_cookie,
             path="/",
         )
