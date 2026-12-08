@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { AuthUser, apiFetch } from "@/lib/api";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -14,6 +15,7 @@ import {
   Settings,
   Layers,
   ArrowLeft,
+  LogOut,
   Menu,
   X,
   Lock,
@@ -27,7 +29,18 @@ export function DashboardShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  async function handleLogout() {
+    const me = await apiFetch<AuthUser>("/api/auth/me");
+    const csrf = me.data?.csrf_token;
+    await apiFetch("/logout", {
+      method: "POST",
+      headers: csrf ? { "X-CSRF-Token": csrf } : {},
+    });
+    router.push("/");
+  }
 
   const navItems = [
     { href: `/dashboard/${guildId}`, label: "Overview", icon: ShieldCheck },
@@ -71,12 +84,20 @@ export function DashboardShell({
         })}
       </nav>
 
-      <Link
-        href="/dashboard"
-        className="mt-4 flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#94A3B8] hover:text-[#F8FAFC] border border-slate-800 hover:border-slate-700"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" /> Switch Server
-      </Link>
+      <div className="mt-4 space-y-2">
+        <Link
+          href="/dashboard"
+          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#94A3B8] hover:text-[#F8FAFC] border border-slate-800 hover:border-slate-700"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Switch Server
+        </Link>
+        <button
+          onClick={handleLogout}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#EF4444] hover:bg-[#EF4444]/10 border border-slate-800 cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" /> Logout
+        </button>
+      </div>
     </div>
   );
 

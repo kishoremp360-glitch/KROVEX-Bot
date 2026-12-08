@@ -25,6 +25,11 @@ export interface GuildSummary {
 
 export interface SecurityDashboardData {
   guild_id: number;
+  diagnostics?: {
+    bot_present: boolean;
+    missing_perms: string[];
+    bot_top_role_pos: number;
+  };
   settings: Record<string, any>;
   trusted_users: Array<Record<string, any>>;
   incidents: Array<Record<string, any>>;

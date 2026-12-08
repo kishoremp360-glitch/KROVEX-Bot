@@ -201,6 +201,20 @@ export default function GuildSecurityDashboardPage() {
                 className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#22C55E]"
               />
             </div>
+            {data.diagnostics && (
+              <div className="mt-4 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[#94A3B8]">
+                  Bot Role Position: <strong className="text-[#F8FAFC] font-mono">{data.diagnostics.bot_top_role_pos}</strong>
+                </span>
+                {data.diagnostics.missing_perms.length === 0 ? (
+                  <span className="text-[#22C55E] font-medium">All recommended security permissions granted</span>
+                ) : (
+                  <span className="text-[#F59E0B]">
+                    Missing: {data.diagnostics.missing_perms.join(", ")}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

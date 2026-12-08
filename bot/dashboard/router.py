@@ -123,6 +123,14 @@ class DashboardAPI:
                 ) or []
             except Exception:
                 pass
+        guild = self.bot.get_guild(guild_id) if hasattr(self.bot, "get_guild") else None
+        diagnostics: Dict[str, Any] = {"bot_present": guild is not None, "missing_perms": [], "bot_top_role_pos": 0}
+        if guild is not None and getattr(guild, "me", None) is not None:
+            perms = getattr(guild.me, "guild_permissions", None)
+            if perms is not None:
+                needed = ("view_audit_log", "manage_roles", "manage_channels", "manage_messages", "moderate_members", "kick_members", "ban_members", "manage_webhooks")
+                diagnostics["missing_perms"] = [p for p in needed if not getattr(perms, p, False)]
+            diagnostics["bot_top_role_pos"] = int(getattr(getattr(guild.me, "top_role", None), "position", 0))
         return {
             "guild_id": int(guild_id),
             "theme": {
@@ -131,6 +139,7 @@ class DashboardAPI:
                 "success": "#22C55E",
                 "error": "#EF4444",
             },
+            "diagnostics": diagnostics,
             "settings": settings,
             "trusted_users": trusted_users,
             "incidents": incidents,
