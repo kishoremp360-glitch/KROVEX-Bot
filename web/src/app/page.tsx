@@ -159,91 +159,107 @@ export default function HomePage() {
       <PublicNavbar />
 
       <main className="flex-1">
-        {/* Clean Editorial Hero */}
-        <section className="max-w-6xl mx-auto px-6 pt-16 pb-12 sm:pt-24 sm:pb-16">
-          <div className="max-w-3xl">
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#101421] border border-slate-800 text-xs text-[#94A3B8] mb-6"
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  apiOnline === null
-                    ? "bg-[#22D3EE] animate-pulse"
-                    : apiOnline
-                      ? "bg-[#22C55E]"
-                      : "bg-[#F59E0B]"
-                }`}
-              />
-              {apiOnline === null
-                ? "Checking Render API..."
-                : apiOnline
-                  ? "API Online • krovex-bot.onrender.com"
-                  : `API Waking (${API_BASE})`}
-            </motion.div>
+        {/* Split-Pane Above-the-Fold Hero + Interactive Console */}
+        <section className="max-w-7xl mx-auto px-6 pt-12 pb-14 lg:pt-16 lg:pb-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            <div className="lg:col-span-5 lg:pt-4">
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#101421] border border-slate-800 text-xs text-[#94A3B8] mb-5"
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    apiOnline === null
+                      ? "bg-[#22D3EE] animate-pulse"
+                      : apiOnline
+                        ? "bg-[#22C55E]"
+                        : "bg-[#F59E0B]"
+                  }`}
+                />
+                {apiOnline === null
+                  ? "Checking Render API..."
+                  : apiOnline
+                    ? "API Online • krovex-bot.onrender.com"
+                    : `API Waking (${API_BASE})`}
+              </motion.div>
 
-            <motion.h1
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-              className="text-4xl sm:text-5xl lg:text-[56px] font-semibold tracking-tight text-[#F8FAFC] leading-[1.08]"
-            >
-              Discord server security, built for server owners.
-            </motion.h1>
+              <motion.h1
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+                className="text-3xl sm:text-4xl xl:text-[44px] font-semibold tracking-tight text-[#F8FAFC] leading-[1.1]"
+              >
+                Discord server security, built for server owners.
+              </motion.h1>
 
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.11, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-5 text-[#94A3B8] text-base sm:text-lg leading-relaxed max-w-2xl"
-            >
-              Audit-log correlated Anti-Nuke, 0–100 composite Anti-Raid scoring, and Fernet-encrypted Vault recovery.
-              Managed through a strict <span className="text-[#F8FAFC]">guild.owner</span> console without
-              granting Discord Administrator.
-            </motion.p>
+              <motion.p
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.11, ease: [0.16, 1, 0.3, 1] }}
+                className="mt-4 text-[#94A3B8] text-sm sm:text-base leading-relaxed"
+              >
+                Audit-log correlated Anti-Nuke, 0–100 composite Anti-Raid scoring, and Fernet-encrypted Vault recovery.
+                Managed strictly by the verified <span className="text-[#F8FAFC]">guild.owner</span> without granting
+                Discord Administrator.
+              </motion.p>
 
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.17, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-8 flex flex-wrap items-center gap-3"
-            >
-              <MagneticButton>
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.17, ease: [0.16, 1, 0.3, 1] }}
+                className="mt-7 flex flex-wrap items-center gap-2.5"
+              >
+                <MagneticButton>
+                  <Link
+                    href="/owner"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] hover:-translate-y-0.5 text-white text-sm font-medium transition"
+                  >
+                    Owner Portal <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </MagneticButton>
+                <MagneticButton>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#101421] border border-slate-700/90 hover:border-slate-500 hover:-translate-y-0.5 text-[#F8FAFC] text-sm font-medium transition"
+                  >
+                    Dashboard
+                  </Link>
+                </MagneticButton>
                 <a
                   href={INVITE_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] hover:-translate-y-0.5 text-white text-sm font-medium transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 text-sm text-[#94A3B8] hover:text-[#F8FAFC] transition"
                 >
-                  Add to Discord <ArrowRight className="w-4 h-4" />
+                  Add to Discord
                 </a>
-              </MagneticButton>
-              <MagneticButton>
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#101421] border border-slate-700/90 hover:border-slate-500 hover:-translate-y-0.5 text-[#F8FAFC] text-sm font-medium transition"
-                >
-                  Open Owner Dashboard
-                </Link>
-              </MagneticButton>
-              <Link
-                href="/docs"
-                className="inline-flex items-center gap-1.5 px-3 py-2.5 text-sm text-[#94A3B8] hover:text-[#F8FAFC] transition"
-              >
-                Read Documentation
-              </Link>
-            </motion.div>
-          </div>
+              </motion.div>
 
-          {/* Authentic Interactive Console Preview */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-14 rounded-xl border border-slate-800/90 bg-[#0D111C] shadow-2xl overflow-hidden"
-          >
+              <div className="mt-8 pt-5 border-t border-slate-800/80 grid grid-cols-3 gap-3 text-xs">
+                <div>
+                  <div className="font-mono text-[#22C55E]">guild.owner</div>
+                  <div className="text-[#94A3B8] mt-0.5">Owner-Only OAuth2</div>
+                </div>
+                <div>
+                  <div className="font-mono text-[#22D3EE]">Admin = false</div>
+                  <div className="text-[#94A3B8] mt-0.5">Least-Privilege</div>
+                </div>
+                <div>
+                  <div className="font-mono text-[#8B5CF6]">AES-128-CBC</div>
+                  <div className="text-[#94A3B8] mt-0.5">Vault Recovery</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Authentic Interactive Console Preview */}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-7 rounded-xl border border-slate-800/90 bg-[#0D111C] shadow-2xl overflow-hidden"
+            >
             {/* Window Header & Tabs */}
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-800/80 bg-[#101421]">
               <div className="flex items-center gap-2 text-xs text-[#94A3B8] font-mono">
@@ -480,91 +496,97 @@ export default function HomePage() {
               </AnimatePresence>
             </div>
           </motion.div>
+          </div>
         </section>
 
         {/* Interactive Function, Permission & Command Builder */}
-        <section className="max-w-6xl mx-auto px-6 pb-16">
+        <section className="max-w-7xl mx-auto px-6 pb-14">
           <InviteCommandBuilder />
         </section>
 
-        {/* Clean Hairline Architecture Matrix (No Card Soup) */}
-        <section className="max-w-6xl mx-auto px-6 py-16 border-t border-slate-800/70">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#F8FAFC]">
-                Verified Security Architecture
-              </h2>
-              <p className="text-sm text-[#94A3B8] mt-1.5">
-                Every capability documented here is backed by implemented bot modules and test suites.
-              </p>
-            </div>
-            <Link
-              href="/features"
-              className="text-sm text-[#22D3EE] hover:underline inline-flex items-center gap-1 shrink-0"
-            >
-              Full specifications <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border-t border-l border-slate-800/80">
-            {CAPABILITIES.map((cap, idx) => (
-              <motion.div
-                key={cap.title}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.4, delay: idx * 0.05, ease: [0.16, 1, 0.3, 1] }}
-                className="border-r border-b border-slate-800/80"
-              >
-                <SpotlightCard className="p-6 h-full rounded-none border-0 bg-[#080A12] hover:bg-[#0D111C] transition-colors">
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <cap.icon className="w-4 h-4 text-[#8B5CF6]" />
-                    <span className="text-[11px] font-mono text-[#94A3B8]">{cap.meta}</span>
-                  </div>
-                  <h3 className="text-base font-semibold text-[#F8FAFC] mb-2">{cap.title}</h3>
-                  <p className="text-sm text-[#94A3B8] leading-relaxed">{cap.desc}</p>
-                </SpotlightCard>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        {/* Clean FAQ */}
-        <section className="max-w-4xl mx-auto px-6 py-16">
-          <h2 className="text-2xl font-semibold text-[#F8FAFC] mb-8">Frequently Asked Questions</h2>
-          <div className="divide-y divide-slate-800/80 border-y border-slate-800/80">
-            {FAQS.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div key={item.q}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full py-4 flex items-center justify-between gap-4 text-left"
-                  >
-                    <span className="text-sm font-medium text-[#F8FAFC]">{item.q}</span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-[#94A3B8] shrink-0 transition-transform duration-200 ${
-                        isOpen ? "rotate-180 text-[#F8FAFC]" : ""
-                      }`}
-                    />
-                  </button>
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.18 }}
-                        className="overflow-hidden"
-                      >
-                        <p className="pb-4 text-sm text-[#94A3B8] leading-relaxed">{item.a}</p>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+        {/* Asymmetric 2-Column Architecture + Sticky FAQ Split */}
+        <section className="max-w-7xl mx-auto px-6 py-14 border-t border-slate-800/70">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            {/* Left 7 cols: Verified Security Architecture */}
+            <div className="lg:col-span-7">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+                <div>
+                  <h2 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+                    Verified Security Architecture
+                  </h2>
+                  <p className="text-xs text-[#94A3B8] mt-1">
+                    Backed by implemented bot modules and repeatable test suites.
+                  </p>
                 </div>
-              );
-            })}
+                <Link
+                  href="/features"
+                  className="text-xs text-[#22D3EE] hover:underline inline-flex items-center gap-1 shrink-0"
+                >
+                  Full specifications <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 border-t border-l border-slate-800/80">
+                {CAPABILITIES.map((cap, idx) => (
+                  <motion.div
+                    key={cap.title}
+                    initial={{ opacity: 0, y: 10 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.15 }}
+                    transition={{ duration: 0.35, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
+                    className="border-r border-b border-slate-800/80"
+                  >
+                    <SpotlightCard className="p-5 h-full rounded-none border-0 bg-[#080A12] hover:bg-[#0D111C] transition-colors">
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <cap.icon className="w-4 h-4 text-[#8B5CF6]" />
+                        <span className="text-[11px] font-mono text-[#94A3B8]">{cap.meta}</span>
+                      </div>
+                      <h3 className="text-sm font-semibold text-[#F8FAFC] mb-1.5">{cap.title}</h3>
+                      <p className="text-xs text-[#94A3B8] leading-relaxed">{cap.desc}</p>
+                    </SpotlightCard>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right 5 cols: Sticky FAQ */}
+            <div className="lg:col-span-5 lg:sticky lg:top-20">
+              <h2 className="text-2xl font-semibold text-[#F8FAFC] mb-6">Frequently Asked Questions</h2>
+              <div className="divide-y divide-slate-800/80 border-y border-slate-800/80">
+                {FAQS.map((item, idx) => {
+                  const isOpen = openFaq === idx;
+                  return (
+                    <div key={item.q}>
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaq(isOpen ? null : idx)}
+                        className="w-full py-3.5 flex items-center justify-between gap-4 text-left"
+                      >
+                        <span className="text-sm font-medium text-[#F8FAFC]">{item.q}</span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#94A3B8] shrink-0 transition-transform duration-200 ${
+                            isOpen ? "rotate-180 text-[#F8FAFC]" : ""
+                          }`}
+                        />
+                      </button>
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.18 }}
+                            className="overflow-hidden"
+                          >
+                            <p className="pb-3.5 text-xs text-[#94A3B8] leading-relaxed">{item.a}</p>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
       </main>
