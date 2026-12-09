@@ -104,10 +104,10 @@ export default function CommandsPage() {
             </p>
           </div>
           <Link
-            href="/owner"
+            href="/features"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition shrink-0"
           >
-            <Lock className="w-3.5 h-3.5" /> Configure Permissions in Owner Portal <ArrowRight className="w-3.5 h-3.5" />
+            <Lock className="w-3.5 h-3.5" /> Activate &amp; Set Permissions <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 

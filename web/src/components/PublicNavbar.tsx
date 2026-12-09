@@ -12,9 +12,9 @@ const LINKS = [
   { href: "/", label: "Home" },
   { href: "/features", label: "Features" },
   { href: "/commands", label: "Commands" },
-  { href: "/owner", label: "Owner Portal" },
   { href: "/docs", label: "Docs" },
   { href: "/support", label: "Support" },
+  { href: "/owner", label: "Bot Owner" },
 ];
 
 export function PublicNavbar() {
@@ -76,7 +76,7 @@ export function PublicNavbar() {
             href="/dashboard"
             className="px-3.5 py-1.5 rounded-md bg-[#F8FAFC] hover:bg-slate-200 text-[#080A12] font-medium transition"
           >
-            Owner Dashboard
+            Server Dashboard
           </Link>
           <button
             type="button"

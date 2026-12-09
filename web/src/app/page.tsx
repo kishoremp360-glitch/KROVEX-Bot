@@ -113,28 +113,28 @@ export default function HomePage() {
           >
             <MagneticButton>
               <Link
-                href="/owner"
+                href="/features"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] hover:-translate-y-0.5 text-white text-sm font-semibold transition"
               >
-                <Lock className="w-4 h-4" /> Owner Portal <ArrowRight className="w-4 h-4" />
+                <Sliders className="w-4 h-4" /> Explore Features <ArrowRight className="w-4 h-4" />
               </Link>
             </MagneticButton>
             <MagneticButton>
-              <a
-                href={INVITE_URL}
-                target="_blank"
-                rel="noreferrer"
+              <Link
+                href="/dashboard"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#101421] border border-slate-700 hover:border-[#22D3EE] hover:-translate-y-0.5 text-[#F8FAFC] text-sm font-semibold transition"
               >
-                Invite KROVEX
-              </a>
+                <Lock className="w-4 h-4 text-[#22D3EE]" /> Server Dashboard
+              </Link>
             </MagneticButton>
-            <Link
-              href="/commands"
+            <a
+              href={INVITE_URL}
+              target="_blank"
+              rel="noreferrer"
               className="inline-flex items-center px-4 py-3 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition"
             >
-              Commands Directory →
-            </Link>
+              Invite KROVEX →
+            </a>
           </motion.div>
         </section>
 
@@ -191,18 +191,18 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Quick Redirect Strip to Owner, Commands & Dashboard */}
+        {/* Quick Redirect Strip to Features, Commands & Server Dashboard */}
         <section className="max-w-6xl mx-auto px-6 py-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Link
-              href="/owner"
+              href="/features"
               className="rounded-xl border border-slate-800 bg-[#101421] hover:border-[#8B5CF6] p-5 transition flex items-center justify-between gap-3"
             >
               <div>
                 <div className="text-sm font-semibold text-[#F8FAFC] flex items-center gap-2">
-                  <Sliders className="w-4 h-4 text-[#8B5CF6]" /> Owner Portal
+                  <Sliders className="w-4 h-4 text-[#8B5CF6]" /> Feature Pages
                 </div>
-                <div className="text-xs text-[#94A3B8] mt-1">All-in-one permission &amp; module builder</div>
+                <div className="text-xs text-[#94A3B8] mt-1">Activate modules &amp; set server permissions</div>
               </div>
               <ArrowRight className="w-4 h-4 text-[#94A3B8]" />
             </Link>
@@ -226,9 +226,9 @@ export default function HomePage() {
             >
               <div>
                 <div className="text-sm font-semibold text-[#F8FAFC] flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-[#22C55E]" /> SOC Dashboard
+                  <Shield className="w-4 h-4 text-[#22C55E]" /> Server Dashboard
                 </div>
-                <div className="text-xs text-[#94A3B8] mt-1">Live Server Owner security console</div>
+                <div className="text-xs text-[#94A3B8] mt-1">For Server Owners (guild.owner === true)</div>
               </div>
               <ArrowRight className="w-4 h-4 text-[#94A3B8]" />
             </Link>
@@ -283,10 +283,10 @@ export default function HomePage() {
           <div className="flex items-center gap-5">
             <Link href="/features" className="hover:text-[#F8FAFC]">Features</Link>
             <Link href="/commands" className="hover:text-[#F8FAFC]">Commands</Link>
-            <Link href="/owner" className="hover:text-[#F8FAFC]">Owner Portal</Link>
             <Link href="/docs" className="hover:text-[#F8FAFC]">Docs</Link>
             <Link href="/support" className="hover:text-[#F8FAFC]">Support</Link>
-            <Link href="/dashboard" className="hover:text-[#22D3EE]">Dashboard</Link>
+            <Link href="/dashboard" className="hover:text-[#22D3EE]">Server Dashboard</Link>
+            <Link href="/owner" className="hover:text-[#8B5CF6]">Bot Owner</Link>
           </div>
         </div>
       </footer>

@@ -5,6 +5,8 @@ export const API_BASE = (
 export const DISCORD_CLIENT_ID =
   process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID || "1570428426974662718";
 
+export const BOT_OWNER_ID = process.env.NEXT_PUBLIC_BOT_OWNER_ID || "";
+
 // Least-privilege permission bitmask (1374690864374, no Administrator)
 export const INVITE_URL = `https://discord.com/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&permissions=1374690864374&scope=bot%20applications.commands`;
 

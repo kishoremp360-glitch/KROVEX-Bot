@@ -31,10 +31,10 @@ export default function FeaturesPage() {
               All Commands <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
-              href="/owner"
+              href="/dashboard"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-xs font-semibold text-white transition"
             >
-              <Lock className="w-3.5 h-3.5" /> Owner Portal
+              <Lock className="w-3.5 h-3.5" /> Server Dashboard
             </Link>
           </div>
         </div>
