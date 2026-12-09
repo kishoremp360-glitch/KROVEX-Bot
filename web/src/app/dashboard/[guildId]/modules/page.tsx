@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Layers, Ticket, TrendingUp, Coins, ShoppingBag, Gamepad2 } from "lucide-react";
+import { motion } from "framer-motion";
+import { Layers, Ticket, TrendingUp, Coins, ShoppingBag, Gamepad2, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
+import { DashboardSkeleton } from "@/components/DashboardSkeleton";
 
 export default function AllInOneModulesPage() {
   const { guildId } = useParams<{ guildId: string }>();
@@ -26,41 +28,93 @@ export default function AllInOneModulesPage() {
   }, [load]);
 
   const cards = [
-    { key: "tickets", label: "Tickets", icon: Ticket },
-    { key: "leveling", label: "Leveling", icon: TrendingUp },
-    { key: "economy", label: "Economy", icon: Coins },
-    { key: "shop", label: "Shop", icon: ShoppingBag },
-    { key: "minigames", label: "Minigames", icon: Gamepad2 },
+    { key: "tickets", label: "Tickets", icon: Ticket, desc: "Support panel & open ticket telemetry" },
+    { key: "leveling", label: "Leveling", icon: TrendingUp, desc: "Member XP & rank progression state" },
+    { key: "economy", label: "Economy", icon: Coins, desc: "Server currency & ledger summary" },
+    { key: "shop", label: "Shop", icon: ShoppingBag, desc: "Configured store items & prices" },
+    { key: "minigames", label: "Minigames", icon: Gamepad2, desc: "Interactive minigame activity" },
   ];
 
   return (
     <DashboardShell guildId={guildId}>
-      <div className="flex items-center gap-3 border-b border-slate-800 pb-5 mb-6">
-        <Layers className="w-6 h-6 text-[#22D3EE]" />
-        <h1 className="text-xl font-bold text-[#F8FAFC]">All-in-One Server Modules</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-6">
+        <div className="flex items-center gap-3">
+          <Layers className="w-6 h-6 text-[#22D3EE]" />
+          <div>
+            <h1 className="text-xl font-bold text-[#F8FAFC]">All-in-One Server Modules</h1>
+            <p className="text-xs text-[#94A3B8]">
+              Isolated multipurpose subsystems running alongside KROVEX Security
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={load}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#171D2E] border border-slate-700 text-xs text-[#F8FAFC] hover:border-[#22D3EE] cursor-pointer transition"
+        >
+          <RefreshCw className="w-3.5 h-3.5" /> Refresh
+        </button>
       </div>
 
-      {err && <div className="mb-4 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 text-sm text-[#EF4444]">{err}</div>}
+      {err && (
+        <div className="mb-4 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 text-sm text-[#EF4444]">
+          {err}
+        </div>
+      )}
 
       {!data ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-40 rounded-xl bg-[#171D2E] border border-slate-800 animate-pulse" />
-          ))}
-        </div>
+        <DashboardSkeleton rows={4} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {cards.map((c) => (
-            <div key={c.key} className="rounded-xl bg-[#171D2E] border border-slate-800 p-5">
-              <div className="flex items-center gap-2.5 mb-3">
-                <c.icon className="w-5 h-5 text-[#8B5CF6]" />
-                <h2 className="text-base font-bold text-[#F8FAFC]">{c.label}</h2>
-              </div>
-              <pre className="text-xs text-[#94A3B8] bg-[#101421] border border-slate-800 rounded-lg p-3 max-h-56 overflow-auto">
-                {JSON.stringify(data[c.key] || {}, null, 2)}
-              </pre>
-            </div>
-          ))}
+          {cards.map((c, idx) => {
+            const mod = data[c.key] || {};
+            const entries = Object.entries(mod);
+            return (
+              <motion.div
+                key={c.key}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: idx * 0.04 }}
+                className="rounded-xl bg-[#171D2E] border border-slate-800 p-5 space-y-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-lg bg-[#101421] border border-slate-800 flex items-center justify-center text-[#8B5CF6]">
+                      <c.icon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold text-[#F8FAFC]">{c.label}</h2>
+                      <p className="text-[11px] text-[#94A3B8]">{c.desc}</p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#101421] text-[#22D3EE]">
+                    {entries.length} fields
+                  </span>
+                </div>
+
+                {entries.length === 0 ? (
+                  <div className="rounded-lg bg-[#101421] border border-slate-800/80 p-3 text-xs text-[#94A3B8]">
+                    No module telemetry recorded for this server yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {entries.slice(0, 6).map(([k, v]) => (
+                      <div
+                        key={k}
+                        className="rounded-lg bg-[#101421] border border-slate-800/80 px-3 py-2"
+                      >
+                        <div className="text-[10px] font-mono uppercase text-[#94A3B8] truncate">
+                          {k.replace(/_/g, " ")}
+                        </div>
+                        <div className="text-xs font-semibold text-[#F8FAFC] mt-0.5 truncate">
+                          {typeof v === "object" ? JSON.stringify(v) : String(v)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            );
+          })}
         </div>
       )}
     </DashboardShell>
