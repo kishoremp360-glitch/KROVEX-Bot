@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 logger = get_logger("death_bot.cogs.admin.setup")
-BRAND_COLOR = 0x9D4EDD
+BRAND_COLOR = 0x2B2D31
 
 
 class WizardCancelView(discord.ui.View):

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 logger = get_logger("death_bot.cogs.booster")
-BRAND_COLOR = 0x9D4EDD
+BRAND_COLOR = 0x2B2D31
 HEX_REGEX = re.compile(r"^#?([0-9a-fA-F]{6})$")
 
 

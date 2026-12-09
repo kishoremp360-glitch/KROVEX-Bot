@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 logger = get_logger("death_bot.cogs.ownervc.staff_panel")
-BRAND_COLOR = 0x9D4EDD
+BRAND_COLOR = 0x2B2D31
 
 
 class ConfirmBulkActionView(discord.ui.View):

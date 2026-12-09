@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 logger = get_logger("death_bot.cogs.shop")
-BRAND_COLOR = 0x9D4EDD
+BRAND_COLOR = 0x2B2D31
 
 
 class ShopCog(commands.GroupCog, group_name="shop"):

@@ -8,7 +8,7 @@ import discord
 
 from bot.utils.embeds import EmbedBuilder
 
-BRAND_COLOR = 0x9D4EDD
+BRAND_COLOR = 0x2B2D31
 
 
 def build_progress_bar(current: int, total: int, length: int = 16) -> str:

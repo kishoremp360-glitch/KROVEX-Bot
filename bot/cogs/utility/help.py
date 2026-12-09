@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 
-BRAND_COLOR = 0x9D4EDD  # Neon Purple
+BRAND_COLOR = 0x2B2D31
 DIVIDER = "──────────────────────────────────────────────"
 
 CATEGORY_METADATA: Dict[str, Tuple[str, str, str]] = {

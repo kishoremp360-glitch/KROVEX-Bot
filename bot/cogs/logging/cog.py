@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 logger = get_logger("death_bot.cogs.logging")
-BRAND_COLOR = 0x9D4EDD
+BRAND_COLOR = 0x2B2D31
 
 CATEGORY_MAP = {
     "mod": "mod_log_channel",

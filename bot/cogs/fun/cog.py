@@ -17,7 +17,7 @@ from bot.utils.emojis import KrovexEmoji
 if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
-BRAND_COLOR = 0x9D4EDD
+BRAND_COLOR = 0x2B2D31
 
 
 class Fun(commands.Cog, name="Fun & Entertainment"):

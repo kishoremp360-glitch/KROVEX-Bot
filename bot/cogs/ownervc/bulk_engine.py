@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 logger = get_logger("death_bot.ownervc.bulk_engine")
-BRAND_COLOR = 0x9D4EDD  # Neon purple
+BRAND_COLOR = 0x2B2D31
 ACCENT_COLOR = 0xD946EF  # Magenta
 
 

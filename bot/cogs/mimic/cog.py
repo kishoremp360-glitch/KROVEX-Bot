@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 logger = get_logger("death_bot.cogs.mimic")
-BRAND_COLOR = 0x9D4EDD
+BRAND_COLOR = 0x2B2D31
 MAX_IMAGE_SIZE = 8 * 1024 * 1024  # 8 MB
 VALID_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 HEX_COLOR_REGEX = re.compile(r"^#?([0-9a-fA-F]{6})$")

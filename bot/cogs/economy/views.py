@@ -6,7 +6,7 @@ import discord
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 
-BRAND_COLOR = 0x9D4EDD
+BRAND_COLOR = 0x2B2D31
 
 
 class TransferConfirmView(discord.ui.View):

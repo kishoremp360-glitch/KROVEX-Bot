@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
-BRAND = 0x9D4EDD
+BRAND = 0x2B2D31
 
 FILTER_COLUMNS = {
     "bad_words": "bad_words_enabled",
