@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -9,27 +9,32 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  ExternalLink,
   Lock,
   LogIn,
   Power,
-  Shield,
+  Save,
+  ShieldAlert,
+  Sliders,
   Terminal,
-  AlertTriangle,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import {
   API_BASE,
   AuthUser,
-  DISCORD_CLIENT_ID,
   GuildSummary,
   SecurityDashboardData,
   apiFetch,
 } from "@/lib/api";
-import {
-  ALL_DISCORD_PERMISSIONS,
-  FEATURES_DATA,
-  type FeatureSpec,
-} from "@/lib/featuresData";
+import { FEATURES_DATA, type FeatureSpec } from "@/lib/featuresData";
+
+const PUNISHMENT_LEVELS = [
+  { lvl: 0, label: "Level 0 — Monitor Only (Log event, no punishment)" },
+  { lvl: 1, label: "Level 1 — Alert Moderators (Send alert embed)" },
+  { lvl: 2, label: "Level 2 — Safe Containment (Timeout instead of ban/kick)" },
+  { lvl: 3, label: "Level 3 — Configured Punishment (Quarantine / Kick / Ban)" },
+  { lvl: 4, label: "Level 4 — Emergency Lockdown (Contain + Lock channels)" },
+];
 
 export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -38,13 +43,30 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
   const [authLoading, setAuthLoading] = useState(true);
 
   const [guildSecurity, setGuildSecurity] = useState<SecurityDashboardData | null>(null);
+  const [formSettings, setFormSettings] = useState<Record<string, any>>({
+    response_level: 3,
+    anti_nuke: true,
+    anti_bot: true,
+    anti_webhook: true,
+    mass_ban_threshold: 3,
+    mass_kick_threshold: 3,
+    channel_del_threshold: 3,
+    role_del_threshold: 3,
+    time_window_seconds: 15,
+    anti_raid: true,
+    auto_lockdown_enabled: true,
+    join_rate_max: 5,
+    join_rate_seconds: 10,
+    account_age_threshold_hours: 24,
+    anti_phishing: true,
+    anti_spam: true,
+  });
+
+  const [allowlist, setAllowlist] = useState<string[]>([]);
+  const [domainInput, setDomainInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
-
-  const [selectedPerms, setSelectedPerms] = useState<string[]>(() =>
-    feature.permissions.map((p) => p.key)
-  );
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
   useEffect(() => {
@@ -70,11 +92,19 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
     const res = await apiFetch<SecurityDashboardData>(`/api/guilds/${gid}/security`);
     if (res.ok && res.data) {
       setGuildSecurity(res.data);
+      if (res.data.settings) {
+        setFormSettings((prev) => ({ ...prev, ...res.data!.settings }));
+      }
       setErrMsg(null);
     } else {
       setGuildSecurity(null);
     }
-  }, []);
+
+    if (feature.slug === "automod") {
+      const al = await apiFetch<{ allowlist: string[] }>(`/api/guilds/${gid}/security/allowlist`);
+      if (al.ok && al.data) setAllowlist(al.data.allowlist || []);
+    }
+  }, [feature.slug]);
 
   useEffect(() => {
     if (selectedGuildId) {
@@ -86,46 +116,92 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
     feature.settingKey && guildSecurity?.settings?.[feature.settingKey]
   );
 
-  async function toggleFeatureActivation(enable: boolean) {
-    if (!selectedGuildId || !feature.settingKey) return;
+  async function saveSettingsPatch(patch: Record<string, any>, message: string) {
+    if (!selectedGuildId) return;
     setSaving(true);
     setStatusMsg(null);
     setErrMsg(null);
     const res = await apiFetch(`/api/guilds/${selectedGuildId}/security/settings`, {
       method: "POST",
       headers: user?.csrf_token ? { "X-CSRF-Token": user.csrf_token } : {},
-      body: JSON.stringify({ [feature.settingKey]: enable }),
+      body: JSON.stringify(patch),
     });
     setSaving(false);
     if (res.ok) {
-      setStatusMsg(`${feature.name} ${enable ? "activated" : "paused"} for server ${selectedGuildId}.`);
+      setStatusMsg(message);
       await loadGuildState(selectedGuildId);
     } else {
-      setErrMsg(res.error || "Unable to update feature state. Make sure KROVEX is in this server.");
+      setErrMsg(res.error || "Unable to save settings. Make sure KROVEX is in this server.");
     }
   }
 
-  const togglePerm = (key: string) => {
-    setSelectedPerms((prev) =>
-      prev.includes(key) ? prev.filter((p) => p !== key) : [...prev, key]
+  async function handleFeatureSettingsSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (feature.slug === "antinuke") {
+      await saveSettingsPatch(
+        {
+          response_level: Number(formSettings.response_level ?? 3),
+          anti_nuke: Boolean(formSettings.anti_nuke),
+          anti_bot: Boolean(formSettings.anti_bot),
+          anti_webhook: Boolean(formSettings.anti_webhook),
+          mass_ban_threshold: Number(formSettings.mass_ban_threshold ?? 3),
+          mass_kick_threshold: Number(formSettings.mass_kick_threshold ?? 3),
+          channel_del_threshold: Number(formSettings.channel_del_threshold ?? 3),
+          role_del_threshold: Number(formSettings.role_del_threshold ?? 3),
+          time_window_seconds: Number(formSettings.time_window_seconds ?? 15),
+        },
+        "Anti-Nuke punishment level & thresholds saved."
+      );
+    } else if (feature.slug === "antiraid") {
+      await saveSettingsPatch(
+        {
+          response_level: Number(formSettings.response_level ?? 3),
+          anti_raid: Boolean(formSettings.anti_raid),
+          auto_lockdown_enabled: Boolean(formSettings.auto_lockdown_enabled),
+          join_rate_max: Number(formSettings.join_rate_max ?? 5),
+          join_rate_seconds: Number(formSettings.join_rate_seconds ?? 10),
+          account_age_threshold_hours: Number(formSettings.account_age_threshold_hours ?? 24),
+        },
+        "Anti-Raid thresholds & lockdown punishment saved."
+      );
+    } else if (feature.slug === "automod") {
+      await saveSettingsPatch(
+        {
+          response_level: Number(formSettings.response_level ?? 3),
+          anti_phishing: Boolean(formSettings.anti_phishing),
+          anti_spam: Boolean(formSettings.anti_spam),
+        },
+        "AutoMod & Anti-Phishing settings saved."
+      );
+    }
+  }
+
+  async function mutateAllowlist(action: "add" | "remove", domain: string) {
+    if (!selectedGuildId || !domain.trim()) return;
+    const res = await apiFetch<{ allowlist: string[] }>(
+      `/api/guilds/${selectedGuildId}/security/allowlist`,
+      {
+        method: "POST",
+        headers: user?.csrf_token ? { "X-CSRF-Token": user.csrf_token } : {},
+        body: JSON.stringify({ action, domain: domain.trim() }),
+      }
     );
-  };
-
-  const bitmask = useMemo(() => {
-    return ALL_DISCORD_PERMISSIONS.reduce((acc, p) => {
-      if (!selectedPerms.includes(p.key)) return acc;
-      return acc + Math.pow(2, p.bit);
-    }, 0);
-  }, [selectedPerms]);
-
-  const guildQuery = selectedGuildId ? `&guild_id=${selectedGuildId}` : "";
-  const oauthInviteUrl = `https://discord.com/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&permissions=${bitmask}&scope=bot%20applications.commands${guildQuery}`;
+    if (res.ok && res.data) {
+      setAllowlist(res.data.allowlist || []);
+      setDomainInput("");
+      setStatusMsg(`Domain allowlist updated.`);
+    } else {
+      setErrMsg(res.error || "Could not update domain allowlist.");
+    }
+  }
 
   const copyValue = (val: string) => {
     navigator.clipboard?.writeText(val);
     setCopiedText(val);
     window.setTimeout(() => setCopiedText(null), 1400);
   };
+
+  const hasConfigurableSettings = ["antinuke", "antiraid", "automod"].includes(feature.slug);
 
   return (
     <div className="max-w-6xl w-full mx-auto px-6 py-10 space-y-10">
@@ -152,31 +228,28 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
             <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">{feature.longDesc}</p>
           </div>
 
-          <div className="flex flex-wrap gap-2 shrink-0">
-            {selectedGuildId && (
-              <Link
-                href={`/dashboard/${selectedGuildId}${feature.dashboardSubpath}`}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#101421] border border-slate-700 hover:border-[#22D3EE] text-xs font-semibold text-[#F8FAFC] transition"
-              >
-                Open Module Console <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            )}
-          </div>
+          {selectedGuildId && (
+            <Link
+              href={`/dashboard/${selectedGuildId}${feature.dashboardSubpath}`}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#101421] border border-slate-700 hover:border-[#22D3EE] text-xs font-semibold text-[#F8FAFC] transition shrink-0"
+            >
+              Open Full Module Console <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          )}
         </motion.div>
       </div>
 
-      {/* Main 2-Column Workspace: Owner Activation + Permission Setup */}
+      {/* Main 2-Column Workspace: Owner Activation + Feature Settings & Punishments */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left 6 cols: Server Owner Activation & Highlights */}
-        <div className="lg:col-span-6 space-y-6">
-          {/* Owner Activation Panel */}
+        {/* Left 5 cols: Server Owner Activation + Highlights */}
+        <div className="lg:col-span-5 space-y-6">
           <div className="rounded-xl border border-slate-800 bg-[#0D111C] p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#22D3EE]">
-                <Power className="w-4 h-4" /> Activate Feature (Server Owner Only)
+                <Power className="w-4 h-4" /> Activate Feature
               </div>
               <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-[#8B5CF6]/15 border border-[#8B5CF6]/40 text-[#C4B5FD]">
-                <Lock className="w-2.5 h-2.5" /> guild.owner === true
+                <Lock className="w-2.5 h-2.5" /> Server Owner Only
               </span>
             </div>
 
@@ -185,8 +258,9 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
             ) : !user ? (
               <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 space-y-3">
                 <p className="text-xs text-[#94A3B8] leading-relaxed">
-                  Sign in with Discord to verify you are the Server Owner, select your server, and activate{" "}
-                  <strong className="text-[#F8FAFC]">{feature.name}</strong> directly from this page.
+                  Sign in with Discord as the Server Owner to activate{" "}
+                  <strong className="text-[#F8FAFC]">{feature.name}</strong> and configure punishments
+                  for your server.
                 </p>
                 <a
                   href={`${API_BASE}/login`}
@@ -222,22 +296,25 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                 {feature.settingKey ? (
                   <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="text-xs font-semibold text-[#F8FAFC]">
-                        Live Feature Status
-                      </div>
+                      <div className="text-xs font-semibold text-[#F8FAFC]">Module Status</div>
                       <div className="text-[11px] text-[#94A3B8] mt-0.5">
                         {guildSecurity
                           ? isFeatureActive
                             ? "Active on this server"
-                            : "Currently disabled on this server"
-                          : "Connect KROVEX to this server to toggle live"}
+                            : "Currently disabled"
+                          : "Invite KROVEX to this server to toggle"}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         disabled={saving || !guildSecurity}
-                        onClick={() => toggleFeatureActivation(true)}
+                        onClick={() =>
+                          saveSettingsPatch(
+                            { [feature.settingKey!]: true },
+                            `${feature.name} activated.`
+                          )
+                        }
                         className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-40 cursor-pointer ${
                           isFeatureActive
                             ? "bg-[#22C55E]/20 border border-[#22C55E] text-[#22C55E]"
@@ -250,7 +327,12 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                         <button
                           type="button"
                           disabled={saving}
-                          onClick={() => toggleFeatureActivation(false)}
+                          onClick={() =>
+                            saveSettingsPatch(
+                              { [feature.settingKey!]: false },
+                              `${feature.name} paused.`
+                            )
+                          }
                           className="px-3 py-1.5 rounded-lg bg-[#080A12] border border-slate-700 text-xs text-[#94A3B8] hover:text-[#EF4444] cursor-pointer"
                         >
                           Pause
@@ -261,13 +343,13 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                 ) : (
                   <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="text-xs text-[#94A3B8]">
-                      Authorize permissions on the right and open this module in your Owner Dashboard.
+                      Manage this module in your server&apos;s Owner Dashboard.
                     </div>
                     <Link
                       href={`/dashboard/${selectedGuildId}${feature.dashboardSubpath}`}
                       className="px-3.5 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition"
                     >
-                      Configure in Dashboard →
+                      Open Module →
                     </Link>
                   </div>
                 )}
@@ -286,7 +368,6 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
             )}
           </div>
 
-          {/* Highlights */}
           <div className="rounded-xl border border-slate-800 bg-[#0D111C] p-6 space-y-3">
             <h2 className="text-sm font-semibold text-[#F8FAFC]">Included Capabilities</h2>
             <ul className="space-y-2 text-xs sm:text-sm text-[#94A3B8]">
@@ -300,106 +381,305 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
           </div>
         </div>
 
-        {/* Right 6 cols: Set Discord Permissions for this Feature */}
-        <div className="lg:col-span-6 space-y-6">
-          <div className="rounded-xl border border-slate-800 bg-[#0D111C] p-6 space-y-4">
+        {/* Right 7 cols: Feature Setting Details & Punishment Policy */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="rounded-xl border border-slate-800 bg-[#0D111C] p-6 space-y-5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#8B5CF6]">
-                <Shield className="w-4 h-4" /> Set Discord Permissions
+                <ShieldAlert className="w-4 h-4" /> Feature Settings &amp; Punishments
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedPerms(feature.permissions.map((p) => p.key))}
-                className="text-[11px] text-[#22D3EE] hover:underline"
-              >
-                Reset to Recommended
-              </button>
+              <span className="text-[11px] text-[#94A3B8]">
+                Saved directly to your server&apos;s security policy
+              </span>
             </div>
 
-            <div className="max-h-[290px] overflow-y-auto pr-1 space-y-1.5">
-              {ALL_DISCORD_PERMISSIONS.map((perm) => {
-                const checked = selectedPerms.includes(perm.key);
-                const isRecommended = feature.permissions.some((fp) => fp.key === perm.key);
-                const isAdmin = perm.key === "administrator";
-                return (
-                  <label
-                    key={perm.key}
-                    className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition ${
-                      isAdmin && checked
-                        ? "bg-[#EF4444]/10 border-[#EF4444]/50"
-                        : checked
-                          ? "bg-[#101421] border-slate-700"
-                          : "bg-[#080A12] border-slate-800/70 hover:border-slate-800"
-                    }`}
+            {hasConfigurableSettings ? (
+              <form onSubmit={handleFeatureSettingsSubmit} className="space-y-5">
+                {/* Punishment / Containment Level Selector */}
+                <div>
+                  <label className="block text-xs font-medium text-[#F8FAFC] mb-1.5">
+                    Punishment / Response Policy (Levels 0–4)
+                  </label>
+                  <select
+                    value={Number(formSettings.response_level ?? 3)}
+                    onChange={(e) =>
+                      setFormSettings({ ...formSettings, response_level: Number(e.target.value) })
+                    }
+                    className="w-full rounded-lg bg-[#101421] border border-slate-700 px-3 py-2.5 text-xs text-[#F8FAFC] focus:outline-none focus:border-[#8B5CF6]"
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => togglePerm(perm.key)}
-                      className="mt-0.5 accent-[#8B5CF6] cursor-pointer"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-[#F8FAFC]">
-                          {perm.label}{" "}
-                          {isRecommended && (
-                            <span className="text-[10px] font-mono text-[#22D3EE] ml-1">
-                              Recommended
+                    {PUNISHMENT_LEVELS.map((p) => (
+                      <option key={p.lvl} value={p.lvl}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Anti-Nuke Specific Thresholds */}
+                {feature.slug === "antinuke" && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {[
+                        { key: "anti_nuke", label: "Anti-Nuke Core" },
+                        { key: "anti_bot", label: "Rogue Bot Guard" },
+                        { key: "anti_webhook", label: "Webhook Guard" },
+                      ].map((t) => (
+                        <label
+                          key={t.key}
+                          className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer text-xs text-[#F8FAFC]"
+                        >
+                          <span>{t.label}</span>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formSettings[t.key])}
+                            onChange={(e) =>
+                              setFormSettings({ ...formSettings, [t.key]: e.target.checked })
+                            }
+                            className="accent-[#8B5CF6] w-4 h-4"
+                          />
+                        </label>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {[
+                        { key: "mass_ban_threshold", label: "Mass Ban Limit (1–20)", min: 1, max: 20 },
+                        { key: "mass_kick_threshold", label: "Mass Kick Limit (1–20)", min: 1, max: 20 },
+                        { key: "channel_del_threshold", label: "Channel Delete Limit (1–20)", min: 1, max: 20 },
+                        { key: "role_del_threshold", label: "Role Delete Limit (1–20)", min: 1, max: 20 },
+                        { key: "time_window_seconds", label: "Window (5–120s)", min: 5, max: 120 },
+                      ].map((f) => (
+                        <div key={f.key}>
+                          <label className="block text-[11px] text-[#94A3B8] mb-1">{f.label}</label>
+                          <input
+                            type="number"
+                            min={f.min}
+                            max={f.max}
+                            value={Number(formSettings[f.key] ?? f.min)}
+                            onChange={(e) =>
+                              setFormSettings({ ...formSettings, [f.key]: Number(e.target.value) })
+                            }
+                            className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-xs text-[#F8FAFC]"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {/* Anti-Raid Specific Thresholds */}
+                {feature.slug === "antiraid" && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer text-xs text-[#F8FAFC]">
+                        <span>Anti-Raid Join Detection</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formSettings.anti_raid)}
+                          onChange={(e) =>
+                            setFormSettings({ ...formSettings, anti_raid: e.target.checked })
+                          }
+                          className="accent-[#8B5CF6] w-4 h-4"
+                        />
+                      </label>
+                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer text-xs text-[#F8FAFC]">
+                        <span>Auto-Lockdown (15m auto-unlock)</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formSettings.auto_lockdown_enabled)}
+                          onChange={(e) =>
+                            setFormSettings({
+                              ...formSettings,
+                              auto_lockdown_enabled: e.target.checked,
+                            })
+                          }
+                          className="accent-[#8B5CF6] w-4 h-4"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] text-[#94A3B8] mb-1">
+                          Max Joins in Burst (2–50)
+                        </label>
+                        <input
+                          type="number"
+                          min={2}
+                          max={50}
+                          value={Number(formSettings.join_rate_max ?? 5)}
+                          onChange={(e) =>
+                            setFormSettings({
+                              ...formSettings,
+                              join_rate_max: Number(e.target.value),
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-xs text-[#F8FAFC]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-[#94A3B8] mb-1">
+                          Burst Window (5–120s)
+                        </label>
+                        <input
+                          type="number"
+                          min={5}
+                          max={120}
+                          value={Number(formSettings.join_rate_seconds ?? 10)}
+                          onChange={(e) =>
+                            setFormSettings({
+                              ...formSettings,
+                              join_rate_seconds: Number(e.target.value),
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-xs text-[#F8FAFC]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-[#94A3B8] mb-1">
+                          Min Account Age (Hours)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={720}
+                          value={Number(formSettings.account_age_threshold_hours ?? 24)}
+                          onChange={(e) =>
+                            setFormSettings({
+                              ...formSettings,
+                              account_age_threshold_hours: Number(e.target.value),
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-xs text-[#F8FAFC]"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* Automod & Phishing Specific Settings */}
+                {feature.slug === "automod" && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer text-xs text-[#F8FAFC]">
+                        <span>Zero-Day Anti-Phishing &amp; Homoglyphs</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formSettings.anti_phishing)}
+                          onChange={(e) =>
+                            setFormSettings({ ...formSettings, anti_phishing: e.target.checked })
+                          }
+                          className="accent-[#8B5CF6] w-4 h-4"
+                        />
+                      </label>
+                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer text-xs text-[#F8FAFC]">
+                        <span>Anti-Spam &amp; Mention Flood</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formSettings.anti_spam)}
+                          onChange={(e) =>
+                            setFormSettings({ ...formSettings, anti_spam: e.target.checked })
+                          }
+                          className="accent-[#8B5CF6] w-4 h-4"
+                        />
+                      </label>
+                    </div>
+
+                    {selectedGuildId && (
+                      <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 space-y-3">
+                        <div className="text-xs font-medium text-[#F8FAFC]">
+                          Domain Allowlist (Exempted from Link Filtering)
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            value={domainInput}
+                            onChange={(e) => setDomainInput(e.target.value)}
+                            placeholder="e.g. partner-site.org"
+                            className="flex-1 px-3 py-2 rounded-lg bg-[#080A12] border border-slate-700 text-xs text-[#F8FAFC]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => mutateAllowlist("add", domainInput)}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-xs font-semibold text-white cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" /> Add
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {allowlist.map((d) => (
+                            <span
+                              key={d}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#080A12] border border-slate-800 text-xs font-mono text-[#F8FAFC]"
+                            >
+                              {d}
+                              <button
+                                type="button"
+                                onClick={() => mutateAllowlist("remove", d)}
+                                className="text-[#EF4444] hover:text-red-300 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </span>
+                          ))}
+                          {allowlist.length === 0 && (
+                            <span className="text-[11px] text-[#94A3B8]">
+                              No custom allowlisted domains.
                             </span>
                           )}
-                        </span>
-                        <span className="text-[10px] font-mono text-slate-500">bit {perm.bit}</span>
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[#94A3B8]">{perm.note}</div>
-                    </div>
-                  </label>
-                );
-              })}
-            </div>
+                    )}
+                  </>
+                )}
 
-            <div className="rounded-lg bg-[#080A12] border border-slate-800 p-4 space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[#94A3B8]">Computed Permission Bitmask</span>
-                <code className="font-mono text-[#22D3EE]">{bitmask}</code>
-              </div>
-              {selectedPerms.includes("administrator") && (
-                <div className="flex items-center gap-1.5 text-[11px] text-[#F59E0B]">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  Administrator is optional — KROVEX runs securely without it.
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={oauthInviteUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition"
-                >
-                  Apply Permissions in Discord <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => copyValue(oauthInviteUrl)}
-                  className="inline-flex items-center gap-1 px-3 py-2.5 rounded-lg bg-[#171D2E] border border-slate-700 text-xs text-[#F8FAFC] hover:border-slate-500 transition"
-                >
-                  {copiedText === oauthInviteUrl ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-[#22C55E]" /> Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" /> Copy URL
-                    </>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <button
+                    type="submit"
+                    disabled={saving || !user || !selectedGuildId}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition disabled:opacity-40 cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" />
+                    {saving ? "Saving..." : "Save Punishments & Settings"}
+                  </button>
+                  {!user && (
+                    <span className="text-[11px] text-[#94A3B8]">
+                      Login as Server Owner on the left to save live settings.
+                    </span>
                   )}
-                </button>
+                </div>
+              </form>
+            ) : (
+              <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#F8FAFC]">
+                  <Sliders className="w-4 h-4 text-[#22D3EE]" /> Module Configuration &amp; Controls
+                </div>
+                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                  Configure {feature.name} settings, logs, and module parameters inside your server&apos;s
+                  Owner Dashboard or via the Discord commands below.
+                </p>
+                {selectedGuildId ? (
+                  <Link
+                    href={`/dashboard/${selectedGuildId}${feature.dashboardSubpath}`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition"
+                  >
+                    Open {feature.name} Settings <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                ) : (
+                  <a
+                    href={`${API_BASE}/login`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#171D2E] border border-slate-700 hover:border-[#22D3EE] text-[#F8FAFC] text-xs font-semibold transition"
+                  >
+                    <LogIn className="w-3.5 h-3.5" /> Login as Server Owner to Configure
+                  </a>
+                )}
               </div>
-            </div>
+            )}
           </div>
 
           {/* Commands for this Feature */}
           <div className="rounded-xl border border-slate-800 bg-[#0D111C] p-6 space-y-3">
             <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#22C55E]">
-              <Terminal className="w-4 h-4" /> Commands to Run in Discord
+              <Terminal className="w-4 h-4" /> Commands for {feature.name}
             </div>
             <div className="divide-y divide-slate-800/80 border border-slate-800 rounded-lg bg-[#080A12]">
               {feature.commands.map((c) => (

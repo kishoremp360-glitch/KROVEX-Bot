@@ -68,7 +68,7 @@ export default function FeaturesPage() {
                   </div>
 
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#22D3EE] group-hover:translate-x-1 transition-transform">
-                    Activate &amp; Set Permissions <ArrowRight className="w-3.5 h-3.5" />
+                    Configure Settings &amp; Punishments <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </SpotlightCard>
               </Link>
