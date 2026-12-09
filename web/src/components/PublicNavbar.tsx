@@ -24,7 +24,7 @@ export function PublicNavbar() {
   const scaleX = useSpring(scrollYProgress, { stiffness: 240, damping: 32, restDelta: 0.001 });
 
   return (
-    <header className="border-b border-slate-800/80 bg-[#080A12]/90 backdrop-blur-md sticky top-0 z-30">
+    <header className="border-b border-white/[0.05] bg-[#090000]/85 backdrop-blur-xl sticky top-0 z-30">
       <motion.div
         style={{ scaleX }}
         className="h-[1.5px] origin-left bg-gradient-to-r from-[#8B5CF6] to-[#22D3EE]"
@@ -53,7 +53,7 @@ export function PublicNavbar() {
                     <motion.span
                       layoutId="nav-active-pill"
                       transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-md bg-slate-800/80 border border-slate-700/60 -z-10"
+                      className="absolute inset-0 rounded-md bg-white/[0.06] border border-white/10 -z-10"
                     />
                   )}
                   {l.label}
@@ -74,7 +74,7 @@ export function PublicNavbar() {
           </a>
           <Link
             href="/dashboard"
-            className="px-3.5 py-1.5 rounded-md bg-[#F8FAFC] hover:bg-slate-200 text-[#080A12] font-medium transition"
+            className="px-3.5 py-1.5 rounded-md bg-[#dc2626] hover:bg-[#ef4444] text-white font-medium transition"
           >
             Server Dashboard
           </Link>

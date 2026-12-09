@@ -14,7 +14,7 @@ export function KrovexEmblemReveal({ size = 24 }: { size?: number }) {
     >
       <motion.path
         d="M16 3L27 7.5V15.5C27 22.4 22.3 27.9 16 29.5C9.7 27.9 5 22.4 5 15.5V7.5L16 3Z"
-        stroke="#8B5CF6"
+        stroke="#ef4444"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
