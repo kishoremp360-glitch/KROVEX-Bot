@@ -43,12 +43,19 @@ export function PublicNavbar() {
                 <Link
                   key={l.href}
                   href={l.href}
-                  className={`px-3 py-1.5 rounded-md transition-colors ${
+                  className={`relative px-3 py-1.5 rounded-md transition-colors z-10 ${
                     active
-                      ? "text-[#F8FAFC] bg-slate-800/70 font-medium"
+                      ? "text-[#F8FAFC] font-medium"
                       : "text-[#94A3B8] hover:text-[#F8FAFC]"
                   }`}
                 >
+                  {active && (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                      className="absolute inset-0 rounded-md bg-slate-800/80 border border-slate-700/60 -z-10"
+                    />
+                  )}
                   {l.label}
                 </Link>
               );

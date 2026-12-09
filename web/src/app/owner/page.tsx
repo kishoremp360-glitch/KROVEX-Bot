@@ -15,6 +15,7 @@ import {
 import { API_BASE, AuthUser, GuildSummary, apiFetch } from "@/lib/api";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { InviteCommandBuilder } from "@/components/InviteCommandBuilder";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 const OWNER_CHECKLIST = [
   {
@@ -163,15 +164,16 @@ export default function OwnerPortalPage() {
         <section className="space-y-5">
           <h2 className="text-xl font-semibold text-[#F8FAFC]">Owner Deployment Checklist</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-l border-slate-800/80">
-            {OWNER_CHECKLIST.map((item) => (
-              <div
+            {OWNER_CHECKLIST.map((item, idx) => (
+              <ScrollReveal
                 key={item.step}
+                delay={idx * 0.05}
                 className="p-5 border-r border-b border-slate-800/80 bg-[#0D111C]"
               >
                 <div className="text-xs font-mono text-[#22D3EE] mb-2">{item.step}</div>
                 <h3 className="text-sm font-semibold text-[#F8FAFC] mb-1.5">{item.title}</h3>
                 <p className="text-xs text-[#94A3B8] leading-relaxed">{item.desc}</p>
-              </div>
+              </ScrollReveal>
             ))}
           </div>
         </section>

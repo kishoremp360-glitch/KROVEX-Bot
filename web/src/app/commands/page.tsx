@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Check, Copy, Search, Terminal, ArrowRight, Lock } from "lucide-react";
 import { PublicNavbar } from "@/components/PublicNavbar";
 
@@ -121,12 +121,19 @@ export default function CommandsPage() {
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCat(cat)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                  className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition z-10 ${
                     active
-                      ? "bg-[#8B5CF6] text-white"
+                      ? "text-white"
                       : "bg-[#101421] border border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
                   }`}
                 >
+                  {active && (
+                    <motion.span
+                      layoutId="commands-cat-pill"
+                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                      className="absolute inset-0 rounded-lg bg-[#8B5CF6] -z-10"
+                    />
+                  )}
                   {cat}
                 </button>
               );
@@ -147,14 +154,17 @@ export default function CommandsPage() {
 
         {/* Commands List */}
         <div className="rounded-xl border border-slate-800 bg-[#0D111C] divide-y divide-slate-800/80 overflow-hidden">
-          {filtered.map((item) => (
-            <motion.div
-              key={item.cmd}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.15 }}
-              className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#101421]/60 transition-colors"
-            >
+          <AnimatePresence initial={false}>
+            {filtered.map((item) => (
+              <motion.div
+                key={item.cmd}
+                layout
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#101421]/60 transition-colors"
+              >
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <code className="text-xs sm:text-sm font-mono text-[#22D3EE]">{item.cmd}</code>
@@ -181,7 +191,8 @@ export default function CommandsPage() {
                 )}
               </button>
             </motion.div>
-          ))}
+            ))}
+          </AnimatePresence>
           {filtered.length === 0 && (
             <div className="p-8 text-center text-sm text-[#94A3B8]">
               No commands match &quot;{query}&quot;.
