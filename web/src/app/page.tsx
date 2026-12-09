@@ -4,70 +4,36 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Shield,
-  Terminal,
-  Sliders,
-  Lock,
   ArrowRight,
   ChevronDown,
+  Lock,
   Sparkles,
+  Shield,
+  Sliders,
+  Terminal,
 } from "lucide-react";
 import { API_BASE, INVITE_URL, apiFetch } from "@/lib/api";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { SpotlightCard } from "@/components/SpotlightCard";
 import { MagneticButton } from "@/components/MagneticButton";
-
-const PAGE_DIRECTORY = [
-  {
-    icon: Shield,
-    href: "/features",
-    tag: "11 Modules",
-    title: "Security & Multipurpose Features",
-    desc: "Explore Unbypassable Anti-Nuke, Composite Anti-Raid, Automod, Moderation, Logging, Music V2, Tickets, Giveaways, Economy, and Vault.",
-    cta: "Explore Features",
-  },
-  {
-    icon: Terminal,
-    href: "/commands",
-    tag: "30+ Commands",
-    title: "Commands Directory",
-    desc: "Search and copy slash & prefix commands across Security, Moderation, Vault & Logs, Music, Community, and Economy.",
-    cta: "Browse Commands",
-  },
-  {
-    icon: Sliders,
-    href: "/owner",
-    tag: "guild.owner === true",
-    title: "Owner Portal & Permission Builder",
-    desc: "Select which bot functions to run, customize exact Discord permissions (no Admin required), and generate your OAuth2 invite link.",
-    cta: "Open Owner Portal",
-  },
-  {
-    icon: Lock,
-    href: "/dashboard",
-    tag: "Owner-Only SOC",
-    title: "Server Security Dashboard",
-    desc: "Verify Discord Server Ownership via OAuth2 to manage live Anti-Nuke thresholds, incident timelines, and structure snapshots.",
-    cta: "Open Dashboard",
-  },
-];
+import { FEATURES_DATA } from "@/lib/featuresData";
 
 const FAQS = [
   {
-    q: "Who can use the KROVEX Web Dashboard & Owner Portal?",
+    q: "Who can activate features and use the KROVEX Web Dashboard?",
     a: "Only the verified Discord Server Owner (guild.owner === true). Administrators and moderators are strictly blocked from accessing or modifying security policies on the web.",
   },
   {
     q: "Does KROVEX require Discord Administrator permission?",
-    a: "No. KROVEX invites with least-privilege permissions (bitmask 1374690864374, Administrator = false). Just place KROVEX's role above member and moderator roles.",
+    a: "No. Every feature page computes a least-privilege Discord OAuth2 permission bitmask (Administrator = false). Just place KROVEX's role above member and moderator roles.",
   },
   {
     q: "Will /security unlockdown break my #rules or #announcements channels?",
     a: "No. KROVEX snapshots each channel's existing @everyone send_messages overwrite in SQLite before locking and restores the exact prior state on unlockdown.",
   },
   {
-    q: "Can I choose which permissions and functions KROVEX uses?",
-    a: "Yes. Visit the Owner Portal (/owner) to select your modules, customize Discord permissions, and generate your exact OAuth2 invite link.",
+    q: "How do I activate a feature and set permissions for my server?",
+    a: "Click any feature below to open its dedicated page, sign in with Discord (Server Owner only), select your server, activate the module, and apply the permissions to Discord.",
   },
 ];
 
@@ -86,8 +52,8 @@ export default function HomePage() {
       <PublicNavbar />
 
       <main className="flex-1">
-        {/* Clean Centered Hero */}
-        <section className="max-w-5xl mx-auto px-6 pt-16 pb-12 sm:pt-24 sm:pb-14 text-center">
+        {/* Hero */}
+        <section className="max-w-5xl mx-auto px-6 pt-16 pb-12 sm:pt-22 sm:pb-14 text-center">
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -95,7 +61,7 @@ export default function HomePage() {
             className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#101421] border border-slate-800 text-xs text-[#94A3B8] mb-6"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#8B5CF6]" />
-            <span>KROVEX Security V3 • Multipurpose &amp; Owner-Only</span>
+            <span>KROVEX Security V3 • Owner-Only Control Plane</span>
             <span className="text-slate-700">|</span>
             <span
               className={`inline-flex items-center gap-1.5 ${
@@ -135,8 +101,8 @@ export default function HomePage() {
             transition={{ duration: 0.42, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
             className="mt-5 text-[#94A3B8] text-base sm:text-lg max-w-2xl mx-auto leading-relaxed"
           >
-            Unbypassable Anti-Nuke, Automod, Moderation, Detailed Logging, High Quality Music, Tickets,
-            Giveaways, and Economy—managed strictly by the Discord Server Owner.
+            Pick any feature below to open its dedicated page—activate it for your server, set exact Discord
+            permissions, and copy commands. Strictly for Discord Server Owners.
           </motion.p>
 
           <motion.div
@@ -146,63 +112,126 @@ export default function HomePage() {
             className="mt-8 flex flex-wrap items-center justify-center gap-3.5"
           >
             <MagneticButton>
+              <Link
+                href="/owner"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] hover:-translate-y-0.5 text-white text-sm font-semibold transition"
+              >
+                <Lock className="w-4 h-4" /> Owner Portal <ArrowRight className="w-4 h-4" />
+              </Link>
+            </MagneticButton>
+            <MagneticButton>
               <a
                 href={INVITE_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] hover:-translate-y-0.5 text-white text-sm font-semibold transition"
-              >
-                Invite KROVEX <ArrowRight className="w-4 h-4" />
-              </a>
-            </MagneticButton>
-            <MagneticButton>
-              <Link
-                href="/owner"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#101421] border border-slate-700 hover:border-[#22D3EE] hover:-translate-y-0.5 text-[#F8FAFC] text-sm font-semibold transition"
               >
-                <Lock className="w-4 h-4 text-[#22D3EE]" /> Owner Portal
-              </Link>
+                Invite KROVEX
+              </a>
             </MagneticButton>
             <Link
               href="/commands"
               className="inline-flex items-center px-4 py-3 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition"
             >
-              Browse Commands →
+              Commands Directory →
             </Link>
           </motion.div>
         </section>
 
-        {/* Dedicated Page Directory Cards */}
+        {/* Separate Pages for Each Feature */}
         <section className="max-w-6xl mx-auto px-6 py-10">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {PAGE_DIRECTORY.map((item, idx) => (
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC]">
+                Choose a Feature Page
+              </h2>
+              <p className="text-sm text-[#94A3B8] mt-1">
+                Each feature has its own page to activate modules and set Discord permissions.
+              </p>
+            </div>
+            <Link
+              href="/features"
+              className="text-xs font-semibold text-[#22D3EE] hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              View all features <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {FEATURES_DATA.map((f, idx) => (
               <motion.div
-                key={item.href}
-                initial={{ opacity: 0, y: 14 }}
+                key={f.slug}
+                initial={{ opacity: 0, y: 12 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.4, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                viewport={{ once: true, amount: 0.12 }}
+                transition={{ duration: 0.35, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
                 whileHover={{ y: -3 }}
               >
-                <Link href={item.href} className="block group h-full">
-                  <SpotlightCard className="p-6 h-full rounded-xl border border-slate-800/90 bg-[#0D111C] group-hover:border-[#8B5CF6]/60 transition">
-                    <div className="flex items-center justify-between gap-2 mb-4">
-                      <div className="w-10 h-10 rounded-lg bg-[#171D2E] border border-slate-800 flex items-center justify-center text-[#8B5CF6] group-hover:scale-105 transition-transform">
-                        <item.icon className="w-5 h-5" />
+                <Link href={`/features/${f.slug}`} className="block group h-full">
+                  <SpotlightCard className="p-6 h-full rounded-xl border border-slate-800/90 bg-[#0D111C] group-hover:border-[#8B5CF6]/60 transition flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#101421] border border-slate-800 text-[#22D3EE]">
+                          {f.badge}
+                        </span>
+                        <span className="text-[11px] font-mono text-[#94A3B8]">
+                          /features/{f.slug}
+                        </span>
                       </div>
-                      <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#101421] border border-slate-800 text-[#22D3EE]">
-                        {item.tag}
-                      </span>
+                      <h3 className="text-base font-semibold text-[#F8FAFC] mb-2">{f.name}</h3>
+                      <p className="text-sm text-[#94A3B8] leading-relaxed mb-4">{f.shortDesc}</p>
                     </div>
-                    <h2 className="text-lg font-semibold text-[#F8FAFC] mb-2">{item.title}</h2>
-                    <p className="text-sm text-[#94A3B8] leading-relaxed mb-4">{item.desc}</p>
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#22D3EE] group-hover:translate-x-1 transition-transform">
-                      {item.cta} <ArrowRight className="w-3.5 h-3.5" />
+                      Open Feature &amp; Permissions <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </SpotlightCard>
                 </Link>
               </motion.div>
             ))}
+          </div>
+        </section>
+
+        {/* Quick Redirect Strip to Owner, Commands & Dashboard */}
+        <section className="max-w-6xl mx-auto px-6 py-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Link
+              href="/owner"
+              className="rounded-xl border border-slate-800 bg-[#101421] hover:border-[#8B5CF6] p-5 transition flex items-center justify-between gap-3"
+            >
+              <div>
+                <div className="text-sm font-semibold text-[#F8FAFC] flex items-center gap-2">
+                  <Sliders className="w-4 h-4 text-[#8B5CF6]" /> Owner Portal
+                </div>
+                <div className="text-xs text-[#94A3B8] mt-1">All-in-one permission &amp; module builder</div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#94A3B8]" />
+            </Link>
+
+            <Link
+              href="/commands"
+              className="rounded-xl border border-slate-800 bg-[#101421] hover:border-[#22D3EE] p-5 transition flex items-center justify-between gap-3"
+            >
+              <div>
+                <div className="text-sm font-semibold text-[#F8FAFC] flex items-center gap-2">
+                  <Terminal className="w-4 h-4 text-[#22D3EE]" /> Commands Directory
+                </div>
+                <div className="text-xs text-[#94A3B8] mt-1">Search &amp; copy all Discord commands</div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#94A3B8]" />
+            </Link>
+
+            <Link
+              href="/dashboard"
+              className="rounded-xl border border-slate-800 bg-[#101421] hover:border-[#22C55E] p-5 transition flex items-center justify-between gap-3"
+            >
+              <div>
+                <div className="text-sm font-semibold text-[#F8FAFC] flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-[#22C55E]" /> SOC Dashboard
+                </div>
+                <div className="text-xs text-[#94A3B8] mt-1">Live Server Owner security console</div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#94A3B8]" />
+            </Link>
           </div>
         </section>
 
