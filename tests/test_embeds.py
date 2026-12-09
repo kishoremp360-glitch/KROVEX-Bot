@@ -3,6 +3,7 @@
 import discord
 from bot.utils.embeds import (
     COLOR_ERROR,
+    COLOR_DARK,
     COLOR_PRIMARY,
     COLOR_SUCCESS,
     COLOR_WARNING,
@@ -24,7 +25,7 @@ def test_base_embed():
     )
     assert embed.title == "Test Title"
     assert embed.description == "Test Description"
-    assert embed.color.value == COLOR_PRIMARY
+    assert embed.color.value == COLOR_DARK
     assert embed.footer.text == "Test Footer"
     assert embed.timestamp is not None
 
@@ -54,6 +55,17 @@ def test_warning_embed():
     embed = EmbedBuilder.warning(title="Rate Limit", description="Slow down.")
     assert (EMOJI_WARNING in embed.title) or (KrovexEmoji.WARNING.discord_format in embed.title)
     assert embed.color.value == COLOR_WARNING
+
+
+def test_dashboard_embed():
+    """Verify the Discord-native graphite dashboard style."""
+    embed = EmbedBuilder.dashboard(
+        title="Owner & Staff Moderation Dashboard",
+        description="Voice · Room privacy · Message moderation",
+    )
+    assert embed.title == "Owner & Staff Moderation Dashboard"
+    assert embed.color.value == COLOR_DARK
+    assert embed.timestamp is None
 
 
 def test_music_embed():

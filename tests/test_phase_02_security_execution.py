@@ -21,7 +21,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import discord
 
-from bot.services.security_service import SecurityService, QUARANTINE_ROLE_NAME
+from bot.services.security_service import (
+    QUARANTINE_ROLE_NAME,
+    SecurityService,
+    resolve_response_punishment,
+)
 from bot.cogs.security.cog import Security
 from bot.core.context import UnifiedContext
 
@@ -229,6 +233,10 @@ async def test_p2_tc04_kick_threshold_trigger(mock_bot):
 @pytest.mark.asyncio
 async def test_p2_tc05_unauthorized_bot_add(mock_bot):
     """Verify adding an unauthorized bot immediately triggers punishment against the adder."""
+    mock_bot.security_repo.get_or_create_settings.return_value.update({
+        "response_level": 3,
+        "event_punishments": {"anti_bot": "kick"},
+    })
     service = SecurityService(mock_bot)
     guild = _make_mock_guild()
 
@@ -242,6 +250,8 @@ async def test_p2_tc05_unauthorized_bot_add(mock_bot):
     args = mock_bot.security_repo.log_incident.call_args[0]
     assert args[1] == 888999111  # adder from audit log
     assert args[2] == "bot_add"
+    assert args[4] == "kick"
+    guild.kick.assert_awaited()
 
 
 # ==============================================================================
@@ -385,16 +395,37 @@ async def test_p2_tc09_alternate_punishment_modes(mock_bot):
     rogue = guild.get_member(888999111)
 
     # 1. Ban
-    await service._apply_punishment(guild, rogue, "ban", "Mass nuke")
+    assert await service._apply_punishment(guild, rogue, "ban", "Mass nuke") == "applied: ban"
     guild.ban.assert_awaited_with(rogue, reason="KROVEX Security: Mass nuke", delete_message_days=0)
 
     # 2. Kick
-    await service._apply_punishment(guild, rogue, "kick", "Spam raid")
+    assert await service._apply_punishment(guild, rogue, "kick", "Spam raid") == "applied: kick"
     guild.kick.assert_awaited_with(rogue, reason="KROVEX Security: Spam raid")
 
     # 3. Timeout
-    await service._apply_punishment(guild, rogue, "timeout", "Rate limit")
+    assert await service._apply_punishment(guild, rogue, "timeout", "Rate limit") == "applied: timeout (10m)"
     rogue.timeout.assert_awaited()
+
+
+@pytest.mark.asyncio
+async def test_security_punishment_reports_missing_permission(mock_bot):
+    service = SecurityService(mock_bot)
+    guild = _make_mock_guild()
+    rogue = guild.get_member(888999111)
+    guild.me.guild_permissions.ban_members = False
+
+    result = await service._apply_punishment(guild, rogue, "ban", "test")
+
+    assert result == "failed: missing_ban_members"
+    guild.ban.assert_not_awaited()
+
+
+def test_security_response_level_caps_event_punishments():
+    assert resolve_response_punishment("ban", True, 0) == "log_only"
+    assert resolve_response_punishment("ban", True, 1) == "ban"
+    assert resolve_response_punishment("ban", True, 2) == "timeout"
+    assert resolve_response_punishment("ban", True, 3) == "ban"
+    assert resolve_response_punishment("not_configured", False, 1) == "log_only"
 
 
 # ==============================================================================

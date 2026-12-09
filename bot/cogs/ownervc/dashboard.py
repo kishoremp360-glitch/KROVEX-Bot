@@ -549,27 +549,14 @@ def build_owner_vc_embed(
     # Line 4: 🛡️ Anti-mute · 🛡️ Anti-deafen · 🔒 Open · ✨ Visible · 0 voice-banned here
     line4 = f"🛡️ Anti-mute · 🛡️ Anti-deafen · {lock_str} · {vis_str} · **{ban_count}** voice-banned here"
 
-    # Line 5: Scope indicator
-    if scope == "entire_server" and guild:
-        active_vcs = len([vc for vc in guild.voice_channels if vc.members])
-        total_vcm = sum(len(vc.members) for vc in guild.voice_channels)
-        line5 = f"🌐 **Entire Server Scope** · **{active_vcs}** active VCs · **{total_vcm}** total voice members"
-    elif channel:
-        line5 = f"🎯 **Current VC Scope** · Target: {channel.mention}"
-    else:
-        line5 = "🎯 **Current VC Scope** · Select a voice channel below"
+    desc = "*Voice · Room privacy · Message moderation*\n*Server owner, extra owner, configured staff, or bot owner*"
 
-    # Separator line: Voice · Room privacy · Message moderation | Server owner, extra owner, configured staff, or bot owner
-    desc = "*Voice · Room privacy · Message moderation / Server owner, extra owner, configured staff, or bot owner*"
+    full_desc = f"{line1}\n{line2}\n{line3}\n{line4}\n\n{desc}"
 
-    full_desc = f"> {line1}\n> {line2}\n> {line3}\n> {line4}\n> {line5}\n\n> {desc}"
-
-    embed = discord.Embed(
+    return EmbedBuilder.dashboard(
         title="Owner & Staff Moderation Dashboard",
         description=full_desc,
-        color=0x2B2D31,
     )
-    return embed
 
 
 class SelectTargetMemberView(discord.ui.View):
@@ -914,11 +901,11 @@ class VoiceModerationSelect(discord.ui.Select):
 
     def __init__(self) -> None:
         options = [
-            discord.SelectOption(label="Mute All", value="mute_all", emoji="🔇", description="Server-mute all participants in target scope"),
-            discord.SelectOption(label="Unmute All", value="unmute_all", emoji="🔊", description="Server-unmute all participants in target scope"),
-            discord.SelectOption(label="Deafen All", value="deafen_all", emoji="🔕", description="Server-deafen all participants in target scope"),
-            discord.SelectOption(label="Undeafen All", value="undeafen_all", emoji="🔔", description="Server-undeafen all participants in target scope"),
-            discord.SelectOption(label="Move All to Another VC", value="move_all", emoji="➡️", description="Move all participants in target scope to another VC"),
+            discord.SelectOption(label="Mute all", value="mute_all", emoji="✦", description="Server-mute all participants in target scope"),
+            discord.SelectOption(label="Unmute all", value="unmute_all", emoji="✦", description="Server-unmute all participants in target scope"),
+            discord.SelectOption(label="Deafen all", value="deafen_all", emoji="✦", description="Server-deafen all participants in target scope"),
+            discord.SelectOption(label="Undeafen all", value="undeafen_all", emoji="✦", description="Server-undeafen all participants in target scope"),
+            discord.SelectOption(label="Move all to another voice channel", value="move_all", emoji="💬", description="Move all participants in target scope to another voice channel"),
             discord.SelectOption(label="Disconnect All", value="kick_all", emoji="🚪", description="Disconnect all participants in target scope"),
             discord.SelectOption(label="Mute Member", value="mute", emoji="🔇", description="Server-mute a specific member in voice"),
             discord.SelectOption(label="Unmute Member", value="unmute", emoji="🔊", description="Server-unmute a specific member in voice"),
@@ -926,12 +913,14 @@ class VoiceModerationSelect(discord.ui.Select):
             discord.SelectOption(label="Undeafen Member", value="undeafen", emoji="🔔", description="Server-undeafen a specific member in voice"),
             discord.SelectOption(label="Move Member", value="drag", emoji="➡️", description="Move a member into the active voice channel"),
             discord.SelectOption(label="Disconnect Member", value="kick", emoji="🚪", description="Evict a connected member from voice"),
-            discord.SelectOption(label="Voice Ban Member", value="ban", emoji="🔨", description="Ban a member from connecting to this voice channel"),
-            discord.SelectOption(label="Voice Unban Member", value="unban", emoji="🛡️", description="Remove voice ban overwrite for a member"),
+            discord.SelectOption(label="Remove voice ban", value="remove_voice_ban", emoji="🗑️", description="Remove a member's voice ban"),
+            discord.SelectOption(label="Voice-ban all", value="voice_ban_all", emoji="🗑️", description="Voice-ban every connected member"),
+            discord.SelectOption(label="Remove all voice bans", value="remove_all_voice_bans", emoji="🗑️", description="Clear every voice-ban in this channel"),
             discord.SelectOption(label="Temporary Mute", value="temp_mute", emoji="⏳", description="Temporarily server-mute a member (1m/5m/10m/30m)"),
             discord.SelectOption(label="Temporary Deafen", value="temp_deafen", emoji="⏱️", description="Temporarily server-deafen a member (1m/5m/10m/30m)"),
+            discord.SelectOption(label="Anti-mute shield", value="anti_mute_shield", emoji="✦", description="Activate the anti-mute shield for a member"),
+            discord.SelectOption(label="Anti-deafen shield", value="anti_deafen_shield", emoji="✦", description="Activate the anti-deafen shield for a member"),
             discord.SelectOption(label="View Connected Members", value="view_members", emoji="👥", description="List connected voice members and their statuses"),
-            discord.SelectOption(label="Clear Voice Bans", value="clear_bans", emoji="🛡️", description="Clear all voice-ban overwrites for this channel"),
             discord.SelectOption(label="Activate VC Loop", value="loop_activate", emoji="🔁", description="Anchor a member so they return if disconnected"),
             discord.SelectOption(label="Stop VC Loop", value="loop_stop", emoji="⏹️", description="Stop automated reconnect loop for a member"),
             discord.SelectOption(label="VC Loop Status", value="loop_status", emoji="📡", description="View active VC loop configurations for this channel"),
@@ -941,7 +930,7 @@ class VoiceModerationSelect(discord.ui.Select):
             min_values=1,
             max_values=1,
             options=options,
-            row=1,
+            row=0,
             custom_id="ownervc:voice_moderation",
         )
 
@@ -960,6 +949,21 @@ class VoiceModerationSelect(discord.ui.Select):
             await view._prompt_member_action(interaction, "Voice Ban", view._handle_ban_target)
         elif val == "unban":
             await view._prompt_member_action(interaction, "Voice Unban", view._handle_unban_target)
+        elif val == "remove_voice_ban":
+            await view._prompt_member_action(interaction, "Remove voice ban", view._handle_unban_target)
+        elif val == "remove_all_voice_bans":
+            confirm = ConfirmBulkActionView("Remove All Voice Bans", view.channel.name if view.channel else "All Channels", interaction.user.id, view._handle_clearbans)
+            await interaction.response.send_message(
+                f"⚠️ Remove **all voice bans** in **{view.channel.name if view.channel else 'this channel'}**?",
+                view=confirm,
+                ephemeral=True,
+            )
+        elif val == "voice_ban_all":
+            await view._handle_ban_all(interaction)
+        elif val == "anti_mute_shield":
+            await view._prompt_member_action(interaction, "Anti-mute shield", view._handle_anti_mute_shield)
+        elif val == "anti_deafen_shield":
+            await view._prompt_member_action(interaction, "Anti-deafen shield", view._handle_anti_deafen_shield)
         elif val == "mute":
             await view._prompt_member_action(interaction, "Mute in VC", view._handle_mute_target)
         elif val == "unmute":
@@ -1051,7 +1055,7 @@ class VoicePrivacyCapacitySelect(discord.ui.Select):
             min_values=1,
             max_values=1,
             options=options,
-            row=2,
+            row=1,
             custom_id="ownervc:privacy_capacity",
         )
 
@@ -1120,7 +1124,7 @@ class MessageModerationSelect(discord.ui.Select):
             min_values=1,
             max_values=1,
             options=options,
-            row=3,
+            row=2,
             custom_id="ownervc:message_moderation",
         )
 
@@ -1152,7 +1156,7 @@ class MessageModerationSelect(discord.ui.Select):
 
 
 class OwnerVCControlView(discord.ui.View):
-    """Interactive view for KROVEX Owner VCPANEL with exactly 3 dropdown sections."""
+    """Interactive view for the Owner & Staff Moderation Dashboard."""
 
     def __init__(
         self,
@@ -1175,48 +1179,14 @@ class OwnerVCControlView(discord.ui.View):
         self.scope = scope
         self._lock = asyncio.Lock()
 
-        # Row 0: Scope Selector (Above Voice Moderation)
-        self.add_item(VoiceScopeSelect(current_scope=self.scope))
-
-        # Row 1: Voice Moderation
+        # Row 0: Voice Moderation
         self.add_item(VoiceModerationSelect())
 
-        # Row 2: Voice Room Privacy and Capacity
+        # Row 1: Voice Room Privacy and Capacity
         self.add_item(VoicePrivacyCapacitySelect())
 
-        # Row 3: Message Moderation
+        # Row 2: Message Moderation
         self.add_item(MessageModerationSelect())
-
-        # Row 4: Switch VC, Voice Control Centre, Owner Governance
-        switch_vc_btn = discord.ui.Button(
-            label="Switch VC",
-            style=discord.ButtonStyle.secondary,
-            emoji="🔄",
-            custom_id="ownervc:switch_vc",
-            row=4,
-        )
-        switch_vc_btn.callback = self._handle_switch_channel
-        self.add_item(switch_vc_btn)
-
-        vc_centre_btn = discord.ui.Button(
-            label="Voice Control Centre",
-            style=discord.ButtonStyle.primary,
-            emoji="🎛️",
-            custom_id="ownervc:goto_vc_centre",
-            row=4,
-        )
-        vc_centre_btn.callback = self._handle_goto_vc_centre
-        self.add_item(vc_centre_btn)
-
-        owner_dash_btn = discord.ui.Button(
-            label="Owner Governance",
-            style=discord.ButtonStyle.secondary,
-            emoji="👑",
-            custom_id="ownervc:goto_owner_dash",
-            row=4,
-        )
-        owner_dash_btn.callback = self._handle_goto_owner_dashboard
-        self.add_item(owner_dash_btn)
 
     async def _handle_goto_vc_centre(self, interaction: discord.Interaction) -> None:
         from bot.cogs.ownervc.voice_centre import VoiceControlCentreView
@@ -1904,6 +1874,72 @@ class OwnerVCControlView(discord.ui.View):
             await interaction.response.send_message(embed=embed, ephemeral=True)
         else:
             await interaction.followup.send(embed=embed, ephemeral=True)
+
+    async def _handle_ban_all(self, interaction: discord.Interaction) -> None:
+        channels = await self._get_target_channels(interaction)
+        members = []
+        for vc in channels:
+            for member in vc.members:
+                if not self._is_protected_member(member, interaction.guild):
+                    members.append((vc, member))
+        if not members:
+            await interaction.response.send_message("ℹ️ No eligible connected members to voice-ban.", ephemeral=True)
+            return
+
+        async def _do_ban_all(confirm_interaction: discord.Interaction) -> None:
+            banned = 0
+            if not self._has_bot_perm(confirm_interaction, "manage_channels"):
+                await confirm_interaction.response.send_message("❌ Missing Manage Channels permission.", ephemeral=True)
+                return
+            for vc, member in members:
+                try:
+                    await vc.set_permissions(member, connect=False, reason=f"VCPANEL Voice-Ban All by {confirm_interaction.user}")
+                    if member.voice and member.voice.channel and member.voice.channel.id == vc.id:
+                        await member.move_to(None, reason=f"VCPANEL Voice-Ban All disconnect by {confirm_interaction.user}")
+                    if getattr(self.bot, "db", None):
+                        await self.bot.db.execute(
+                            "INSERT OR REPLACE INTO vc_bans (guild_id, channel_id, user_id, banned_by, reason) VALUES (?,?,?,?,?)",
+                            (vc.guild.id, vc.id, member.id, confirm_interaction.user.id, "Owner VCPANEL Voice-Ban All"),
+                        )
+                    banned += 1
+                except Exception:
+                    pass
+            await confirm_interaction.response.send_message(f"🗑️ Voice-banned **{banned}** connected member(s).", ephemeral=True)
+            await self._refresh_embed(confirm_interaction)
+
+        confirm = ConfirmBulkActionView(
+            "Voice-Ban All",
+            self.channel.name if self.channel else "All Voice Channels",
+            interaction.user.id,
+            _do_ban_all,
+        )
+        await interaction.response.send_message(
+            f"⚠️ Voice-ban **{len(members)}** connected member(s) in the selected scope?",
+            view=confirm,
+            ephemeral=True,
+        )
+
+    async def _handle_anti_mute_shield(self, interaction: discord.Interaction, target: discord.Member) -> None:
+        if not self._has_bot_perm(interaction, "mute_members"):
+            await interaction.response.send_message("❌ I need Mute Members permission.", ephemeral=True)
+            return
+        try:
+            await target.edit(mute=False, reason=f"VCPANEL Anti-mute Shield by {interaction.user}")
+            await interaction.response.send_message(f"✦ **Anti-mute shield activated:** **{target.display_name}** has been unmuted.", ephemeral=True)
+            await self._refresh_embed(interaction)
+        except Exception as exc:
+            await interaction.response.send_message(f"❌ Failed to activate anti-mute shield: {exc}", ephemeral=True)
+
+    async def _handle_anti_deafen_shield(self, interaction: discord.Interaction, target: discord.Member) -> None:
+        if not self._has_bot_perm(interaction, "deafen_members"):
+            await interaction.response.send_message("❌ I need Deafen Members permission.", ephemeral=True)
+            return
+        try:
+            await target.edit(deafen=False, reason=f"VCPANEL Anti-deafen Shield by {interaction.user}")
+            await interaction.response.send_message(f"✦ **Anti-deafen shield activated:** **{target.display_name}** has been undeafened.", ephemeral=True)
+            await self._refresh_embed(interaction)
+        except Exception as exc:
+            await interaction.response.send_message(f"❌ Failed to activate anti-deafen shield: {exc}", ephemeral=True)
 
     async def _handle_clearbans(self, interaction: discord.Interaction) -> None:
         async with self._lock:

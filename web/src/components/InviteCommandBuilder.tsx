@@ -211,41 +211,41 @@ export function InviteCommandBuilder() {
   const adminEnabled = customPerms.includes("administrator");
 
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-[#0D111C] overflow-hidden shadow-2xl">
+    <div className="rounded-xl border border-slate-200/90 bg-[#FFFFFF] overflow-hidden shadow-2xl">
       {/* Top Bar */}
-      <div className="px-5 py-4 border-b border-slate-800/80 bg-[#101421] flex flex-wrap items-center justify-between gap-3">
+      <div className="px-5 py-4 border-b border-slate-200/80 bg-[#FFFFFF] flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-[#F8FAFC]">
+            <h2 className="text-base font-semibold text-[#172033]">
               Configure Bot Functions, Discord Permissions &amp; Commands
             </h2>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#8B5CF6]/15 border border-[#8B5CF6]/40 text-[11px] font-mono text-[#C4B5FD]">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#6D5CE7]/15 border border-[#6D5CE7]/40 text-[11px] font-mono text-[#5144B5]">
               <Lock className="w-3 h-3" /> SERVER OWNER ONLY
             </span>
           </div>
-          <p className="text-xs text-[#94A3B8] mt-1">
-            Restricted to verified Discord Server Owners (<code className="text-[#22D3EE]">guild.owner === true</code>). Admins and moderators cannot use the web control plane.
+          <p className="text-xs text-[#5B6475] mt-1">
+            Restricted to verified Discord Server Owners (<code className="text-[#4F46E5]">guild.owner === true</code>). Admins and moderators cannot use the web control plane.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <button
             type="button"
             onClick={() => applyPreset("security")}
-            className="px-2.5 py-1.5 rounded-md bg-[#171D2E] border border-slate-700 text-[#F8FAFC] hover:border-[#22D3EE] transition"
+            className="px-2.5 py-1.5 rounded-md bg-[#EEF1F7] border border-slate-300 text-[#172033] hover:border-[#4F46E5] transition"
           >
             Security Only
           </button>
           <button
             type="button"
             onClick={() => applyPreset("mod")}
-            className="px-2.5 py-1.5 rounded-md bg-[#171D2E] border border-slate-700 text-[#F8FAFC] hover:border-[#22D3EE] transition"
+            className="px-2.5 py-1.5 rounded-md bg-[#EEF1F7] border border-slate-300 text-[#172033] hover:border-[#4F46E5] transition"
           >
             Security + Mod
           </button>
           <button
             type="button"
             onClick={() => applyPreset("all")}
-            className="px-2.5 py-1.5 rounded-md bg-[#171D2E] border border-slate-700 text-[#F8FAFC] hover:border-[#22D3EE] transition"
+            className="px-2.5 py-1.5 rounded-md bg-[#EEF1F7] border border-slate-300 text-[#172033] hover:border-[#4F46E5] transition"
           >
             All-in-One
           </button>
@@ -253,10 +253,10 @@ export function InviteCommandBuilder() {
       </div>
 
       {/* 3-Step Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-800/80">
+      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/80">
         {/* Column 1: Choose Functions */}
         <div className="lg:col-span-4 p-5 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-mono text-[#22D3EE] uppercase">
+          <div className="flex items-center gap-2 text-xs font-mono text-[#4F46E5] uppercase">
             <Sliders className="w-3.5 h-3.5" /> 1. Choose Functions
           </div>
           <div className="space-y-2">
@@ -269,23 +269,23 @@ export function InviteCommandBuilder() {
                   onClick={() => toggleFunction(fn.id)}
                   className={`w-full text-left p-3 rounded-lg border transition ${
                     active
-                      ? "bg-[#171D2E] border-[#8B5CF6]/70 text-[#F8FAFC]"
-                      : "bg-[#080A12] border-slate-800/80 text-[#94A3B8] hover:border-slate-700"
+                      ? "bg-[#EEF1F7] border-[#6D5CE7]/70 text-[#172033]"
+                      : "bg-[#F5F7FB] border-slate-200/80 text-[#5B6475] hover:border-slate-300"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#F8FAFC]">{fn.name}</span>
+                    <span className="text-xs font-semibold text-[#172033]">{fn.name}</span>
                     <span
                       className={`w-4 h-4 rounded flex items-center justify-center border text-[10px] ${
                         active
-                          ? "bg-[#8B5CF6] border-[#8B5CF6] text-white"
-                          : "border-slate-700 bg-transparent"
+                          ? "bg-[#6D5CE7] border-[#6D5CE7] text-white"
+                          : "border-slate-300 bg-transparent"
                       }`}
                     >
                       {active && <Check className="w-3 h-3" />}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#94A3B8] mt-1 leading-snug">{fn.summary}</p>
+                  <p className="text-[11px] text-[#5B6475] mt-1 leading-snug">{fn.summary}</p>
                 </button>
               );
             })}
@@ -296,10 +296,10 @@ export function InviteCommandBuilder() {
         <div className="lg:col-span-4 p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-mono text-[#8B5CF6] uppercase">
+              <div className="flex items-center gap-2 text-xs font-mono text-[#6D5CE7] uppercase">
                 <Shield className="w-3.5 h-3.5" /> 2. Discord Permissions
               </div>
-              <span className="text-[11px] font-mono text-[#94A3B8]">
+              <span className="text-[11px] font-mono text-[#5B6475]">
                 {customPerms.length} selected
               </span>
             </div>
@@ -315,22 +315,22 @@ export function InviteCommandBuilder() {
                       isAdmin && checked
                         ? "bg-[#EF4444]/10 border-[#EF4444]/50"
                         : checked
-                          ? "bg-[#101421] border-slate-700/80"
-                          : "bg-[#080A12] border-slate-800/60 hover:border-slate-800"
+                          ? "bg-[#FFFFFF] border-slate-300/80"
+                          : "bg-[#F5F7FB] border-slate-200/60 hover:border-slate-200"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => togglePerm(perm.key)}
-                      className="mt-0.5 accent-[#8B5CF6] cursor-pointer"
+                      className="mt-0.5 accent-[#6D5CE7] cursor-pointer"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-[#F8FAFC]">{perm.label}</span>
+                        <span className="text-xs font-medium text-[#172033]">{perm.label}</span>
                         <span className="text-[10px] font-mono text-slate-500">bit {perm.bit}</span>
                       </div>
-                      <div className="text-[11px] text-[#94A3B8] truncate">{perm.note}</div>
+                      <div className="text-[11px] text-[#5B6475] truncate">{perm.note}</div>
                     </div>
                   </label>
                 );
@@ -339,13 +339,13 @@ export function InviteCommandBuilder() {
           </div>
 
           {/* Live OAuth2 Invite Output */}
-          <div className="rounded-lg bg-[#080A12] border border-slate-800 p-3.5 space-y-3">
+          <div className="rounded-lg bg-[#F5F7FB] border border-slate-200 p-3.5 space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#94A3B8]">Computed Bitmask</span>
-              <code className="font-mono text-[#22D3EE]">{permissionBitmask}</code>
+              <span className="text-[#5B6475]">Computed Bitmask</span>
+              <code className="font-mono text-[#4F46E5]">{permissionBitmask}</code>
             </div>
             {adminEnabled && (
-              <div className="flex items-center gap-1.5 text-[11px] text-[#F59E0B]">
+              <div className="flex items-center gap-1.5 text-[11px] text-[#B45309]">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 Administrator enabled — KROVEX works without it.
               </div>
@@ -355,18 +355,18 @@ export function InviteCommandBuilder() {
                 href={generatedInviteUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium transition"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-medium transition"
               >
                 Invite to Discord <ExternalLink className="w-3.5 h-3.5" />
               </a>
               <button
                 type="button"
                 onClick={() => copyValue(generatedInviteUrl)}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#171D2E] border border-slate-700 text-xs text-[#F8FAFC] hover:border-slate-500 transition"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#EEF1F7] border border-slate-300 text-xs text-[#172033] hover:border-slate-500 transition"
               >
                 {copiedText === generatedInviteUrl ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#22C55E]" /> Copied
+                    <Check className="w-3.5 h-3.5 text-[#15803D]" /> Copied
                   </>
                 ) : (
                   <>
@@ -382,14 +382,14 @@ export function InviteCommandBuilder() {
         <div className="lg:col-span-4 p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-mono text-[#22C55E] uppercase">
+              <div className="flex items-center gap-2 text-xs font-mono text-[#15803D] uppercase">
                 <Terminal className="w-3.5 h-3.5" /> 3. Commands for Discord
               </div>
               <select
                 aria-label="Filter commands by function"
                 value={activeCmdFilter}
                 onChange={(e) => setActiveCmdFilter(e.target.value as FunctionId | "all")}
-                className="bg-[#101421] border border-slate-800 rounded-md px-2 py-1 text-[11px] text-[#F8FAFC]"
+                className="bg-[#FFFFFF] border border-slate-200 rounded-md px-2 py-1 text-[11px] text-[#172033]"
               >
                 <option value="all">Selected Functions</option>
                 {BOT_FUNCTIONS.map((f) => (
@@ -410,24 +410,24 @@ export function InviteCommandBuilder() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.15 }}
-                    className="rounded-lg bg-[#080A12] border border-slate-800/90 p-3 space-y-1.5"
+                    className="rounded-lg bg-[#F5F7FB] border border-slate-200/90 p-3 space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <code className="text-xs font-mono text-[#22D3EE] truncate">{c.cmd}</code>
+                      <code className="text-xs font-mono text-[#4F46E5] truncate">{c.cmd}</code>
                       <button
                         type="button"
                         onClick={() => copyValue(c.cmd)}
-                        className="shrink-0 inline-flex items-center gap-1 text-[11px] text-[#94A3B8] hover:text-[#F8FAFC] px-2 py-0.5 rounded border border-slate-800 hover:border-slate-700 transition"
+                        className="shrink-0 inline-flex items-center gap-1 text-[11px] text-[#5B6475] hover:text-[#172033] px-2 py-0.5 rounded border border-slate-200 hover:border-slate-300 transition"
                       >
                         {copiedText === c.cmd ? (
-                          <Check className="w-3 h-3 text-[#22C55E]" />
+                          <Check className="w-3 h-3 text-[#15803D]" />
                         ) : (
                           <Copy className="w-3 h-3" />
                         )}
                         {copiedText === c.cmd ? "Copied" : "Copy"}
                       </button>
                     </div>
-                    <p className="text-[11px] text-[#94A3B8]">{c.desc}</p>
+                    <p className="text-[11px] text-[#5B6475]">{c.desc}</p>
                     <div className="text-[10px] font-mono text-slate-500">
                       Requires: {c.perm}
                     </div>
@@ -435,7 +435,7 @@ export function InviteCommandBuilder() {
                 ))}
               </AnimatePresence>
               {visibleCommands.length === 0 && (
-                <div className="text-xs text-[#94A3B8] p-4 rounded-lg border border-slate-800 bg-[#080A12]">
+                <div className="text-xs text-[#5B6475] p-4 rounded-lg border border-slate-200 bg-[#F5F7FB]">
                   Select at least one function on the left to view its Discord commands.
                 </div>
               )}
@@ -444,9 +444,9 @@ export function InviteCommandBuilder() {
 
           <Link
             href="/dashboard"
-            className="inline-flex items-center justify-center gap-1.5 text-center text-xs font-medium px-3 py-2.5 rounded-lg bg-[#101421] border border-slate-800 hover:border-[#8B5CF6] text-[#F8FAFC] transition"
+            className="inline-flex items-center justify-center gap-1.5 text-center text-xs font-medium px-3 py-2.5 rounded-lg bg-[#FFFFFF] border border-slate-200 hover:border-[#6D5CE7] text-[#172033] transition"
           >
-            <Lock className="w-3.5 h-3.5 text-[#8B5CF6]" />
+            <Lock className="w-3.5 h-3.5 text-[#6D5CE7]" />
             Verify Server Ownership &amp; Open Dashboard →
           </Link>
         </div>

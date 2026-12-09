@@ -77,7 +77,7 @@ export function CyberCanvas() {
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(q.x, q.y);
-            ctx.strokeStyle = `rgba(139, 92, 246, ${(1 - dist / 130) * 0.14})`;
+            ctx.strokeStyle = `rgba(109, 92, 231, ${(1 - dist / 130) * 0.14})`;
             ctx.lineWidth = 1;
             ctx.stroke();
           }
@@ -88,7 +88,7 @@ export function CyberCanvas() {
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(mouse.x, mouse.y);
-          ctx.strokeStyle = `rgba(34, 211, 238, ${(1 - md / 160) * 0.28})`;
+          ctx.strokeStyle = `rgba(79, 70, 229, ${(1 - md / 160) * 0.22})`;
           ctx.lineWidth = 1;
           ctx.stroke();
         }

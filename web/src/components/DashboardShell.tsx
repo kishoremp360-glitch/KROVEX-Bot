@@ -56,10 +56,10 @@ export function DashboardShell({
   ];
 
   const navContent = (
-    <div className="flex flex-col h-full bg-[#101421] border-r border-slate-800/80 w-60 p-4">
+    <div className="flex flex-col h-full bg-[#FFFFFF] border-r border-slate-200/80 w-60 p-4">
       <div className="flex items-center justify-between mb-6 px-2">
-        <span className="font-bold tracking-wider text-sm text-[#F8FAFC]">KROVEX SOC</span>
-        <span className="text-[10px] px-2 py-0.5 rounded bg-[#8B5CF6]/20 text-[#8B5CF6] font-semibold inline-flex items-center gap-1">
+        <span className="font-bold tracking-wider text-sm text-[#172033]">KROVEX SOC</span>
+        <span className="text-[10px] px-2 py-0.5 rounded bg-[#6D5CE7]/20 text-[#6D5CE7] font-semibold inline-flex items-center gap-1">
           <Lock className="w-2.5 h-2.5" /> OWNER
         </span>
       </div>
@@ -74,18 +74,18 @@ export function DashboardShell({
               onClick={() => setDrawerOpen(false)}
               className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition ${
                 active
-                  ? "text-[#F8FAFC]"
-                  : "text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#171D2E]/50"
+                  ? "text-[#172033]"
+                  : "text-[#5B6475] hover:text-[#172033] hover:bg-[#EEF1F7]/50"
               }`}
             >
               {active && (
                 <motion.span
                   layoutId="soc-nav-active"
                   transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                  className="absolute inset-0 rounded-lg bg-[#171D2E] border-l-2 border-[#8B5CF6] -z-10"
+                  className="absolute inset-0 rounded-lg bg-[#EEF1F7] border-l-2 border-[#6D5CE7] -z-10"
                 />
               )}
-              <item.icon className={`w-4 h-4 shrink-0 ${active ? "text-[#22D3EE]" : ""}`} />
+              <item.icon className={`w-4 h-4 shrink-0 ${active ? "text-[#4F46E5]" : ""}`} />
               <span className="truncate">{item.label}</span>
             </Link>
           );
@@ -95,13 +95,13 @@ export function DashboardShell({
       <div className="mt-4 space-y-2">
         <Link
           href="/dashboard"
-          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#94A3B8] hover:text-[#F8FAFC] border border-slate-800 hover:border-slate-700"
+          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#5B6475] hover:text-[#172033] border border-slate-200 hover:border-slate-300"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Switch Server
         </Link>
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#EF4444] hover:bg-[#EF4444]/10 border border-slate-800 cursor-pointer"
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#EF4444] hover:bg-[#EF4444]/10 border border-slate-200 cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" /> Logout
         </button>
@@ -110,7 +110,7 @@ export function DashboardShell({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#080A12] cyber-grid">
+    <div className="min-h-screen flex bg-[#F5F7FB] cyber-grid">
       <aside className="hidden lg:block shrink-0">{navContent}</aside>
 
       <AnimatePresence>
@@ -137,7 +137,7 @@ export function DashboardShell({
             />
             <button
               onClick={() => setDrawerOpen(false)}
-              className="absolute top-4 right-4 z-20 p-2 rounded-lg bg-[#171D2E] text-[#F8FAFC]"
+              className="absolute top-4 right-4 z-20 p-2 rounded-lg bg-[#EEF1F7] text-[#172033]"
               aria-label="Close navigation"
             >
               <X className="w-5 h-5" />
@@ -147,15 +147,15 @@ export function DashboardShell({
       </AnimatePresence>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <div className="lg:hidden h-14 px-4 border-b border-slate-800 bg-[#101421] flex items-center justify-between">
+        <div className="lg:hidden h-14 px-4 border-b border-slate-200 bg-[#FFFFFF] flex items-center justify-between">
           <button
             onClick={() => setDrawerOpen(true)}
-            className="p-2 rounded-lg text-[#F8FAFC] hover:bg-[#171D2E]"
+            className="p-2 rounded-lg text-[#172033] hover:bg-[#EEF1F7]"
             aria-label="Open navigation"
           >
             <Menu className="w-5 h-5" />
           </button>
-          <span className="text-xs font-mono text-[#22D3EE]">Guild {guildId}</span>
+          <span className="text-xs font-mono text-[#4F46E5]">Guild {guildId}</span>
         </div>
         <main className="flex-1 p-5 sm:p-8 max-w-6xl w-full mx-auto">{children}</main>
       </div>

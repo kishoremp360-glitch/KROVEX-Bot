@@ -20,6 +20,7 @@ import pytest
 import discord
 
 from bot.cogs.admin.owner_panel import OwnerDashboardCog, OwnerDashboardView
+from bot.cogs.ownervc.dashboard import OwnerVCControlView
 from bot.cogs.security.cog import Security
 from bot.cogs.security.panel import (
     SecurityWhitelistView,
@@ -163,11 +164,11 @@ async def test_ownerpanel_opens_without_voice_channel(mock_bot):
 
     # Defer was called
     interaction.response.defer.assert_awaited_once_with(ephemeral=True)
-    # Followup sent with OwnerDashboardView (NOT blocked by voice requirement!)
+    # Followup sent with the moderation dashboard even without a voice channel
     interaction.followup.send.assert_awaited_once()
     kwargs = interaction.followup.send.call_args[1]
     assert "view" in kwargs
-    assert isinstance(kwargs["view"], OwnerDashboardView)
+    assert kwargs["view"].__class__.__name__ == "OwnerVCControlView"
     assert kwargs.get("ephemeral") is True
 
 

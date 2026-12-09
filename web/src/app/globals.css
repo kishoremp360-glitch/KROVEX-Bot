@@ -1,16 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --bg-main: #090000;
-  --bg-secondary: #120202;
-  --bg-card: #170a0a;
-  --purple: #ef4444;
-  --cyan: #22d3ee;
+  color-scheme: light;
+  --bg-main: #f5f7fb;
+  --bg-secondary: #ffffff;
+  --bg-card: #ffffff;
+  --purple: #6d5ce7;
+  --cyan: #4f46e5;
   --success: #22c55e;
   --warning: #f59e0b;
   --error: #ef4444;
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
+  --text-main: #172033;
+  --text-muted: #5b6475;
+  --border-subtle: #e3e7ef;
 }
 
 body {
@@ -21,7 +23,7 @@ body {
 }
 
 h1, h2, h3 {
-  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
 }
 
 code, pre, .font-mono {
@@ -30,7 +32,7 @@ code, pre, .font-mono {
 
 /* Subtle architectural dot matrix (Linear/Vercel style, no neon grid) */
 .cyber-grid {
-  background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(71, 85, 105, 0.08) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
@@ -54,7 +56,7 @@ code, pre, .font-mono {
 
 .spotlight-card {
   position: relative;
-  background: #0d111c;
+  background: #ffffff;
   overflow: hidden;
 }
 
@@ -64,7 +66,7 @@ code, pre, .font-mono {
   inset: 0;
   background: radial-gradient(
     360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-    rgba(139, 92, 246, 0.08),
+    rgba(109, 92, 231, 0.08),
     transparent 65%
   );
   opacity: 0;
@@ -88,12 +90,17 @@ code, pre, .font-mono {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #080a12;
+  background: #f5f7fb;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #5B6475;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
 }

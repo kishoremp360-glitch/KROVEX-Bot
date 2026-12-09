@@ -87,25 +87,25 @@ export default function CommandsPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#080A12] text-[#F8FAFC] cyber-grid">
+    <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-[#172033] cyber-grid">
       <PublicNavbar />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-12 space-y-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-800/80 pb-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200/80 pb-6">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-mono text-[#22D3EE] uppercase mb-2">
+            <div className="inline-flex items-center gap-1.5 text-xs font-mono text-[#4F46E5] uppercase mb-2">
               <Terminal className="w-3.5 h-3.5" /> Commands Directory
             </div>
-            <h1 className="text-3xl sm:text-4xl font-bold text-[#F8FAFC]">
+            <h1 className="text-3xl sm:text-4xl font-bold text-[#172033]">
               All KROVEX Discord Commands
             </h1>
-            <p className="text-sm text-[#94A3B8] mt-2">
+            <p className="text-sm text-[#5B6475] mt-2">
               Search by command or category, then copy and run directly inside your Discord server.
             </p>
           </div>
           <Link
             href="/features"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-semibold transition shrink-0"
           >
             <Lock className="w-3.5 h-3.5" /> Activate &amp; Set Permissions <ArrowRight className="w-3.5 h-3.5" />
           </Link>
@@ -124,14 +124,14 @@ export default function CommandsPage() {
                   className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition z-10 ${
                     active
                       ? "text-white"
-                      : "bg-[#101421] border border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
+                      : "bg-[#FFFFFF] border border-slate-200 text-[#5B6475] hover:text-[#172033]"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="commands-cat-pill"
                       transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-lg bg-[#8B5CF6] -z-10"
+                      className="absolute inset-0 rounded-lg bg-[#6D5CE7] -z-10"
                     />
                   )}
                   {cat}
@@ -141,19 +141,19 @@ export default function CommandsPage() {
           </div>
 
           <div className="relative w-full lg:w-72">
-            <Search className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#5B6475] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search commands..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#101421] border border-slate-800 text-xs text-[#F8FAFC] placeholder:text-slate-500 focus:outline-none focus:border-[#22D3EE]"
+              className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-200 text-xs text-[#172033] placeholder:text-slate-500 focus:outline-none focus:border-[#4F46E5]"
             />
           </div>
         </div>
 
         {/* Commands List */}
-        <div className="rounded-xl border border-slate-800 bg-[#0D111C] divide-y divide-slate-800/80 overflow-hidden">
+        <div className="rounded-xl border border-slate-200 bg-[#FFFFFF] divide-y divide-slate-200/80 overflow-hidden">
           <AnimatePresence initial={false}>
             {filtered.map((item) => (
               <motion.div
@@ -163,26 +163,26 @@ export default function CommandsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16 }}
-                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#101421]/60 transition-colors"
+                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#FFFFFF]/60 transition-colors"
               >
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="text-xs sm:text-sm font-mono text-[#22D3EE]">{item.cmd}</code>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#171D2E] text-[#94A3B8]">
+                  <code className="text-xs sm:text-sm font-mono text-[#4F46E5]">{item.cmd}</code>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#EEF1F7] text-[#5B6475]">
                     {item.category}
                   </span>
                 </div>
-                <p className="text-xs text-[#94A3B8]">{item.desc}</p>
+                <p className="text-xs text-[#5B6475]">{item.desc}</p>
                 <div className="text-[11px] font-mono text-slate-500">Requires: {item.perm}</div>
               </div>
               <button
                 type="button"
                 onClick={() => copyCommand(item.cmd)}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#171D2E] border border-slate-700 text-xs text-[#F8FAFC] hover:border-[#22D3EE] transition"
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EEF1F7] border border-slate-300 text-xs text-[#172033] hover:border-[#4F46E5] transition"
               >
                 {copiedCmd === item.cmd ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#22C55E]" /> Copied
+                    <Check className="w-3.5 h-3.5 text-[#15803D]" /> Copied
                   </>
                 ) : (
                   <>
@@ -194,7 +194,7 @@ export default function CommandsPage() {
             ))}
           </AnimatePresence>
           {filtered.length === 0 && (
-            <div className="p-8 text-center text-sm text-[#94A3B8]">
+            <div className="p-8 text-center text-sm text-[#5B6475]">
               No commands match &quot;{query}&quot;.
             </div>
           )}

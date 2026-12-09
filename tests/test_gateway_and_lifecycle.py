@@ -11,6 +11,7 @@ from bot.core.bot import DeathBot, get_prefix
 from bot.core.checks import (
     UserNotInVoiceError,
     is_bot_owner,
+    is_app_bot_owner,
     require_voice_channel,
 )
 from bot.core.error_handler import GlobalErrorHandler
@@ -153,3 +154,26 @@ async def test_require_voice_check_raises_when_not_in_vc():
 
     with pytest.raises(UserNotInVoiceError):
         await check_predicate(mock_ctx)
+
+
+@pytest.mark.asyncio
+async def test_configured_bot_owner_check_uses_async_owner_resolver():
+    bot = MagicMock()
+    bot.config = MagicMock(owner_ids=[])
+    bot.is_bot_owner = AsyncMock(return_value=True)
+    bot.is_owner = AsyncMock(return_value=False)
+    user = MagicMock(spec=discord.Member, id=7654321)
+    ctx = MagicMock()
+    ctx.bot = bot
+    ctx.author = user
+    interaction = MagicMock(spec=discord.Interaction)
+    interaction.client = bot
+    interaction.user = user
+
+    async def slash_command(_interaction):
+        return None
+
+    assert await is_bot_owner().predicate(ctx) is True
+    is_app_bot_owner()(slash_command)
+    predicate = slash_command.__discord_app_commands_checks__[0]
+    assert await predicate(interaction) is True

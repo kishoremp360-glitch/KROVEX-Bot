@@ -67,7 +67,7 @@ def compute_join_risk_score(
     signals: List[str] = []
 
     created_at = getattr(member, "created_at", None)
-    if created_at is not None and age_threshold_hours > 0:
+    if isinstance(created_at, datetime) and age_threshold_hours > 0:
         if created_at.tzinfo is None:
             created_at = created_at.replace(tzinfo=timezone.utc)
         age = datetime.now(timezone.utc) - created_at
@@ -118,6 +118,17 @@ def is_impersonation_lookalike(candidate: str, protected: str) -> bool:
     if len(norm_p) < 3 or not norm_c:
         return False
     return norm_c == norm_p
+
+
+def resolve_response_punishment(configured: str, explicitly_configured: bool, response_level: int) -> str:
+    """Apply the security response-level ceiling to an event punishment policy."""
+    if response_level <= 0:
+        return "log_only"
+    if response_level == 1:
+        return configured if explicitly_configured else "log_only"
+    if response_level == 2 and configured in ("ban", "kick"):
+        return "timeout"
+    return configured
 
 
 def capture_guild_structure_snapshot(guild: discord.Guild) -> Dict[str, Any]:
@@ -594,9 +605,9 @@ class SecurityService(commands.Cog):
         member: Optional[discord.Member],
         punishment: str,
         reason: str,
-    ) -> None:
+    ) -> str:
         if not member:
-            return
+            return "skipped: member_not_found"
 
         norm_punishment = (punishment or "not_configured").lower()
 
@@ -609,7 +620,7 @@ class SecurityService(commands.Cog):
                 member.id,
                 getattr(guild, "name", guild.id),
             )
-            return
+            return "skipped: server_owner_immunity"
 
         # 2. Bot Owner Immunity
         if self._is_bot_owner(member.id):
@@ -620,14 +631,14 @@ class SecurityService(commands.Cog):
                 member.id,
                 getattr(guild, "name", guild.id),
             )
-            return
+            return "skipped: bot_owner_immunity"
 
         if norm_punishment in ("not_configured", "log_only", "none"):
             logger.info(
                 "Security policy for %s in '%s' is '%s': Logged without destructive action.",
                 member.id, guild.name, norm_punishment,
             )
-            return
+            return "not_configured"
 
         # Check role hierarchy: bot must be strictly above the member to execute actions
         me = getattr(guild, "me", None)
@@ -640,7 +651,7 @@ class SecurityService(commands.Cog):
                         "Cannot execute %s on %s in '%s': Member's top role (pos %d) >= bot's top role (pos %d).",
                         norm_punishment, member.id, guild.name, pos_member, pos_me,
                     )
-                    return
+                    return "skipped: role_hierarchy"
 
         try:
             if norm_punishment == "warn":
@@ -648,33 +659,42 @@ class SecurityService(commands.Cog):
                     await member.send(
                         f"⚠️ **Security Warning ({guild.name}):** Your recent actions triggered server security thresholds ({reason}). Further unauthorized activity may result in moderation action."
                     )
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("Could not DM security warning to %s in %s: %s", member.id, guild.id, exc)
+                    return "failed: warn_dm"
+                return "applied: warn"
             elif norm_punishment == "ban":
                 if me and hasattr(me, "guild_permissions") and not me.guild_permissions.ban_members:
                     logger.warning("Missing permissions to ban %s in %s", member.id, guild.id)
-                    return
+                    return "failed: missing_ban_members"
                 await guild.ban(member, reason=f"KROVEX Security: {reason}", delete_message_days=0)
+                return "applied: ban"
             elif norm_punishment == "kick":
                 if me and hasattr(me, "guild_permissions") and not me.guild_permissions.kick_members:
                     logger.warning("Missing permissions to kick %s in %s", member.id, guild.id)
-                    return
+                    return "failed: missing_kick_members"
                 await guild.kick(member, reason=f"KROVEX Security: {reason}")
+                return "applied: kick"
             elif norm_punishment == "timeout":
                 if me and hasattr(me, "guild_permissions") and not me.guild_permissions.moderate_members:
                     logger.warning("Missing permissions to timeout %s in %s", member.id, guild.id)
-                    return
+                    return "failed: missing_moderate_members"
                 until = datetime.now(timezone.utc) + timedelta(minutes=10)
                 await member.timeout(until, reason=f"KROVEX Security: {reason}")
+                return "applied: timeout (10m)"
             elif norm_punishment == "quarantine":
                 if me and hasattr(me, "guild_permissions") and not me.guild_permissions.manage_roles:
                     logger.warning("Missing permissions to quarantine %s in %s", member.id, guild.id)
-                    return
+                    return "failed: missing_manage_roles"
                 role = await self._get_quarantine_role(guild)
                 if role:
                     await member.add_roles(role, reason=f"KROVEX Security: {reason}")
+                    return "applied: quarantine"
+                return "failed: quarantine_role_unavailable"
+            return f"failed: unsupported_policy ({norm_punishment})"
         except discord.Forbidden:
             logger.warning("Missing permissions to execute %s on %s in %s", norm_punishment, member.id, guild.id)
+            return f"failed: forbidden ({norm_punishment})"
         except Exception as e:
             logger.error(
                 "Punishment error (%s) for %s: %s",
@@ -682,6 +702,7 @@ class SecurityService(commands.Cog):
                 member.id if member else "?",
                 e,
             )
+            return f"failed: {norm_punishment} ({type(e).__name__})"
 
     async def _handle_nuke_action(
         self,
@@ -721,9 +742,12 @@ class SecurityService(commands.Cog):
                 except Exception:
                     event_punishments = {}
 
+            # Internal event names map to the policy names exposed in the security panel.
+            policy_event = {"bot_add": "anti_bot", "webhook_create": "anti_webhook"}.get(action_type, action_type)
+
             # Specific event policy -> anti_nuke general policy -> fallback (default: not_configured)
             configured_punishment = (
-                event_punishments.get(action_type)
+                event_punishments.get(policy_event)
                 or event_punishments.get("anti_nuke")
                 or settings.get("punishment")
                 or "not_configured"
@@ -736,7 +760,7 @@ class SecurityService(commands.Cog):
                 effective_punishment = "log_only"
             elif response_level == 1:
                 # Level 1: Alert staff; only act if an explicit per-event override is configured
-                effective_punishment = event_punishments.get(action_type) or "log_only"
+                effective_punishment = event_punishments.get(policy_event) or "log_only"
             elif response_level == 2:
                 # Level 2: Non-destructive containment only (downgrade ban/kick to timeout)
                 if configured_punishment in ("ban", "kick"):
@@ -747,7 +771,9 @@ class SecurityService(commands.Cog):
                 effective_punishment = configured_punishment
 
             member = guild.get_member(actor_id)
-            await self._apply_punishment(guild, member, effective_punishment, f"{action_type} threshold exceeded")
+            punishment_result = await self._apply_punishment(
+                guild, member, effective_punishment, f"{action_type} threshold exceeded"
+            )
 
             # Level 4: Emergency Lockdown + Owner Alert
             lockdown_note = ""
@@ -772,7 +798,7 @@ class SecurityService(commands.Cog):
                 guild.id,
                 actor_id,
                 action_type,
-                f"{detail} (count={count}, threshold={threshold}, level={response_level})",
+                f"{detail} (count={count}, threshold={threshold}, level={response_level}; punishment={punishment_result})",
                 effective_punishment,
             )
 
@@ -788,7 +814,8 @@ class SecurityService(commands.Cog):
                                 f"**Actor:** <@{actor_id}>\n"
                                 f"**Detail:** {detail}\n"
                                 f"**Count:** {count}/{threshold}\n"
-                                f"**Punishment Policy:** {effective_punishment}"
+                                f"**Punishment Policy:** {effective_punishment}\n"
+                                f"**Punishment Result:** {punishment_result}"
                                 f"{lockdown_note}"
                             ),
                             color=0xFF0000,
@@ -1124,7 +1151,8 @@ class SecurityService(commands.Cog):
                 severity="high",
             )
 
-        response_level = int(settings.get("response_level", 1) or 1)
+        raw_response_level = settings.get("response_level")
+        response_level = int(raw_response_level) if raw_response_level is not None else 1
         risk_score, signals = compute_join_risk_score(
             member,
             age_threshold_hours=age_threshold_hours,
@@ -1135,17 +1163,23 @@ class SecurityService(commands.Cog):
         # Multi-signal suspicious account check (never punish destructively on age alone)
         if signals and (settings.get("anti_raid") or settings.get("anti_bot")):
             if risk_score >= 60 or ("new_account" in "|".join(signals) and event_punishments.get("account_age")):
-                punishment = event_punishments.get("account_age") or "not_configured"
-                if risk_score < 60 and punishment in ("ban", "kick"):
+                configured_punishment = event_punishments.get("account_age") or "not_configured"
+                if risk_score < 60 and configured_punishment in ("ban", "kick"):
                     punishment = "log_only"
-                elif response_level < 2 and punishment in ("ban", "kick"):
-                    punishment = "log_only"
-                await self._apply_punishment(guild, member, punishment, f"Join risk {risk_score}/100 ({', '.join(signals)})")
+                else:
+                    punishment = resolve_response_punishment(
+                        configured_punishment,
+                        bool(event_punishments.get("account_age")),
+                        response_level,
+                    )
+                punishment_result = await self._apply_punishment(
+                    guild, member, punishment, f"Join risk {risk_score}/100 ({', '.join(signals)})"
+                )
                 await self.bot.security_repo.log_incident(
                     guild.id,
                     member.id,
                     "suspicious_join",
-                    f"Risk={risk_score}/100 signals=[{', '.join(signals)}]",
+                    f"Risk={risk_score}/100 signals=[{', '.join(signals)}]; punishment={punishment_result}",
                     punishment,
                     target_id=member.id,
                     severity="high" if risk_score >= 70 else "medium",
@@ -1153,7 +1187,12 @@ class SecurityService(commands.Cog):
 
         # Raid burst containment + auto-lockdown with 15-minute expiry
         if settings.get("anti_raid") and join_count >= join_rate_max:
-            punishment = event_punishments.get("anti_raid") or "not_configured"
+            configured_punishment = event_punishments.get("anti_raid") or "not_configured"
+            punishment = resolve_response_punishment(
+                configured_punishment,
+                bool(event_punishments.get("anti_raid")),
+                response_level,
+            )
             if response_level >= 4 or settings.get("auto_lockdown_enabled"):
                 db = getattr(self.bot, "db", None)
                 await safe_lockdown_guild(
@@ -1170,16 +1209,18 @@ class SecurityService(commands.Cog):
                         )
                     except Exception:
                         pass
+            punishment_result = await self._apply_punishment(
+                guild, member, punishment, "Anti-raid join rate exceeded"
+            )
             await self.bot.security_repo.log_incident(
                 guild.id,
                 member.id,
                 "raid_detected",
-                f"Join rate {join_count}/{join_rate_max} in {join_rate_window}s (risk={risk_score})",
+                f"Join rate {join_count}/{join_rate_max} in {join_rate_window}s (risk={risk_score}); punishment={punishment_result}",
                 punishment,
                 target_id=member.id,
                 severity="critical",
             )
-            await self._apply_punishment(guild, member, punishment, "Anti-raid join rate exceeded")
 
     @commands.Cog.listener()
     async def on_voice_state_update(
@@ -1205,16 +1246,18 @@ class SecurityService(commands.Cog):
             return
         hop_count = self._track(guild.id, member.id, "voice_hop", 10)
         if hop_count >= 5:
+            punishment_result = await self._apply_punishment(
+                guild, member, "timeout", "Voice channel hopping disruption"
+            )
             await self.bot.security_repo.log_incident(
                 guild.id,
                 member.id,
                 "voice_disruption",
-                f"Rapid voice channel hopping ({hop_count} joins in 10s)",
+                f"Rapid voice channel hopping ({hop_count} joins in 10s); punishment={punishment_result}",
                 "timeout",
                 target_id=member.id,
                 severity="medium",
             )
-            await self._apply_punishment(guild, member, "timeout", "Voice channel hopping disruption")
 
 
 async def setup(bot: "DeathBot") -> None:

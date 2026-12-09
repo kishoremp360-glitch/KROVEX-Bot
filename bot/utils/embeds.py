@@ -36,7 +36,8 @@ COLOR_SUCCESS = _parse_color_env("COLOR_SUCCESS", 0x22C55E)      # Emerald Succe
 COLOR_ERROR = _parse_color_env("COLOR_ERROR", 0xEF4444)          # Ruby Crimson Error
 COLOR_WARNING = _parse_color_env("COLOR_WARNING", 0xF59E0B)      # Amber Warning
 COLOR_INFO = _parse_color_env("COLOR_INFO", 0x3B82F6)            # Sky Blue Accent
-COLOR_DARK = 0x111216                                            # Obsidian Dark
+COLOR_DARK = _parse_color_env("COLOR_DARK", 0x2B2D31)             # Discord-native Graphite
+COLOR_OBSIDIAN = 0x111216                                        # Obsidian Surface
 
 # Global Typography Fonts from .env
 UI_FONT_BODY = os.getenv("UI_FONT_BODY", "Inter").strip() or "Inter"
@@ -96,10 +97,26 @@ class EmbedBuilder:
     """Builder class for constructing standard, visually consistent embeds."""
 
     @staticmethod
+    def dashboard(
+        title: str,
+        description: Optional[str] = None,
+        footer_text: Optional[str] = None,
+    ) -> discord.Embed:
+        """Build the Discord-native graphite dashboard style shown in the reference."""
+        embed = discord.Embed(
+            title=title,
+            description=description,
+            color=COLOR_DARK,
+        )
+        if footer_text:
+            embed.set_footer(text=footer_text)
+        return embed
+
+    @staticmethod
     def base(
         title: Optional[str] = None,
         description: Optional[str] = None,
-        color: int = COLOR_PRIMARY,
+        color: int = COLOR_DARK,
         thumbnail: Optional[str] = None,
         image: Optional[str] = None,
         author_name: Optional[str] = None,

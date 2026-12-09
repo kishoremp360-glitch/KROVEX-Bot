@@ -17,7 +17,7 @@ from discord import app_commands
 from discord.ext import commands
 import psutil
 
-from bot.utils.embeds import EmbedBuilder
+from bot.utils.embeds import COLOR_DARK, EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
 
@@ -466,7 +466,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="🎙️ KROVEX OWNER • VOICE MODERATION DASHBOARD",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX SOVEREIGN • IN-VC MODERATION SUITE")
@@ -491,7 +491,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="🎛️ KROVEX OWNER • VOICE CONTROL CENTRE",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX SOVEREIGN • COMPLETE VOICE CONTROL")
@@ -535,7 +535,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title=f"{KrovexEmoji.BLUE_BUTTERFLIES} KROVEX OWNER • VC STAFF ROLE DIRECTORY",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX SOVEREIGN • PRIVILEGE DELEGATION • AUDITED")
@@ -554,7 +554,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="🔒 KROVEX OWNER • SECURITY GOVERNANCE",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX SECURITY • ABSOLUTE DEFENSE • 24/7 ACTIVE")
@@ -574,7 +574,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="⚡ KROVEX OWNER • AUTOMOD CONTROLS",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX AUTOMOD • REAL-TIME HEURISTICS")
@@ -593,7 +593,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="📜 KROVEX OWNER • LOGGING ARCHITECTURE",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX LOGGING • COMPLETE AUDIT ARCHIVE")
@@ -612,7 +612,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="🎫 KROVEX OWNER • SUPPORT DESK CONTROLS",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX TICKETS • HIGH-AVAILABILITY DISPATCH")
@@ -631,7 +631,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="🪙 KROVEX OWNER • ECONOMY & LEVELING",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX PROGRESSION • VIRTUAL ECONOMY ACTIVE")
@@ -650,7 +650,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="🎵 KROVEX OWNER • MUSIC SYSTEM",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX AUDIO • HIGH-FIDELITY PLAYBACK")
@@ -669,7 +669,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="✨ KROVEX OWNER • SOUL AI ENGINE",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX SOUL • CONVERSATIONAL AI ACTIVE")
@@ -692,7 +692,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="⚙️ KROVEX OWNER • BOT CONFIGURATION",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX GOVERNANCE • FULL SOVEREIGN AUTHORITY")
@@ -721,7 +721,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="🩺 KROVEX OWNER • SUBSYSTEM DIAGNOSTICS",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX DIAGNOSTICS • REAL-TIME HEALTH VERIFICATION")
@@ -754,7 +754,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="📈 KROVEX OWNER • TASKS & HOST TELEMETRY",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX TELEMETRY • PROCESS & QUEUE MONITORING")
@@ -790,7 +790,7 @@ class OwnerDashboardView(discord.ui.View):
             embed = discord.Embed(
                 title="👑 KROVEX • SOVEREIGN OWNER CONTROL PANEL",
                 description=desc,
-                color=BRAND_COLOR,
+                color=COLOR_DARK,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text="KROVEX SOVEREIGN • PROTECTION • PRECISION • CONTROL")
@@ -870,7 +870,7 @@ class OwnerDashboardView(discord.ui.View):
                 f"• **Created At:** {KrovexEmoji.CRESCENT_MOON} `<t:{int(guild.created_at.timestamp())}:R>`\n"
                 f"• **Bot Joined:** `<t:{int(guild.me.joined_at.timestamp())}:R>`"
             ),
-            color=BRAND_COLOR,
+            color=COLOR_DARK,
         )
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
@@ -992,8 +992,21 @@ class OwnerDashboardCog(commands.Cog, name="Owner Dashboard"):
                     await ctx_or_interaction.send(embed=vc_embed, view=vc_view)
                 return
 
-            view = OwnerDashboardView(self.bot, guild)
-            embed = await view._build_embed(guild)
+            selected_channel = None
+            if isinstance(user, discord.Member) and user.voice and isinstance(user.voice.channel, discord.VoiceChannel):
+                selected_channel = user.voice.channel
+            elif guild.voice_channels:
+                active_vcs = [vc for vc in guild.voice_channels if len(getattr(vc, "members", [])) > 0]
+                selected_channel = active_vcs[0] if active_vcs else guild.voice_channels[0]
+
+            from bot.cogs.ownervc.dashboard import OwnerVCControlView, build_owner_vc_embed
+            view = OwnerVCControlView(self.bot, selected_channel)
+            ban_count = await view._get_ban_count()
+            embed = build_owner_vc_embed(
+                selected_channel,
+                ban_count=ban_count,
+                guild=guild,
+            )
 
             if is_interaction:
                 await ctx_or_interaction.followup.send(embed=embed, view=view, ephemeral=True)
@@ -1173,7 +1186,7 @@ class OwnerDashboardCog(commands.Cog, name="Owner Dashboard"):
         embed = EmbedBuilder.base(
             title="🛡️ Authorized VC Staff Roles",
             description=f"Members with these roles have access to `.vcstaff`:\n\n{desc}\n\nUse `.vcstaff add @Role` or `.vcstaff remove @Role`.",
-            color=BRAND_COLOR,
+            color=COLOR_DARK,
         )
         await ctx.reply(embed=embed)
 

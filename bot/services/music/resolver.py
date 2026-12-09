@@ -677,8 +677,9 @@ class AudioResolver:
                 top_aud = audius_info["entries"][0]
                 aud_title = top_aud.get("title") or ""
                 aud_uploader = top_aud.get("uploader") or ""
-                match_score = self.calculate_match_score(sc_target, aud_title, aud_uploader, "")
-                if match_score >= 0.35:
+                original_query = clean_q if not self.is_url(query) else query.strip()
+                match_score = self.calculate_match_score(original_query, aud_title, aud_uploader, "")
+                if match_score >= (0.75 if bot_challenge_detected else 0.35):
                     logger.info("Audius resolved matching candidate '%s' (score: %.2f)", aud_title, match_score)
                     return audius_info, spotify_meta
         except Exception as aud_err:
@@ -692,8 +693,9 @@ class AudioResolver:
                 top_jam = jam_info["entries"][0]
                 jam_title = top_jam.get("title") or ""
                 jam_uploader = top_jam.get("uploader") or ""
-                match_score = self.calculate_match_score(sc_target, jam_title, jam_uploader, "")
-                if match_score >= 0.35:
+                original_query = clean_q if not self.is_url(query) else query.strip()
+                match_score = self.calculate_match_score(original_query, jam_title, jam_uploader, "")
+                if match_score >= (0.75 if bot_challenge_detected else 0.35):
                     logger.info("Jamendo resolved matching candidate '%s' (score: %.2f)", jam_title, match_score)
                     return jam_info, spotify_meta
         except Exception as jam_err:

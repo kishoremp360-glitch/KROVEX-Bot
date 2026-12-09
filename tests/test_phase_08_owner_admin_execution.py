@@ -24,6 +24,7 @@ import discord
 
 from bot.cogs.admin.cog import ServerAdmin, _parse_color
 from bot.cogs.admin.owner_panel import OwnerDashboardCog, OwnerDashboardView
+from bot.cogs.ownervc.dashboard import OwnerVCControlView
 from bot.cogs.admin.setup_wizard import ServerSetupView
 from bot.cogs.security.cog import Security
 from bot.cogs.security.panel import SecurityWhitelistView
@@ -335,7 +336,7 @@ def test_p8_tc05_owner_panel_voice_decoupling(mock_bot):
         interaction.followup.send.assert_awaited_once()
         kwargs = interaction.followup.send.call_args[1]
         assert "view" in kwargs
-        assert isinstance(kwargs["view"], OwnerDashboardView)
+        assert kwargs["view"].__class__.__name__ == "OwnerVCControlView"
         assert kwargs.get("ephemeral") is True
 
         # 2. Unauthorized ordinary user rejected

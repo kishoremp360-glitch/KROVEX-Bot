@@ -23,15 +23,15 @@ export function LockdownVisualizer() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
       <div className="lg:col-span-5 space-y-4">
-        <div className="text-xs font-mono uppercase tracking-wider text-[#22D3EE]">
+        <div className="text-xs font-mono uppercase tracking-wider text-[#4F46E5]">
           ZERO-BREAKAGE RECOVERY
         </div>
-        <h3 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] leading-tight">
+        <h3 className="text-2xl sm:text-3xl font-bold text-[#172033] leading-tight">
           Lockdown Without Breaking Read-Only Channels
         </h3>
-        <p className="text-sm text-[#94A3B8] leading-relaxed">
-          KROVEX snapshots every channel&apos;s <code className="text-[#22D3EE]">@everyone</code> overwrite in SQLite
-          before locking—so <code className="text-[#8B5CF6]">/security unlockdown</code> restores your exact server
+        <p className="text-sm text-[#5B6475] leading-relaxed">
+          KROVEX snapshots every channel&apos;s <code className="text-[#4F46E5]">@everyone</code> overwrite in SQLite
+          before locking—so <code className="text-[#6D5CE7]">/security unlockdown</code> restores your exact server
           permissions.
         </p>
 
@@ -41,8 +41,8 @@ export function LockdownVisualizer() {
             onClick={() => setLocked(true)}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold border transition ${
               locked
-                ? "bg-[#EF4444]/20 border-[#EF4444] text-[#F8FAFC] shadow-[0_0_20px_rgba(239,68,68,0.28)]"
-                : "bg-[#171D2E] border-slate-700 text-[#F8FAFC] hover:border-[#EF4444]"
+                ? "bg-[#EF4444]/20 border-[#EF4444] text-[#172033] shadow-[0_0_20px_rgba(239,68,68,0.28)]"
+                : "bg-[#EEF1F7] border-slate-300 text-[#172033] hover:border-[#EF4444]"
             }`}
           >
             <Lock className="w-3.5 h-3.5 text-[#EF4444]" /> Simulate Lockdown
@@ -52,21 +52,21 @@ export function LockdownVisualizer() {
             onClick={() => setLocked(false)}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold border transition ${
               !locked
-                ? "bg-[#22C55E]/15 border-[#22C55E] text-[#F8FAFC]"
-                : "bg-[#171D2E] border-slate-700 text-[#F8FAFC] hover:border-[#22C55E]"
+                ? "bg-[#22C55E]/15 border-[#22C55E] text-[#172033]"
+                : "bg-[#EEF1F7] border-slate-300 text-[#172033] hover:border-[#22C55E]"
             }`}
           >
-            <RotateCcw className="w-3.5 h-3.5 text-[#22C55E]" /> Run /security unlockdown
+            <RotateCcw className="w-3.5 h-3.5 text-[#15803D]" /> Run /security unlockdown
           </button>
         </div>
       </div>
 
       {/* Visual Discord Channel Tree */}
       <div className="lg:col-span-7">
-        <div className="rounded-2xl bg-[#0B0F1A]/90 border border-slate-800/90 p-5 space-y-2.5">
-          <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8] pb-2 border-b border-slate-800/80">
+        <div className="rounded-2xl bg-[#F1F3F8]/90 border border-slate-200/90 p-5 space-y-2.5">
+          <div className="flex items-center justify-between text-[11px] font-mono text-[#5B6475] pb-2 border-b border-slate-200/80">
             <span>GUILD CHANNELS // OVERWRITE STATE</span>
-            <span className={locked ? "text-[#EF4444]" : "text-[#22C55E]"}>
+            <span className={locked ? "text-[#EF4444]" : "text-[#15803D]"}>
               {locked ? "LOCKDOWN ENGAGED (15M AUTO-UNLOCK)" : "NORMAL OPERATION"}
             </span>
           </div>
@@ -85,11 +85,11 @@ export function LockdownVisualizer() {
               <motion.div
                 key={ch.name}
                 layout
-                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#101421]/85 border border-slate-800/80"
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#FFFFFF]/85 border border-slate-200/80"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Hash className="w-4 h-4 text-[#94A3B8] shrink-0" />
-                  <span className="text-sm font-medium text-[#F8FAFC]">{ch.name}</span>
+                  <Hash className="w-4 h-4 text-[#5B6475] shrink-0" />
+                  <span className="text-sm font-medium text-[#172033]">{ch.name}</span>
                   <span className="hidden sm:inline text-[11px] font-mono text-slate-500 truncate">
                     {ch.snapshotLabel}
                   </span>
@@ -101,8 +101,8 @@ export function LockdownVisualizer() {
                       locked && ch.baseState === "open"
                         ? "text-[#EF4444] border-[#EF4444]/40 bg-[#EF4444]/10"
                         : ch.baseState === "readonly"
-                          ? "text-[#22D3EE] border-[#22D3EE]/35 bg-[#22D3EE]/10"
-                          : "text-[#22C55E] border-[#22C55E]/35 bg-[#22C55E]/10"
+                          ? "text-[#4F46E5] border-[#4F46E5]/35 bg-[#4F46E5]/10"
+                          : "text-[#15803D] border-[#22C55E]/35 bg-[#22C55E]/10"
                     }`}
                   >
                     {isCurrentlyLocked ? (

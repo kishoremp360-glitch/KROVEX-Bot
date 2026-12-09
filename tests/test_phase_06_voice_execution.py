@@ -176,8 +176,8 @@ def test_p6_tc03_three_dropdown_ownervc_dashboard(mock_bot, mock_guild):
     view = OwnerVCControlView(mock_bot, vc)
     selects = [item for item in view.children if isinstance(item, discord.ui.Select)]
 
-    # Must contain scope selector + 3 control select menus
-    assert len(selects) == 4
+    # Must contain exactly 3 control select menus
+    assert len(selects) == 3
     by_type = {type(s): s for s in selects}
 
     # Dropdown 1: Voice Moderation

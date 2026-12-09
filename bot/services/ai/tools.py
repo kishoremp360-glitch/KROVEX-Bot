@@ -661,7 +661,7 @@ class ToolRegistry:
         if not mod_cog or not target:
             return ToolResult(False, "Please specify which member to ban.")
         try:
-            await mod_cog._execute_ban(ctx, member=target, reason=reason, delete_message_days=0)
+            await mod_cog._execute_ban(ctx, target=target, reason=reason, delete_days=0)
             return ToolResult(True, f"Done! 🔨 Banned **{target.display_name}** from the server.", action_type="mod_ban")
         except Exception as e:
             return ToolResult(False, f"Could not ban member: {e}")

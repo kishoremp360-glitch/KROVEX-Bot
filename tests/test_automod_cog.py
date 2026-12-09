@@ -1,6 +1,7 @@
 """Unit tests for the Advanced AutoMod Cog and Service."""
 
 import json
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock
 import pytest
 import discord
@@ -145,7 +146,7 @@ async def test_automod_punishment_escalation_ladder():
     message.delete = AsyncMock()
 
     # Apply base "warn" action
-    await service._apply_action(message, action="warn", reason="Bad words filter")
+    applied = await service._apply_action(message, action="warn", reason="Bad words filter")
 
     # Message must be deleted
     message.delete.assert_awaited_once()
@@ -154,3 +155,64 @@ async def test_automod_punishment_escalation_ladder():
     timeout_reason = message.author.timeout.call_args[1].get("reason", "")
     assert "Automated Punishment Ladder" in timeout_reason
     assert "1 hour" in str(message.channel.send.call_args) or "60m" in str(message.channel.send.call_args)
+    assert applied == "timeout_60m+delete"
+
+
+@pytest.mark.asyncio
+async def test_automod_logs_failed_timeout_as_failed():
+    bot = MagicMock()
+    bot.db = MagicMock()
+    bot.db.fetchone = AsyncMock(return_value={"cnt": 0})
+    service = AutoModService(bot)
+
+    message = MagicMock(spec=discord.Message)
+    message.guild = MagicMock(spec=discord.Guild, id=999999)
+    message.author = MagicMock(spec=discord.Member, id=888888)
+    message.author.timeout = AsyncMock(side_effect=discord.Forbidden(MagicMock(), "missing permission"))
+    message.channel = MagicMock(spec=discord.TextChannel)
+    message.channel.send = AsyncMock()
+    message.delete = AsyncMock()
+
+    applied = await service._apply_action(message, action="timeout", reason="test")
+    assert applied == "timeout_5m_failed+delete"
+
+
+@pytest.mark.asyncio
+async def test_automod_escalates_on_third_violation():
+    bot = MagicMock()
+    bot.db = MagicMock()
+    bot.db.fetchone = AsyncMock(return_value={"cnt": 2})
+    service = AutoModService(bot)
+
+    message = MagicMock(spec=discord.Message)
+    message.guild = MagicMock(spec=discord.Guild, id=999999)
+    message.author = MagicMock(spec=discord.Member, id=888888)
+    message.author.timeout = AsyncMock()
+    message.channel = MagicMock(spec=discord.TextChannel)
+    message.channel.send = AsyncMock()
+    message.delete = AsyncMock()
+
+    applied = await service._apply_action(message, action="warn", reason="test")
+    assert applied == "timeout_10m+delete"
+    assert message.author.timeout.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_automod_escalates_existing_timeout_action():
+    bot = MagicMock()
+    bot.db = MagicMock()
+    bot.db.fetchone = AsyncMock(return_value={"cnt": 2})
+    service = AutoModService(bot)
+
+    message = MagicMock(spec=discord.Message)
+    message.guild = MagicMock(spec=discord.Guild, id=999999)
+    message.author = MagicMock(spec=discord.Member, id=888888)
+    message.author.timeout = AsyncMock()
+    message.channel = MagicMock(spec=discord.TextChannel)
+    message.channel.send = AsyncMock()
+    message.delete = AsyncMock()
+
+    applied = await service._apply_action(message, action="timeout", duration_seconds=60, reason="test")
+    assert applied == "timeout_10m+delete"
+    timeout_until = message.author.timeout.await_args.args[0]
+    assert timeout_until > datetime.now(timezone.utc)

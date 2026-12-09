@@ -47,26 +47,26 @@ export function ConfirmModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-md rounded-xl bg-[#171D2E] border border-slate-700 p-6 shadow-2xl"
+            className="w-full max-w-md rounded-xl bg-[#EEF1F7] border border-slate-300 p-6 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3 mb-3">
-              <div className="flex items-center gap-2.5 text-[#F59E0B]">
+              <div className="flex items-center gap-2.5 text-[#B45309]">
                 <AlertTriangle className="w-5 h-5 shrink-0" />
-                <h3 className="text-base font-bold text-[#F8FAFC]">{title}</h3>
+                <h3 className="text-base font-bold text-[#172033]">{title}</h3>
               </div>
               <button
                 onClick={onCancel}
-                className="text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+                className="text-[#5B6475] hover:text-[#172033] cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-sm text-[#94A3B8] leading-relaxed mb-6">{description}</p>
+            <p className="text-sm text-[#5B6475] leading-relaxed mb-6">{description}</p>
             <div className="flex justify-end gap-3">
               <button
                 onClick={onCancel}
-                className="px-4 py-2 rounded-lg bg-[#101421] border border-slate-700 text-sm text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer transition"
+                className="px-4 py-2 rounded-lg bg-[#FFFFFF] border border-slate-300 text-sm text-[#5B6475] hover:text-[#172033] cursor-pointer transition"
               >
                 Cancel
               </button>

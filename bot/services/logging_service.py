@@ -352,8 +352,8 @@ class LoggingService(commands.Cog):
         created_ago = _format_time_ago(member.created_at)
 
         embed = discord.Embed(
-            title="Member joined",
-            description=f"{member.mention} {ordinal_str} to join\ncreated {created_ago} ago",
+            title="📥 Member Joined",
+            description=f"{disp_name} ({handle}) {ordinal_str} to join\ncreated {created_ago} ago",
             color=0x57F287,
             timestamp=datetime.now(timezone.utc),
         )

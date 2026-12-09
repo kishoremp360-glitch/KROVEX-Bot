@@ -52,57 +52,57 @@ export default function AntiSpamPhishingPage() {
 
   return (
     <DashboardShell guildId={guildId}>
-      <div className="flex items-center gap-3 border-b border-slate-800 pb-5 mb-6">
-        <Filter className="w-6 h-6 text-[#22D3EE]" />
-        <h1 className="text-xl font-bold text-[#F8FAFC]">Anti-Spam &amp; Phishing Allowlist</h1>
+      <div className="flex items-center gap-3 border-b border-slate-200 pb-5 mb-6">
+        <Filter className="w-6 h-6 text-[#4F46E5]" />
+        <h1 className="text-xl font-bold text-[#172033]">Anti-Spam &amp; Phishing Allowlist</h1>
       </div>
 
       {err && <div className="mb-4 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 text-sm text-[#EF4444]">{err}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-6">
-          <h2 className="text-sm font-semibold text-[#22D3EE] mb-4">Per-Guild Domain Allowlist</h2>
+        <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-6">
+          <h2 className="text-sm font-semibold text-[#4F46E5] mb-4">Per-Guild Domain Allowlist</h2>
           <div className="flex gap-2 mb-4">
             <input
               value={domainInput}
               onChange={(e) => setDomainInput(e.target.value)}
               placeholder="e.g. partner-site.org"
-              className="flex-1 px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-sm text-[#F8FAFC]"
+              className="flex-1 px-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-300 text-sm text-[#172033]"
             />
             <button
               onClick={() => mutateAllowlist("add", domainInput)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-xs font-semibold text-white cursor-pointer"
             >
               <Plus className="w-4 h-4" /> Add
             </button>
           </div>
           <div className="space-y-2">
             {allowlist.map((d) => (
-              <div key={d} className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#101421] border border-slate-800 text-xs">
-                <span className="font-mono text-[#F8FAFC]">{d}</span>
+              <div key={d} className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-200 text-xs">
+                <span className="font-mono text-[#172033]">{d}</span>
                 <button
                   onClick={() => mutateAllowlist("remove", d)}
-                  className="text-[#EF4444] hover:text-red-300 cursor-pointer"
+                  className="text-[#EF4444] hover:text-red-700 cursor-pointer"
                   aria-label={`Remove ${d}`}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             ))}
-            {allowlist.length === 0 && <p className="text-xs text-[#94A3B8]">No custom allowlisted domains.</p>}
+            {allowlist.length === 0 && <p className="text-xs text-[#5B6475]">No custom allowlisted domains.</p>}
           </div>
         </div>
 
-        <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-6">
-          <h2 className="text-sm font-semibold text-[#22D3EE] mb-4">Recent AutoMod Violations</h2>
+        <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-6">
+          <h2 className="text-sm font-semibold text-[#4F46E5] mb-4">Recent AutoMod Violations</h2>
           <div className="space-y-2 max-h-80 overflow-auto text-xs">
             {violations.slice(0, 12).map((v, idx) => (
-              <div key={idx} className="p-3 rounded-lg bg-[#101421] border border-slate-800">
-                <div className="font-semibold text-[#F8FAFC]">{v.rule_type}</div>
-                <div className="text-[#94A3B8] mt-0.5">{v.action_taken}</div>
+              <div key={idx} className="p-3 rounded-lg bg-[#FFFFFF] border border-slate-200">
+                <div className="font-semibold text-[#172033]">{v.rule_type}</div>
+                <div className="text-[#5B6475] mt-0.5">{v.action_taken}</div>
               </div>
             ))}
-            {violations.length === 0 && <p className="text-[#94A3B8]">No recent AutoMod violations.</p>}
+            {violations.length === 0 && <p className="text-[#5B6475]">No recent AutoMod violations.</p>}
           </div>
         </div>
       </div>

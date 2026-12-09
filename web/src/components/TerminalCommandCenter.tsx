@@ -75,17 +75,17 @@ const QUICK_CMDS = [
 function toneClass(tone?: TermEntry["lines"][number]["tone"]) {
   switch (tone) {
     case "cyan":
-      return "text-[#22D3EE]";
+      return "text-[#4F46E5]";
     case "purple":
-      return "text-[#C4B5FD]";
+      return "text-[#5144B5]";
     case "green":
-      return "text-[#22C55E]";
+      return "text-[#15803D]";
     case "amber":
-      return "text-[#F59E0B]";
+      return "text-[#B45309]";
     case "red":
       return "text-[#EF4444]";
     default:
-      return "text-[#94A3B8]";
+      return "text-[#5B6475]";
   }
 }
 
@@ -133,17 +133,17 @@ export function TerminalCommandCenter() {
   const lastCmd = history[history.length - 1]?.cmd || "/security status";
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-[#0B0E17] shadow-2xl overflow-hidden font-mono">
+    <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden font-mono">
       {/* Terminal Window Chrome */}
-      <div className="px-4 py-2.5 bg-[#101421] border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-          <span className="w-2.5 h-2.5 rounded-full bg-slate-700" />
-          <span className="w-2.5 h-2.5 rounded-full bg-slate-700" />
-          <span className="w-2.5 h-2.5 rounded-full bg-slate-700" />
-          <Terminal className="w-3.5 h-3.5 text-[#22D3EE] ml-2" />
-          <span className="text-[#F8FAFC]">krovex-cli</span>
+      <div className="px-4 py-2.5 bg-[#FFFFFF] border-b border-slate-200/90 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs text-[#5B6475]">
+          <span className="w-2.5 h-2.5 rounded-full bg-slate-200" />
+          <span className="w-2.5 h-2.5 rounded-full bg-slate-200" />
+          <span className="w-2.5 h-2.5 rounded-full bg-slate-200" />
+          <Terminal className="w-3.5 h-3.5 text-[#4F46E5] ml-2" />
+          <span className="text-[#172033]">krovex-cli</span>
           <span className="text-slate-600">•</span>
-          <span className="inline-flex items-center gap-1 text-[11px] text-[#C4B5FD]">
+          <span className="inline-flex items-center gap-1 text-[11px] text-[#5144B5]">
             <Lock className="w-3 h-3" /> guild.owner === true
           </span>
         </div>
@@ -152,11 +152,11 @@ export function TerminalCommandCenter() {
           <button
             type="button"
             onClick={() => copyLast(lastCmd)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#171D2E] border border-slate-700 text-[#F8FAFC] hover:border-[#22D3EE] transition"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#EEF1F7] border border-slate-300 text-[#172033] hover:border-[#4F46E5] transition"
           >
             {copiedCmd === lastCmd ? (
               <>
-                <Check className="w-3 h-3 text-[#22C55E]" /> Copied
+                <Check className="w-3 h-3 text-[#15803D]" /> Copied
               </>
             ) : (
               <>
@@ -170,7 +170,7 @@ export function TerminalCommandCenter() {
               setHistory([{ id: Date.now(), cmd: "/security status", lines: PRESET_OUTPUTS["/security status"] }])
             }
             title="Reset terminal"
-            className="p-1.5 rounded bg-[#171D2E] border border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC] transition"
+            className="p-1.5 rounded bg-[#EEF1F7] border border-slate-200 text-[#5B6475] hover:text-[#172033] transition"
           >
             <RotateCcw className="w-3 h-3" />
           </button>
@@ -178,16 +178,16 @@ export function TerminalCommandCenter() {
       </div>
 
       {/* Quick-Run Command Chips */}
-      <div className="px-4 py-2.5 border-b border-slate-800/70 bg-[#0D111C] flex flex-wrap items-center gap-1.5 text-[11px]">
+      <div className="px-4 py-2.5 border-b border-slate-200/70 bg-[#FFFFFF] flex flex-wrap items-center gap-1.5 text-[11px]">
         <span className="text-slate-500 mr-1">Run:</span>
         {QUICK_CMDS.map((cmd) => (
           <button
             key={cmd}
             type="button"
             onClick={() => runCommand(cmd)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#101421] border border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC] hover:border-[#8B5CF6]/70 transition"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#FFFFFF] border border-slate-200 text-[#5B6475] hover:text-[#172033] hover:border-[#6D5CE7]/70 transition"
           >
-            <Play className="w-2.5 h-2.5 text-[#8B5CF6]" />
+            <Play className="w-2.5 h-2.5 text-[#6D5CE7]" />
             {cmd}
           </button>
         ))}
@@ -204,11 +204,11 @@ export function TerminalCommandCenter() {
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
               className="space-y-1"
             >
-              <div className="flex items-center gap-2 text-[#F8FAFC]">
-                <span className="text-[#8B5CF6]">krovex@owner:~$</span>
+              <div className="flex items-center gap-2 text-[#172033]">
+                <span className="text-[#6D5CE7]">krovex@owner:~$</span>
                 <span>{entry.cmd}</span>
               </div>
-              <div className="pl-3 border-l border-slate-800 space-y-0.5">
+              <div className="pl-3 border-l border-slate-200 space-y-0.5">
                 {entry.lines.map((line, i) => (
                   <div key={i} className={`${toneClass(line.tone)} whitespace-pre-wrap`}>
                     {line.text}
@@ -223,20 +223,20 @@ export function TerminalCommandCenter() {
       {/* Interactive Prompt Input */}
       <form
         onSubmit={handleSubmit}
-        className="px-4 py-3 border-t border-slate-800/80 bg-[#080A12] flex items-center gap-2 text-xs"
+        className="px-4 py-3 border-t border-slate-200/80 bg-[#F5F7FB] flex items-center gap-2 text-xs"
       >
-        <span className="text-[#22D3EE] shrink-0">krovex@owner:~$</span>
+        <span className="text-[#4F46E5] shrink-0">krovex@owner:~$</span>
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder='Type a command (e.g. "/security lockdown" or "help") and press Enter...'
           aria-label="Interactive KROVEX command prompt"
-          className="flex-1 bg-transparent text-[#F8FAFC] placeholder:text-slate-600 focus:outline-none"
+          className="flex-1 bg-transparent text-[#172033] placeholder:text-slate-600 focus:outline-none"
         />
         <button
           type="submit"
-          className="px-3 py-1 rounded bg-[#171D2E] border border-slate-700 text-[#F8FAFC] hover:border-[#22D3EE] transition"
+          className="px-3 py-1 rounded bg-[#EEF1F7] border border-slate-300 text-[#172033] hover:border-[#4F46E5] transition"
         >
           Run
         </button>

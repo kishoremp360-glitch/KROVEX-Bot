@@ -18,6 +18,7 @@ import pytest
 
 from bot.cogs.ownervc.dashboard import (
     OwnerVCControlView,
+    VoiceScopeSelect,
     VoiceModerationSelect,
     VoicePrivacyCapacitySelect,
     MessageModerationSelect,
@@ -154,7 +155,7 @@ async def test_view_has_exactly_three_dropdowns():
     vc = _make_vc(guild)
     view = OwnerVCControlView(bot, vc)
 
-    # Must contain exactly 3 select items in rows 0, 1, 2
+    # Exactly 3 section select items
     selects = [item for item in view.children if isinstance(item, discord.ui.Select)]
     assert len(selects) == 3
 
@@ -162,17 +163,17 @@ async def test_view_has_exactly_three_dropdowns():
     assert isinstance(s1, VoiceModerationSelect)
     assert s1.placeholder == "Voice moderation"
     assert s1.row == 0
-    assert len(s1.options) == 17
+    assert len(s1.options) == 23
 
     assert isinstance(s2, VoicePrivacyCapacitySelect)
     assert s2.placeholder == "Voice room privacy and capacity"
     assert s2.row == 1
-    assert len(s2.options) == 14
+    assert len(s2.options) == 19
 
     assert isinstance(s3, MessageModerationSelect)
     assert s3.placeholder == "Message moderation"
     assert s3.row == 2
-    assert len(s3.options) == 10
+    assert len(s3.options) == 11
 
 
 # ─────────────────────────────────────────────────────────────────────────────

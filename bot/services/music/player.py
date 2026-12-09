@@ -249,9 +249,16 @@ class GuildAudioPlayer:
             if self.current_track == track and self.state == PlayerState.PLAYING:
                 return 0, True
 
+            vc = self.voice_client
+            if vc is not None and not vc.is_connected():
+                async with self.lock:
+                    pos = self.queue.index(track) + 1 if track in self.queue else len(self.queue)
+                return max(1, pos), False
+
             async with self.lock:
-                pos = self.queue.index(track) + 1 if track in self.queue else len(self.queue)
-            return max(1, pos), False
+                if track in self.queue:
+                    self.queue.remove(track)
+            return 0, False
         else:
             async with self.lock:
                 self.queue.append(track)

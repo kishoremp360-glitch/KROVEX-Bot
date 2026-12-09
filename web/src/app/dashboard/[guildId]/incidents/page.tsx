@@ -51,10 +51,10 @@ export default function IncidentCenterPage() {
 
   return (
     <DashboardShell guildId={guildId}>
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 mb-6">
         <div className="flex items-center gap-3">
-          <AlertOctagon className="w-6 h-6 text-[#F59E0B]" />
-          <h1 className="text-xl font-bold text-[#F8FAFC]">Incident Center</h1>
+          <AlertOctagon className="w-6 h-6 text-[#B45309]" />
+          <h1 className="text-xl font-bold text-[#172033]">Incident Center</h1>
         </div>
         <div className="flex gap-2">
           {["all", "critical", "high", "medium"].map((sev) => (
@@ -63,8 +63,8 @@ export default function IncidentCenterPage() {
               onClick={() => setSeverityFilter(sev)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize border cursor-pointer ${
                 severityFilter === sev
-                  ? "bg-[#8B5CF6] border-[#8B5CF6] text-white"
-                  : "bg-[#171D2E] border-slate-700 text-[#94A3B8]"
+                  ? "bg-[#6D5CE7] border-[#6D5CE7] text-white"
+                  : "bg-[#EEF1F7] border-slate-300 text-[#5B6475]"
               }`}
             >
               {sev}
@@ -92,28 +92,28 @@ export default function IncidentCenterPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18 }}
-                className="rounded-xl bg-[#171D2E] border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-4 hover:border-slate-700 transition"
+                className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4 hover:border-slate-300 transition"
               >
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-xs text-[#22D3EE]">#{inc.id}</span>
-                <span className="font-semibold text-sm text-[#F8FAFC]">{inc.action_type}</span>
-                <span className="text-[11px] px-2 py-0.5 rounded bg-[#101421] text-[#94A3B8]">
+                <span className="font-mono text-xs text-[#4F46E5]">#{inc.id}</span>
+                <span className="font-semibold text-sm text-[#172033]">{inc.action_type}</span>
+                <span className="text-[11px] px-2 py-0.5 rounded bg-[#FFFFFF] text-[#5B6475]">
                   {inc.status || "open"}
                 </span>
               </div>
-              <p className="text-xs text-[#94A3B8] mt-1">{inc.details}</p>
+              <p className="text-xs text-[#5B6475] mt-1">{inc.details}</p>
             </div>
             <div className="flex gap-2">
               <button
                 onClick={() => setStatus(inc.id, "acknowledged")}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#101421] border border-slate-700 text-xs text-[#22D3EE] hover:border-[#22D3EE] cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FFFFFF] border border-slate-300 text-xs text-[#4F46E5] hover:border-[#4F46E5] cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" /> Ack
               </button>
               <button
                 onClick={() => setStatus(inc.id, "closed")}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#101421] border border-slate-700 text-xs text-[#22C55E] hover:border-[#22C55E] cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FFFFFF] border border-slate-300 text-xs text-[#15803D] hover:border-[#22C55E] cursor-pointer"
               >
                 <XCircle className="w-3.5 h-3.5" /> Close
               </button>
@@ -122,7 +122,7 @@ export default function IncidentCenterPage() {
             ))}
           </AnimatePresence>
           {filtered.length === 0 && (
-            <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-6 text-sm text-[#94A3B8]">
+            <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-6 text-sm text-[#5B6475]">
               No incidents match this filter.
             </div>
           )}

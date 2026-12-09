@@ -149,11 +149,15 @@ class AutoModService(commands.Cog):
         return False
 
     async def _apply_action(self, message: discord.Message, action: str,
-                             duration_seconds: int = 300, reason: str = "AutoMod") -> None:
+                             duration_seconds: int = 300, reason: str = "AutoMod") -> str:
+        deleted = False
         try:
             await message.delete()
-        except Exception:
-            pass
+            deleted = True
+        except discord.NotFound:
+            deleted = True
+        except Exception as exc:
+            logger.warning("AutoMod could not delete message %s: %s", getattr(message, "id", "?"), exc)
 
         # Check rolling 24h violation count for automated punishment ladder escalation
         recent_count = 0
@@ -173,16 +177,21 @@ class AutoModService(commands.Cog):
         # 3-4 infractions -> 10-minute timeout
         # <3 infractions -> base action
         escalated_reason = None
-        if recent_count >= 4:
+        infraction_number = recent_count + 1
+        if infraction_number >= 5:
             action = "timeout"
             duration_seconds = 3600
-            escalated_reason = f"Automated Punishment Ladder (Infraction #{recent_count + 1} in 24h): {reason}"
-        elif recent_count >= 2 and action != "timeout":
+            escalated_reason = f"Automated Punishment Ladder (Infraction #{infraction_number} in 24h): {reason}"
+        elif infraction_number >= 3:
             action = "timeout"
             duration_seconds = 600
-            escalated_reason = f"Automated Punishment Ladder (Infraction #{recent_count + 1} in 24h): {reason}"
+            escalated_reason = f"Automated Punishment Ladder (Infraction #{infraction_number} in 24h): {reason}"
 
         active_reason = escalated_reason or reason
+        suffix = "+delete" if deleted else "+delete_failed"
+
+        if action == "delete":
+            return "delete" if deleted else "delete_failed"
 
         if action == "warn":
             try:
@@ -190,8 +199,10 @@ class AutoModService(commands.Cog):
                     f"⚠️ {message.author.mention} your message was removed: **{active_reason}**",
                     delete_after=8
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("AutoMod warning failed for user %s: %s", message.author.id, exc)
+                return f"warn_failed{suffix}"
+            return f"warn{suffix}"
         elif action == "timeout":
             try:
                 until = datetime.now(timezone.utc) + timedelta(seconds=duration_seconds)
@@ -200,8 +211,10 @@ class AutoModService(commands.Cog):
                     f"🛑 {message.author.mention} has been placed in timeout for {max(1, duration_seconds // 60)}m: **{active_reason}**",
                     delete_after=10
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("AutoMod timeout failed for user %s: %s", message.author.id, exc)
+                return f"timeout_{max(1, duration_seconds // 60)}m_failed{suffix}"
+            return f"timeout_{max(1, duration_seconds // 60)}m{suffix}"
         elif action == "dm":
             try:
                 content = f"Your message in **{message.guild.name}** was removed: **{active_reason}**"
@@ -216,8 +229,11 @@ class AutoModService(commands.Cog):
                     )
                 else:
                     await message.author.send(content)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("AutoMod DM failed for user %s: %s", message.author.id, exc)
+                return f"dm_failed{suffix}"
+            return f"dm{suffix}"
+        return f"{action}_unsupported{suffix}"
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
@@ -262,8 +278,8 @@ class AutoModService(commands.Cog):
             is_threat, threat_url, threat_reason = self.threat_service.scan_message(content, allowlist=allowlist)
             if is_threat:
                 # Immediate escalation: 1-hour timeout for zero-day phishing / token grabbers
-                await self._apply_action(message, "timeout", 3600, reason=threat_reason or "Malicious Phishing / Scam URL Detected")
-                await self._log_violation(guild_id, user_id, "phishing_threat", threat_url or content[:100], "timeout_1h+delete", channel_id)
+                applied = await self._apply_action(message, "timeout", 3600, reason=threat_reason or "Malicious Phishing / Scam URL Detected")
+                await self._log_violation(guild_id, user_id, "phishing_threat", threat_url or content[:100], applied, channel_id)
                 logger.warning(
                     "AutoMod blocked phishing URL in guild %d from user %d: %s (%s)",
                     guild_id, user_id, threat_url, threat_reason,
@@ -275,15 +291,15 @@ class AutoModService(commands.Cog):
             for att in getattr(message, "attachments", []) or []:
                 fname = (getattr(att, "filename", "") or "").lower().strip()
                 if fname.endswith(DANGEROUS_EXTENSIONS):
-                    await self._apply_action(message, "timeout", 300, reason=f"Dangerous attachment blocked ({fname})")
-                    await self._log_violation(guild_id, user_id, "dangerous_attachment", fname, "timeout+delete", channel_id)
+                    applied = await self._apply_action(message, "timeout", 300, reason=f"Dangerous attachment blocked ({fname})")
+                    await self._log_violation(guild_id, user_id, "dangerous_attachment", fname, applied, channel_id)
                     return
 
         # 0c. Sticker spam protection
         stickers = getattr(message, "stickers", []) or []
         if len(stickers) > 3:
-            await self._apply_action(message, "warn", reason=f"Sticker spam ({len(stickers)} stickers)")
-            await self._log_violation(guild_id, user_id, "sticker_spam", f"{len(stickers)} stickers", "warn+delete", channel_id)
+            applied = await self._apply_action(message, "warn", reason=f"Sticker spam ({len(stickers)} stickers)")
+            await self._log_violation(guild_id, user_id, "sticker_spam", f"{len(stickers)} stickers", applied, channel_id)
             return
 
         # 1. Bad words filter
@@ -293,8 +309,8 @@ class AutoModService(commands.Cog):
                 content_lower = content.lower()
                 for word in bad_words:
                     if word.lower() in content_lower:
-                        await self._apply_action(message, "warn", reason="Bad word filter")
-                        await self._log_violation(guild_id, user_id, "bad_word", word, "warn+delete", channel_id)
+                        applied = await self._apply_action(message, "warn", reason="Bad word filter")
+                        await self._log_violation(guild_id, user_id, "bad_word", word, applied, channel_id)
                         return
             except Exception:
                 pass
@@ -321,9 +337,9 @@ class AutoModService(commands.Cog):
             except Exception:
                 pass
             if matched:
-                await self._apply_action(message, rule.get("action", "delete"),
+                applied = await self._apply_action(message, rule.get("action", "delete"),
                                           rule.get("duration_seconds", 300), reason=f"Rule: {rule['name']}")
-                await self._log_violation(guild_id, user_id, f"rule:{rule['name']}", match_text, rule.get("action", "delete"), channel_id)
+                await self._log_violation(guild_id, user_id, f"rule:{rule['name']}", match_text, applied, channel_id)
                 return
 
         # 3. Invite filter
@@ -342,15 +358,15 @@ class AutoModService(commands.Cog):
                 is_whitelisted = (invite_code in whitelist) or (bool(vanity_code) and invite_code == vanity_code.lower())
 
                 if not is_whitelisted:
-                    await self._apply_action(message, "warn", reason="Discord invite links are not allowed")
-                    await self._log_violation(guild_id, user_id, "invite_link", content[:100], "warn+delete", channel_id)
+                    applied = await self._apply_action(message, "warn", reason="Discord invite links are not allowed")
+                    await self._log_violation(guild_id, user_id, "invite_link", content[:100], applied, channel_id)
                     return
 
         # 4. Link filter
         if settings.get("links_blocked"):
             if URL_PATTERN.search(content):
-                await self._apply_action(message, "warn", reason="External links are not allowed")
-                await self._log_violation(guild_id, user_id, "external_link", content[:100], "warn+delete", channel_id)
+                applied = await self._apply_action(message, "warn", reason="External links are not allowed")
+                await self._log_violation(guild_id, user_id, "external_link", content[:100], applied, channel_id)
                 return
 
         # 5. Caps filter
@@ -361,8 +377,8 @@ class AutoModService(commands.Cog):
             if len(letters) >= min_chars:
                 upper_pct = sum(1 for c in letters if c.isupper()) / len(letters) * 100
                 if upper_pct >= caps_pct:
-                    await self._apply_action(message, "warn", reason="Excessive caps")
-                    await self._log_violation(guild_id, user_id, "caps", content[:100], "warn+delete", channel_id)
+                    applied = await self._apply_action(message, "warn", reason="Excessive caps")
+                    await self._log_violation(guild_id, user_id, "caps", content[:100], applied, channel_id)
                     return
 
         # 6. Emoji filter
@@ -370,15 +386,15 @@ class AutoModService(commands.Cog):
             emoji_limit = settings.get("emoji_limit", 8)
             emoji_count = len(re.findall(r"<a?:[^:]+:\d+>|[\U00010000-\U0010ffff]", content))
             if emoji_count > emoji_limit:
-                await self._apply_action(message, "warn", reason=f"Too many emojis (max {emoji_limit})")
-                await self._log_violation(guild_id, user_id, "emoji_spam", f"{emoji_count} emojis", "warn+delete", channel_id)
+                applied = await self._apply_action(message, "warn", reason=f"Too many emojis (max {emoji_limit})")
+                await self._log_violation(guild_id, user_id, "emoji_spam", f"{emoji_count} emojis", applied, channel_id)
                 return
 
         # 7. Mention filter
         mention_limit = settings.get("mention_limit", 5)
         if len(message.mentions) + len(message.role_mentions) > mention_limit:
-            await self._apply_action(message, "timeout", 300, reason=f"Mass mention (>{mention_limit})")
-            await self._log_violation(guild_id, user_id, "mass_mention", f"{len(message.mentions)} mentions", "timeout+delete", channel_id)
+            applied = await self._apply_action(message, "timeout", 300, reason=f"Mass mention (>{mention_limit})")
+            await self._log_violation(guild_id, user_id, "mass_mention", f"{len(message.mentions)} mentions", applied, channel_id)
             return
 
         # 8. Flood filter
@@ -392,8 +408,8 @@ class AutoModService(commands.Cog):
                 t for t in self._flood_tracker[guild_id][user_id] if t > cutoff
             ]
             if len(self._flood_tracker[guild_id][user_id]) > 5:
-                await self._apply_action(message, "timeout", 60, reason="Message flooding")
-                await self._log_violation(guild_id, user_id, "flood", "5+ msgs rapid", "timeout+delete", channel_id)
+                applied = await self._apply_action(message, "timeout", 60, reason="Message flooding")
+                await self._log_violation(guild_id, user_id, "flood", "5+ msgs rapid", applied, channel_id)
                 self._flood_tracker[guild_id][user_id].clear()
                 return
 
@@ -410,8 +426,8 @@ class AutoModService(commands.Cog):
                 history.append((norm_text, now_utc))
                 self._duplicate_tracker[guild_id][user_id] = history
                 if sum(1 for txt, _ in history if txt == norm_text) >= 3:
-                    await self._apply_action(message, "timeout", 120, reason="Repeated duplicate message spam")
-                    await self._log_violation(guild_id, user_id, "duplicate_spam", norm_text[:100], "timeout+delete", channel_id)
+                    applied = await self._apply_action(message, "timeout", 120, reason="Repeated duplicate message spam")
+                    await self._log_violation(guild_id, user_id, "duplicate_spam", norm_text[:100], applied, channel_id)
                     self._duplicate_tracker[guild_id][user_id].clear()
                     return
 
@@ -419,8 +435,8 @@ class AutoModService(commands.Cog):
         if settings.get("zalgo_blocked", 1):
             zalgo_chars = ZALGO_PATTERN.findall(content)
             if len(zalgo_chars) >= 6:
-                await self._apply_action(message, "warn", reason="Zalgo text / character glitching is prohibited")
-                await self._log_violation(guild_id, user_id, "zalgo_text", f"{len(zalgo_chars)} combining chars", "warn+delete", channel_id)
+                applied = await self._apply_action(message, "warn", reason="Zalgo text / character glitching is prohibited")
+                await self._log_violation(guild_id, user_id, "zalgo_text", f"{len(zalgo_chars)} combining chars", applied, channel_id)
                 return
 
     async def sync_native_automod(self, guild: discord.Guild, settings: Optional[dict] = None) -> Tuple[bool, str]:

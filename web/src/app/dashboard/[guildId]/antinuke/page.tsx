@@ -57,29 +57,29 @@ export default function AntiNukePage() {
 
   return (
     <DashboardShell guildId={guildId}>
-      <div className="flex items-center gap-3 border-b border-slate-800 pb-5 mb-6">
-        <ShieldAlert className="w-6 h-6 text-[#8B5CF6]" />
-        <h1 className="text-xl font-bold text-[#F8FAFC]">Anti-Nuke Thresholds &amp; Modules</h1>
+      <div className="flex items-center gap-3 border-b border-slate-200 pb-5 mb-6">
+        <ShieldAlert className="w-6 h-6 text-[#6D5CE7]" />
+        <h1 className="text-xl font-bold text-[#172033]">Anti-Nuke Thresholds &amp; Modules</h1>
       </div>
 
       {err && <div className="mb-4 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 text-sm text-[#EF4444]">{err}</div>}
-      {msg && <div className="mb-4 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/40 px-4 py-3 text-sm text-[#22C55E]">{msg}</div>}
+      {msg && <div className="mb-4 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/40 px-4 py-3 text-sm text-[#15803D]">{msg}</div>}
 
       {settings && (
-        <form onSubmit={save} className="rounded-xl bg-[#171D2E] border border-slate-800 p-6 space-y-6">
+        <form onSubmit={save} className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-6 space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[
               { key: "anti_nuke", label: "Anti-Nuke Shield" },
               { key: "anti_bot", label: "Unauthorized Bot Guard" },
               { key: "anti_webhook", label: "Webhook Guard" },
             ].map((t) => (
-              <label key={t.key} className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer">
-                <span className="text-sm text-[#F8FAFC]">{t.label}</span>
+              <label key={t.key} className="flex items-center justify-between p-3 rounded-lg bg-[#FFFFFF] border border-slate-200 cursor-pointer">
+                <span className="text-sm text-[#172033]">{t.label}</span>
                 <input
                   type="checkbox"
                   checked={Boolean(settings[t.key])}
                   onChange={(e) => setSettings({ ...settings, [t.key]: e.target.checked })}
-                  className="accent-[#8B5CF6] w-4 h-4"
+                  className="accent-[#6D5CE7] w-4 h-4"
                 />
               </label>
             ))}
@@ -94,14 +94,14 @@ export default function AntiNukePage() {
               { key: "time_window_seconds", label: "Detection Window (5–120s)", min: 5, max: 120 },
             ].map((f) => (
               <div key={f.key}>
-                <label className="block text-xs text-[#94A3B8] mb-1.5">{f.label}</label>
+                <label className="block text-xs text-[#5B6475] mb-1.5">{f.label}</label>
                 <input
                   type="number"
                   min={f.min}
                   max={f.max}
                   value={Number(settings[f.key] ?? f.min)}
                   onChange={(e) => setSettings({ ...settings, [f.key]: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-sm text-[#F8FAFC]"
+                  className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-300 text-sm text-[#172033]"
                 />
               </div>
             ))}
@@ -110,7 +110,7 @@ export default function AntiNukePage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-sm font-semibold text-white cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-sm font-semibold text-white cursor-pointer"
           >
             <Save className="w-4 h-4" /> Save Anti-Nuke Policy
           </button>

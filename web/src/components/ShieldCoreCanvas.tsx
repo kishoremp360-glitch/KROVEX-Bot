@@ -9,7 +9,7 @@ interface Point3D {
 }
 
 export function ShieldCoreCanvas({
-  accent = "#8B5CF6",
+  accent = "#6D5CE7",
   threatMode = false,
 }: {
   accent?: string;
@@ -94,9 +94,9 @@ export function ShieldCoreCanvas({
 
       // Outer glowing halo
       const halo = ctx.createRadialGradient(cx, cy, 20, cx, cy, 155);
-      halo.addColorStop(0, threatMode ? "rgba(239, 68, 68, 0.22)" : "rgba(139, 92, 246, 0.22)");
-      halo.addColorStop(0.55, "rgba(34, 211, 238, 0.07)");
-      halo.addColorStop(1, "rgba(8, 10, 18, 0)");
+      halo.addColorStop(0, threatMode ? "rgba(239, 68, 68, 0.22)" : "rgba(109, 92, 231, 0.18)");
+      halo.addColorStop(0.55, "rgba(79, 70, 229, 0.07)");
+      halo.addColorStop(1, "rgba(245, 247, 251, 0)");
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, size, size);
 
@@ -104,13 +104,13 @@ export function ShieldCoreCanvas({
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(angleY * 0.35);
-      ctx.strokeStyle = "rgba(34, 211, 238, 0.26)";
+      ctx.strokeStyle = "rgba(79, 70, 229, 0.2)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.ellipse(0, 0, 146, 46, 0.35, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = threatMode ? "rgba(239, 68, 68, 0.35)" : "rgba(139, 92, 246, 0.32)";
+      ctx.strokeStyle = threatMode ? "rgba(239, 68, 68, 0.35)" : "rgba(109, 92, 231, 0.28)";
       ctx.beginPath();
       ctx.ellipse(0, 0, 134, 42, -0.55, 0, Math.PI * 2);
       ctx.stroke();
@@ -140,8 +140,8 @@ export function ShieldCoreCanvas({
         ctx.strokeStyle = threatMode
           ? `rgba(239, 68, 68, ${alpha})`
           : avgZ > 0
-            ? `rgba(34, 211, 238, ${alpha})`
-            : `rgba(139, 92, 246, ${alpha * 0.85})`;
+            ? `rgba(79, 70, 229, ${alpha})`
+            : `rgba(109, 92, 231, ${alpha * 0.85})`;
         ctx.lineWidth = avgZ > 0.2 ? 1.25 : 0.75;
         ctx.beginPath();
         ctx.moveTo(a.sx, a.sy);
@@ -153,7 +153,7 @@ export function ShieldCoreCanvas({
       const sorted = [...projected].sort((a, b) => a.z - b.z);
       for (const p of sorted) {
         const alpha = Math.max(0.2, Math.min(1, (p.z + 1.1) * 0.52));
-        ctx.fillStyle = p.z > 0.15 ? `rgba(34, 211, 238, ${alpha})` : `rgba(139, 92, 246, ${alpha})`;
+        ctx.fillStyle = p.z > 0.15 ? `rgba(79, 70, 229, ${alpha})` : `rgba(109, 92, 231, ${alpha})`;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, p.z > 0.2 ? 2.6 : 1.7, 0, Math.PI * 2);
         ctx.fill();

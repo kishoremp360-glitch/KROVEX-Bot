@@ -79,7 +79,7 @@ const SCENARIOS: Record<ScenarioKey, Scenario> = {
     key: "phishing",
     label: "Zero-Day Phishing",
     tag: "AUTOMOD",
-    accent: "#22D3EE",
+    accent: "#4F46E5",
     riskScore: 78,
     responseLevel: "Level 3 • Auto-Purge",
     verdict: "Homoglyph Punycode Neutralized Before Click",
@@ -95,7 +95,7 @@ const SCENARIOS: Record<ScenarioKey, Scenario> = {
     key: "escalation",
     label: "Perm Escalation",
     tag: "PRIVILEGE",
-    accent: "#8B5CF6",
+    accent: "#6D5CE7",
     riskScore: 91,
     responseLevel: "Level 3 • Role Revert",
     verdict: "Administrator Grant Reverted • Anti-Bypass Active",
@@ -117,18 +117,18 @@ export function ThreatHudSimulator() {
   const scenario = SCENARIOS[activeKey];
 
   return (
-    <div className="relative rounded-2xl border border-slate-800/90 bg-[#0B0F1A]/90 backdrop-blur-xl p-5 shadow-[0_24px_64px_-20px_rgba(139,92,246,0.35)] overflow-hidden">
+    <div className="relative rounded-2xl border border-slate-200/90 bg-white/90 backdrop-blur-xl p-5 shadow-[0_24px_64px_-20px_rgba(109,92,231,0.16)] overflow-hidden">
       {/* Subtle animated scan beam */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#22D3EE]/10 to-transparent animate-scan-beam" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#4F46E5]/10 to-transparent animate-scan-beam" />
 
       {/* Top HUD Bar */}
-      <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
+      <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
         <div className="flex items-center gap-2.5">
           <span
             className="w-2.5 h-2.5 rounded-full animate-pulse"
             style={{ backgroundColor: scenario.accent }}
           />
-          <span className="text-xs font-mono tracking-wider uppercase text-[#F8FAFC]">
+          <span className="text-xs font-mono tracking-wider uppercase text-[#172033]">
             KROVEX // THREAT SANDBOX
           </span>
         </div>
@@ -147,7 +147,7 @@ export function ThreatHudSimulator() {
             type="button"
             onClick={() => setActiveKey("patrol")}
             title="Reset to Nominal Patrol"
-            className="p-1.5 rounded-lg border border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC] hover:border-slate-700 transition"
+            className="p-1.5 rounded-lg border border-slate-200 text-[#5B6475] hover:text-[#172033] hover:border-slate-300 transition"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -156,7 +156,7 @@ export function ThreatHudSimulator() {
 
       {/* Interactive Attack Selector Pills */}
       <div className="mt-4">
-        <p className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8] mb-2">
+        <p className="text-[11px] font-mono uppercase tracking-wider text-[#5B6475] mb-2">
           Click to simulate defense response:
         </p>
         <div className="flex flex-wrap gap-1.5">
@@ -172,8 +172,8 @@ export function ThreatHudSimulator() {
                   onClick={() => setActiveKey(key)}
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
                     isSelected
-                      ? "bg-[#171D2E] text-[#F8FAFC] border-[#8B5CF6] shadow-[0_0_14px_rgba(139,92,246,0.28)]"
-                      : "bg-[#101421]/70 text-[#94A3B8] border-slate-800 hover:border-slate-700 hover:text-[#F8FAFC]"
+                      ? "bg-[#EEF1F7] text-[#172033] border-[#6D5CE7] shadow-[0_0_14px_rgba(109,92,231,0.16)]"
+                      : "bg-[#FFFFFF]/70 text-[#5B6475] border-slate-200 hover:border-slate-300 hover:text-[#172033]"
                   }`}
                 >
                   {item.label}
@@ -186,11 +186,11 @@ export function ThreatHudSimulator() {
       {/* Radar + Telemetry Split */}
       <div className="mt-5 grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-4 items-center">
         {/* Animated SVG Radar */}
-        <div className="relative mx-auto w-[184px] h-[184px] rounded-full border border-slate-800 bg-[#080A12] flex items-center justify-center overflow-hidden">
+        <div className="relative mx-auto w-[184px] h-[184px] rounded-full border border-slate-200 bg-[#F5F7FB] flex items-center justify-center overflow-hidden">
           <svg viewBox="0 0 200 200" className="w-full h-full">
             <circle cx="100" cy="100" r="85" fill="none" stroke="rgba(148,163,184,0.14)" strokeWidth="1" />
             <circle cx="100" cy="100" r="56" fill="none" stroke="rgba(148,163,184,0.12)" strokeWidth="1" />
-            <circle cx="100" cy="100" r="28" fill="none" stroke="rgba(139,92,246,0.25)" strokeWidth="1" />
+            <circle cx="100" cy="100" r="28" fill="none" stroke="rgba(109,92,231,0.18)" strokeWidth="1" />
             <line x1="100" y1="8" x2="100" y2="192" stroke="rgba(148,163,184,0.1)" strokeWidth="1" />
             <line x1="8" y1="100" x2="192" y2="100" stroke="rgba(148,163,184,0.1)" strokeWidth="1" />
 
@@ -215,20 +215,20 @@ export function ThreatHudSimulator() {
             ))}
           </svg>
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <Radar className="w-5 h-5 text-[#22D3EE]/70" />
+            <Radar className="w-5 h-5 text-[#4F46E5]/70" />
           </div>
         </div>
 
         {/* Live Telemetry Gauges */}
         <div className="space-y-3">
-          <div className="rounded-xl bg-[#101421] border border-slate-800/90 p-3">
+          <div className="rounded-xl bg-[#FFFFFF] border border-slate-200/90 p-3">
             <div className="flex items-center justify-between text-xs mb-1.5">
-              <span className="text-[#94A3B8]">Composite Risk Score</span>
+              <span className="text-[#5B6475]">Composite Risk Score</span>
               <span className="font-mono font-bold" style={{ color: scenario.accent }}>
                 {scenario.riskScore} / 100
               </span>
             </div>
-            <div className="h-2 rounded-full bg-[#080A12] overflow-hidden border border-slate-800">
+            <div className="h-2 rounded-full bg-[#F5F7FB] overflow-hidden border border-slate-200">
               <motion.div
                 key={activeKey}
                 initial={{ width: 0 }}
@@ -241,35 +241,35 @@ export function ThreatHudSimulator() {
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="rounded-xl bg-[#101421] border border-slate-800/90 p-2.5">
-              <div className="text-[#94A3B8] text-[11px] flex items-center gap-1">
-                <Lock className="w-3 h-3 text-[#8B5CF6]" /> Response
+            <div className="rounded-xl bg-[#FFFFFF] border border-slate-200/90 p-2.5">
+              <div className="text-[#5B6475] text-[11px] flex items-center gap-1">
+                <Lock className="w-3 h-3 text-[#6D5CE7]" /> Response
               </div>
-              <div className="font-semibold text-[#F8FAFC] mt-0.5 truncate">{scenario.responseLevel}</div>
+              <div className="font-semibold text-[#172033] mt-0.5 truncate">{scenario.responseLevel}</div>
             </div>
-            <div className="rounded-xl bg-[#101421] border border-slate-800/90 p-2.5">
-              <div className="text-[#94A3B8] text-[11px] flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3 text-[#22C55E]" /> Access Policy
+            <div className="rounded-xl bg-[#FFFFFF] border border-slate-200/90 p-2.5">
+              <div className="text-[#5B6475] text-[11px] flex items-center gap-1">
+                <ShieldCheck className="w-3 h-3 text-[#15803D]" /> Access Policy
               </div>
-              <div className="font-semibold text-[#F8FAFC] mt-0.5 truncate">Owner-Only OAuth2</div>
+              <div className="font-semibold text-[#172033] mt-0.5 truncate">Owner-Only OAuth2</div>
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#101421] border border-slate-800/90 px-3 py-2 flex items-center gap-2 text-xs">
+          <div className="rounded-xl bg-[#FFFFFF] border border-slate-200/90 px-3 py-2 flex items-center gap-2 text-xs">
             {activeKey === "patrol" ? (
-              <ShieldCheck className="w-4 h-4 text-[#22C55E] shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-[#15803D] shrink-0" />
             ) : (
               <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: scenario.accent }} />
             )}
-            <span className="text-[#F8FAFC] font-medium truncate">{scenario.verdict}</span>
+            <span className="text-[#172033] font-medium truncate">{scenario.verdict}</span>
           </div>
         </div>
       </div>
 
       {/* Live Pipeline Trace Terminal */}
-      <div className="mt-4 rounded-xl bg-[#070910] border border-slate-800/90 p-3 font-mono text-[11px] leading-relaxed">
-        <div className="flex items-center gap-1.5 text-[#94A3B8] mb-2 pb-1.5 border-b border-slate-800/70">
-          <Terminal className="w-3.5 h-3.5 text-[#22D3EE]" />
+      <div className="mt-4 rounded-xl bg-[#070910] border border-slate-200/90 p-3 font-mono text-[11px] leading-relaxed">
+        <div className="flex items-center gap-1.5 text-[#5B6475] mb-2 pb-1.5 border-b border-slate-200/70">
+          <Terminal className="w-3.5 h-3.5 text-[#4F46E5]" />
           <span>pipeline.audit_trace</span>
         </div>
         <AnimatePresence mode="wait">
@@ -282,8 +282,8 @@ export function ThreatHudSimulator() {
             className="space-y-1"
           >
             {scenario.trace.map((line, i) => (
-              <div key={i} className="text-slate-300 truncate">
-                <span className="text-[#8B5CF6] mr-1.5">$</span>
+              <div key={i} className="text-slate-600 truncate">
+                <span className="text-[#6D5CE7] mr-1.5">$</span>
                 {line}
               </div>
             ))}

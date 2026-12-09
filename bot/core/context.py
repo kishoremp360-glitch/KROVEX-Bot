@@ -145,8 +145,24 @@ class UnifiedContext:
                                 embeds=embeds or [],
                                 view=view or discord.utils.MISSING,
                             )
+                            if not isinstance(msg, (str, discord.Message, discord.WebhookMessage)):
+                                return await self.interaction.followup.send(
+                                    content=content,
+                                    embeds=embeds or [],
+                                    view=view or discord.utils.MISSING,
+                                    ephemeral=eff_ephemeral,
+                                    wait=True,
+                                )
                             self._original_edited = True
                             return msg
+                        except discord.NotFound as exc:
+                            if getattr(exc, "code", None) == 10062:
+                                if self.channel and hasattr(self.channel, "send"):
+                                    return await self.channel.send(
+                                        content=content,
+                                        embeds=embeds or [],
+                                        view=view or discord.utils.MISSING,
+                                    )
                         except Exception:
                             pass
                     return await self.interaction.followup.send(

@@ -54,69 +54,69 @@ export default function AntiRaidPage() {
 
   return (
     <DashboardShell guildId={guildId}>
-      <div className="flex items-center gap-3 border-b border-slate-800 pb-5 mb-6">
-        <Radar className="w-6 h-6 text-[#22D3EE]" />
-        <h1 className="text-xl font-bold text-[#F8FAFC]">Anti-Raid &amp; Join Risk Signals</h1>
+      <div className="flex items-center gap-3 border-b border-slate-200 pb-5 mb-6">
+        <Radar className="w-6 h-6 text-[#4F46E5]" />
+        <h1 className="text-xl font-bold text-[#172033]">Anti-Raid &amp; Join Risk Signals</h1>
       </div>
 
       {err && <div className="mb-4 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 text-sm text-[#EF4444]">{err}</div>}
-      {msg && <div className="mb-4 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/40 px-4 py-3 text-sm text-[#22C55E]">{msg}</div>}
+      {msg && <div className="mb-4 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/40 px-4 py-3 text-sm text-[#15803D]">{msg}</div>}
 
       {settings && (
-        <form onSubmit={save} className="rounded-xl bg-[#171D2E] border border-slate-800 p-6 space-y-6">
+        <form onSubmit={save} className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-6 space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer">
-              <span className="text-sm text-[#F8FAFC]">Anti-Raid Detection</span>
+            <label className="flex items-center justify-between p-3 rounded-lg bg-[#FFFFFF] border border-slate-200 cursor-pointer">
+              <span className="text-sm text-[#172033]">Anti-Raid Detection</span>
               <input
                 type="checkbox"
                 checked={Boolean(settings.anti_raid)}
                 onChange={(e) => setSettings({ ...settings, anti_raid: e.target.checked })}
-                className="accent-[#8B5CF6] w-4 h-4"
+                className="accent-[#6D5CE7] w-4 h-4"
               />
             </label>
-            <label className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer">
-              <span className="text-sm text-[#F8FAFC]">Auto-Lockdown on Burst (15m auto-unlock)</span>
+            <label className="flex items-center justify-between p-3 rounded-lg bg-[#FFFFFF] border border-slate-200 cursor-pointer">
+              <span className="text-sm text-[#172033]">Auto-Lockdown on Burst (15m auto-unlock)</span>
               <input
                 type="checkbox"
                 checked={Boolean(settings.auto_lockdown_enabled)}
                 onChange={(e) => setSettings({ ...settings, auto_lockdown_enabled: e.target.checked })}
-                className="accent-[#8B5CF6] w-4 h-4"
+                className="accent-[#6D5CE7] w-4 h-4"
               />
             </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs text-[#94A3B8] mb-1.5">Max Joins in Burst (2–50)</label>
+              <label className="block text-xs text-[#5B6475] mb-1.5">Max Joins in Burst (2–50)</label>
               <input
                 type="number"
                 min={2}
                 max={50}
                 value={Number(settings.join_rate_max ?? 5)}
                 onChange={(e) => setSettings({ ...settings, join_rate_max: Number(e.target.value) })}
-                className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-sm text-[#F8FAFC]"
+                className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-300 text-sm text-[#172033]"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#94A3B8] mb-1.5">Burst Window (5–60s)</label>
+              <label className="block text-xs text-[#5B6475] mb-1.5">Burst Window (5–60s)</label>
               <input
                 type="number"
                 min={5}
                 max={60}
                 value={Number(settings.join_rate_seconds ?? 10)}
                 onChange={(e) => setSettings({ ...settings, join_rate_seconds: Number(e.target.value) })}
-                className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-sm text-[#F8FAFC]"
+                className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-300 text-sm text-[#172033]"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#94A3B8] mb-1.5">Account-Age Signal (0–720h)</label>
+              <label className="block text-xs text-[#5B6475] mb-1.5">Account-Age Signal (0–720h)</label>
               <input
                 type="number"
                 min={0}
                 max={720}
                 value={Number(settings.account_age_threshold_hours ?? 24)}
                 onChange={(e) => setSettings({ ...settings, account_age_threshold_hours: Number(e.target.value) })}
-                className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-sm text-[#F8FAFC]"
+                className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-300 text-sm text-[#172033]"
               />
             </div>
           </div>
@@ -124,7 +124,7 @@ export default function AntiRaidPage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-sm font-semibold text-white cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-sm font-semibold text-white cursor-pointer"
           >
             <Save className="w-4 h-4" /> Save Anti-Raid Policy
           </button>

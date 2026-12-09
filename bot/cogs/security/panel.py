@@ -11,7 +11,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from bot.utils.embeds import EmbedBuilder
+from bot.utils.embeds import COLOR_DARK, EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
 
@@ -377,21 +377,49 @@ class SecurityWhitelistView(discord.ui.View):
             await interaction.message.edit(embed=embed, view=self)
 
     def _build_embed(self) -> discord.Embed:
-        users_str = "\n".join(f"• <@{uid}> (`{uid}`)" for uid in self.whitelist_users) if self.whitelist_users else "*No members whitelisted*"
-        roles_str = "\n".join(f"• <@&{rid}> (`{rid}`)" for rid in self.whitelist_roles) if self.whitelist_roles else "*No roles whitelisted*"
+        protection_features = [
+            "Anti-Ban",
+            "Anti-Unban",
+            "Anti-Kick",
+            "Anti-Member Prune",
+            "Anti-Bot Add",
+            "Anti-Channel Create",
+            "Anti-Channel Delete",
+            "Anti-Channel Update",
+            "Anti-Role Create",
+            "Anti-Role Delete",
+            "Anti-Role Update",
+            "Anti-Role Position",
+            "Anti-Member Update",
+            "Anti-Emoji/Sticker Create",
+            "Anti-Emoji/Sticker Delete",
+            "Anti-Emoji/Sticker Update",
+            "Anti-Everyone/Here Ping",
+            "Anti-Role Ping",
+            "Anti-Integration",
+            "Anti-Guild Update",
+            "Anti-Webhook Create",
+            "Anti-Webhook Delete",
+            "Anti-Webhook Update",
+        ]
+        users_str = "\n".join(f"• <@{uid}> (`{uid}`)" for uid in self.whitelist_users) if self.whitelist_users else "None"
+        roles_str = "\n".join(f"<@&{rid}> " for rid in self.whitelist_roles) if self.whitelist_roles else "None"
+        checklist = "\n".join(
+            f"❌  ✅  · {feature}" if index % 2 == 0 else f"❌  ✅  · {feature}"
+            for index, feature in enumerate(protection_features)
+        )
 
         embed = discord.Embed(
-            title=f"{KrovexEmoji.SECURITY} Security Whitelist Matrix • {self.guild.name}",
+            title=f"Whitelist Configuration for {self.guild.name}",
             description=(
-                "Whitelisted members and roles bypass all anti-nuke threshold limits.\n"
-                "**Server Sovereign:** <@" + str(self.guild.owner_id) + "> *(Always Protected)*\n\n"
-                "### 👥 Whitelisted Members\n" + users_str + "\n\n"
-                "### 🛡️ Whitelisted Roles\n" + roles_str
+                f"{checklist}\n\n"
+                "**Target:** <@{self.guild.owner_id}>  ✨\n"
+                f"\n**Whitelisted Members:** {users_str}\n"
+                f"**Whitelisted Roles:** {roles_str}"
             ),
-            color=BRAND_COLOR,
-            timestamp=datetime.now(timezone.utc),
+            color=0x2B2D31,
         )
-        embed.set_footer(text="KROVEX Security • Use buttons below to authorize or revoke bypass status")
+        embed.set_footer(text="Powered by KROVEX Security")
         return embed
 
 
@@ -567,7 +595,7 @@ class SecurityPunishmentConfigView(discord.ui.View):
                 f"• Staged Selection: `{self.selected_punishment}`\n\n"
                 "### 📋 Configured Server Policies\n" + "\n".join(table_lines)
             ),
-            color=BRAND_COLOR,
+            color=COLOR_DARK,
             timestamp=datetime.now(timezone.utc),
         )
         embed.set_footer(text="KROVEX Security Architecture • Select event and punishment, then click Save")
@@ -710,7 +738,7 @@ def build_security_embed(settings: dict, guild: discord.Guild) -> discord.Embed:
     embed = discord.Embed(
         title=f"{KrovexEmoji.SECURITY} Security Control Panel • {guild.name}",
         description="\n".join(lines),
-        color=BRAND_COLOR,
+        color=COLOR_DARK,
         timestamp=datetime.now(timezone.utc),
     )
     embed.add_field(

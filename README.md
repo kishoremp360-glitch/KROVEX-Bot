@@ -63,7 +63,8 @@ Death Bot utilizes an **Obsidian Dark** canvas with vibrant **Neon Purple** acce
 - **Success Accent**: `0x00F5A0` (Neon Emerald)
 - **Error Accent**: `0xFF3366` (Neon Rose / Crimson)
 - **Warning Accent**: `0xF59E0B` (Amber Flame)
-- **Dark Neutral**: `0x111216` (Obsidian)
+- **Dashboard Surface**: `0x2B2D31` (Discord Graphite)
+- **Obsidian Surface**: `0x111216` (Deep Obsidian)
 
 All responses utilize standardized embed layouts with consistent typography, custom emojis, and error reference codes.
 

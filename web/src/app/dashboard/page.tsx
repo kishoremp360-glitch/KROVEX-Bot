@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
+  Activity,
   CheckCircle2,
   ChevronRight,
   LockKeyhole,
@@ -52,149 +53,266 @@ export default function DashboardGuildSelectorPage() {
   }, [loadDashboard]);
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#080A12] text-[#F8FAFC] cyber-grid">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(139,92,246,0.12),transparent_48%)]" />
-      <div className="relative mx-auto flex min-h-screen max-w-6xl flex-col px-5 py-6 sm:px-8">
+    <main className="relative min-h-screen overflow-hidden bg-[#F5F7FB] text-[#172033]">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_12%_18%,rgba(109,92,231,0.12),transparent_36%),radial-gradient(ellipse_at_92%_82%,rgba(79,70,229,0.08),transparent_34%)]" />
+      <div className="relative mx-auto flex min-h-screen max-w-7xl flex-col px-5 py-5 sm:px-8 lg:px-10">
         <header className="flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-wide">
-            <KrovexEmblemReveal size={25} />
-            KROVEX
+          <Link href="/" className="inline-flex items-center gap-3">
+            <KrovexEmblemReveal size={26} />
+            <span>
+              <span className="block text-sm font-bold tracking-wide">KROVEX</span>
+              <span className="block text-[9px] font-semibold uppercase tracking-[0.18em] text-[#64748B]">
+                Server control
+              </span>
+            </span>
           </Link>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-[#101421]/80 px-3 py-2 text-xs text-[#94A3B8] transition hover:border-slate-600 hover:text-white"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-3.5 py-2.5 text-xs font-medium text-[#5B6475] transition hover:border-violet-300 hover:text-[#172033]"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back to site
           </Link>
         </header>
 
-        <section className="flex flex-1 items-center justify-center py-12">
+        <section className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[0.92fr_1.08fr] lg:gap-16 lg:py-14">
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
-            className={`w-full ${user ? "max-w-4xl" : "max-w-lg"}`}
+            transition={{ duration: 0.4 }}
+            className="order-2 max-w-xl lg:order-1"
           >
-            {!user ? (
-              <div className="rounded-2xl border border-slate-800/90 bg-[#0D111C]/95 p-7 text-center shadow-[0_24px_100px_rgba(0,0,0,0.35)] sm:p-10">
-                <div className="mx-auto mb-7 flex h-20 w-20 items-center justify-center rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 shadow-[0_0_45px_rgba(139,92,246,0.12)]">
-                  <ShieldCheck className="h-9 w-9 text-[#A78BFA]" />
-                </div>
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#8B5CF6]/25 bg-[#8B5CF6]/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C4B5FD]">
-                  <LockKeyhole className="h-3 w-3" /> Owner-only control plane
+            <span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/80 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700 shadow-sm">
+              <ShieldCheck className="h-3.5 w-3.5" /> KROVEX OWNER WORKSPACE
+            </span>
+            <h1 className="mt-6 text-4xl font-bold leading-[1.08] tracking-[-0.045em] sm:text-5xl">
+              The controls that keep your server
+              <span className="text-[#5B4BD8]"> yours.</span>
+            </h1>
+            <p className="mt-5 max-w-lg text-sm leading-7 text-[#5B6475] sm:text-base">
+              Configure protection, check incidents, and keep your community&apos;s
+              structure in view—all from a workspace reserved for server owners.
+            </p>
+
+            <div className="mt-9 space-y-3">
+              <div className="flex items-start gap-4 rounded-2xl border border-white/80 bg-white/70 p-4 shadow-sm">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
+                  <Shield className="h-5 w-5" />
                 </span>
-                <h1 className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl">Welcome to KROVEX</h1>
-                <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#94A3B8]">
-                  Sign in with Discord to manage security for servers you own.
-                </p>
-
-                {error && (
-                  <p role="alert" className="mt-5 rounded-lg border border-[#EF4444]/25 bg-[#EF4444]/10 px-4 py-3 text-left text-xs text-[#FCA5A5]">
-                    {error}
+                <div>
+                  <h2 className="text-sm font-bold">Tune protection</h2>
+                  <p className="mt-1 text-xs leading-5 text-[#64748B]">
+                    Adjust response levels, thresholds, and exemptions for your server.
                   </p>
-                )}
-
-                <a
-                  href={`${API_BASE}/login`}
-                  className="mt-7 inline-flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#5865F2] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#4752C4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22D3EE]"
-                >
-                  <LogIn className="h-4 w-4" /> Login with Discord
-                </a>
-
-                <div className="mt-6 flex items-start justify-center gap-2 text-xs leading-5 text-[#64748B]">
-                  <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#22D3EE]" />
-                  <p>Access is limited to verified Discord server owners. Admins and moderators cannot change server security policies.</p>
                 </div>
               </div>
-            ) : (
-              <div>
-                <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-                  <div>
-                    <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#22D3EE]">Security dashboard</span>
-                    <h1 className="mt-2 text-3xl font-bold tracking-tight">Select your server</h1>
-                    <p className="mt-2 text-sm text-[#94A3B8]">Choose a server you own to open its security console.</p>
-                  </div>
-                  <span className="rounded-lg border border-slate-800 bg-[#101421] px-3 py-2 text-xs text-[#CBD5E1]">
-                    Signed in as <span className="font-semibold text-white">{user.username}</span>
-                  </span>
+              <div className="flex items-start gap-4 rounded-2xl border border-white/80 bg-white/70 p-4 shadow-sm">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                  <Activity className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-bold">Follow incident activity</h2>
+                  <p className="mt-1 text-xs leading-5 text-[#64748B]">
+                    Review security incidents and staff actions with their context.
+                  </p>
                 </div>
+              </div>
+              <div className="flex items-start gap-4 rounded-2xl border border-white/80 bg-white/70 p-4 shadow-sm">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                  <Server className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-bold">Look after server integrity</h2>
+                  <p className="mt-1 text-xs leading-5 text-[#64748B]">
+                    Inspect saved structure snapshots and manage connected modules.
+                  </p>
+                </div>
+              </div>
+            </div>
 
-                {error && (
-                  <div role="alert" className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 p-4 text-sm text-[#FCA5A5]">
-                    <span>{error}</span>
-                    <button onClick={() => void loadDashboard()} className="shrink-0 underline underline-offset-4">Retry</button>
-                  </div>
-                )}
+            <div className="mt-6 flex items-start gap-3 rounded-xl border border-violet-200/80 bg-violet-50/80 p-4 text-xs leading-5 text-violet-950">
+              <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-violet-700" />
+              <p>
+                Only the verified Discord server owner can change security policies.
+                Admin or moderator permissions alone do not grant dashboard access.
+              </p>
+            </div>
+          </motion.div>
 
-                {loading ? (
-                  <div className="flex items-center justify-center gap-3 rounded-xl border border-slate-800 bg-[#0D111C] py-16 text-sm text-[#94A3B8]">
-                    <Loader2 className="h-4 w-4 animate-spin text-[#22D3EE]" /> Loading owned servers
-                  </div>
-                ) : guilds.length === 0 ? (
-                  <div className="rounded-xl border border-slate-800 bg-[#0D111C] px-6 py-12 text-center">
-                    <Server className="mx-auto h-8 w-8 text-[#64748B]" />
-                    <h2 className="mt-4 font-semibold">No owned servers found</h2>
-                    <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#94A3B8]">
-                      This Discord account does not own a server available to KROVEX. Server administrators and moderators are not eligible for this dashboard.
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.08 }}
+            className="order-1 w-full lg:order-2"
+          >
+            <div className="relative">
+              <div className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-violet-200/70 via-sky-100/70 to-indigo-100/70 blur-2xl" />
+              <div className="relative rounded-[1.75rem] border border-white bg-white/95 p-6 shadow-[0_24px_80px_rgba(23,32,51,0.11)] sm:p-8">
+                {!user ? (
+                  <div className="mx-auto max-w-md">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5865F2]/10 text-[#5865F2]">
+                      <LogIn className="h-5 w-5" />
+                    </div>
+                    <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700">
+                      Owner sign-in
                     </p>
-                    <button
-                      onClick={() => void loadDashboard()}
-                      className="mt-5 inline-flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-white transition hover:border-[#22D3EE]"
+                    <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                      Open your server workspace.
+                    </h2>
+                    <p className="mt-3 text-sm leading-6 text-[#5B6475]">
+                      Continue with Discord to verify ownership and load the servers
+                      available to your account.
+                    </p>
+
+                    {loading && (
+                      <p className="mt-5 inline-flex items-center gap-2 text-xs text-[#64748B]">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-700" />
+                        Checking for an existing session
+                      </p>
+                    )}
+
+                    {error && (
+                      <p
+                        role="alert"
+                        className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-xs leading-5 text-rose-800"
+                      >
+                        {error}
+                      </p>
+                    )}
+
+                    <a
+                      href={`${API_BASE}/login`}
+                      className="mt-6 inline-flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#5865F2] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#4752C4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]"
                     >
-                      Check again <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
+                      <LogIn className="h-4 w-4" /> Continue with Discord
+                      <ChevronRight className="h-4 w-4" />
+                    </a>
+
+                    <p className="mt-5 text-center text-xs leading-5 text-[#64748B]">
+                      Discord handles sign-in. KROVEX only uses it to confirm which
+                      servers you own.
+                    </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {guilds.map((guild, index) => (
-                      <motion.div
-                        key={guild.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * 0.04 }}
+                  <div>
+                    <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-end">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700">
+                          Server selection
+                        </p>
+                        <h2 className="mt-2 text-2xl font-bold tracking-tight">
+                          Where are we working?
+                        </h2>
+                        <p className="mt-2 text-sm text-[#5B6475]">
+                          Choose an owned server to open its controls.
+                        </p>
+                      </div>
+                      <span className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-[#F8F9FC] px-3 py-1.5 text-xs text-[#5B6475]">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                        {user.username}
+                      </span>
+                    </div>
+
+                    {error && (
+                      <div
+                        role="alert"
+                        className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
                       >
-                        <Link
-                          href={`/dashboard/${guild.id}`}
-                          className="group flex min-h-36 items-center justify-between gap-4 rounded-xl border border-slate-800 bg-[#0D111C] p-5 transition hover:-translate-y-0.5 hover:border-[#8B5CF6]/60 hover:bg-[#101421]"
+                        <span>{error}</span>
+                        <button
+                          onClick={() => void loadDashboard()}
+                          className="shrink-0 font-semibold underline underline-offset-4"
                         >
-                          <div className="flex min-w-0 items-center gap-4">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-700 bg-[#171D2E]">
-                              {guild.icon ? (
-                                // Discord guild icons may be animated GIFs, so use a plain image element.
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={`https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=96`} alt="" className="h-full w-full object-cover" />
-                              ) : (
-                                <Server className="h-5 w-5 text-[#A78BFA]" />
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <h2 className="truncate font-semibold text-white">{guild.name}</h2>
-                              <p className="mt-1 truncate font-mono text-[11px] text-[#64748B]">{guild.id}</p>
-                              <span className="mt-3 inline-flex items-center gap-1 text-[11px] text-[#22C55E]">
-                                <CheckCircle2 className="h-3 w-3" /> Owner verified
-                              </span>
-                            </div>
-                          </div>
-                          <ChevronRight className="h-4 w-4 shrink-0 text-[#64748B] transition group-hover:translate-x-1 group-hover:text-[#22D3EE]" />
-                        </Link>
-                      </motion.div>
-                    ))}
+                          Retry
+                        </button>
+                      </div>
+                    )}
+
+                    {loading ? (
+                      <div className="mt-5 flex min-h-48 items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-[#F8F9FC] text-sm text-[#5B6475]">
+                        <Loader2 className="h-4 w-4 animate-spin text-violet-700" />
+                        Loading your servers
+                      </div>
+                    ) : guilds.length === 0 ? (
+                      <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-[#F8F9FC] px-6 py-10 text-center">
+                        <Server className="mx-auto h-8 w-8 text-violet-700" />
+                        <h3 className="mt-4 font-bold">No owned servers to show</h3>
+                        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#5B6475]">
+                          This account has no eligible servers available here.
+                          Access is limited to the Discord server owner.
+                        </p>
+                        <button
+                          onClick={() => void loadDashboard()}
+                          className="mt-5 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-[#172033] transition hover:border-violet-400"
+                        >
+                          Check again <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {guilds.map((guild, index) => (
+                          <motion.div
+                            key={guild.id}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.04 }}
+                          >
+                            <Link
+                              href={`/dashboard/${guild.id}`}
+                              className="group flex min-h-28 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-lg hover:shadow-violet-950/5"
+                            >
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-violet-50 text-violet-700">
+                                  {guild.icon ? (
+                                    // Discord guild icons may be animated GIFs, so use a plain image element.
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={`https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=96`}
+                                      alt=""
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <Server className="h-5 w-5" />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <h3 className="truncate text-sm font-bold">{guild.name}</h3>
+                                  <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700">
+                                    <CheckCircle2 className="h-3 w-3" /> Owner verified
+                                  </span>
+                                </div>
+                              </div>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-violet-700" />
+                            </Link>
+                          </motion.div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-[#64748B]">
+                      <span>Showing servers you own</span>
+                      <button
+                        onClick={() => void loadDashboard()}
+                        className="font-semibold text-violet-700 hover:text-violet-900"
+                      >
+                        Refresh server list
+                      </button>
+                    </div>
                   </div>
                 )}
-
-                <div className="mt-6 flex items-center justify-between text-xs text-[#64748B]">
-                  <span>Only servers where you are the owner are shown.</span>
-                  <button onClick={() => void loadDashboard()} className="hover:text-white">Refresh list</button>
-                </div>
               </div>
-            )}
+            </div>
           </motion.div>
         </section>
 
-        <footer className="flex items-center justify-center gap-2 border-t border-slate-800/60 py-5 text-[11px] text-[#64748B]">
-          <Shield className="h-3.5 w-3.5" /> Protected by KROVEX • Owner verification enabled
+        <footer className="flex flex-wrap items-center justify-center gap-2 border-t border-slate-200/70 py-5 text-[11px] text-[#64748B]">
+          <Shield className="h-3.5 w-3.5 text-violet-700" />
+          KROVEX Server Control
           <span className="hidden sm:inline">·</span>
-          <Link href="/docs" className="hidden hover:text-[#CBD5E1] sm:inline">Help &amp; documentation</Link>
+          Owner access only
+          <span className="hidden sm:inline">·</span>
+          <Link href="/docs" className="hover:text-[#172033]">
+            Help &amp; documentation
+          </Link>
         </footer>
       </div>
     </main>

@@ -41,32 +41,25 @@ def test_three_dropdowns_structure():
 
     view = OwnerVCControlView(mock_bot, mock_channel)
 
-    # 4 select menus in total: 1 Scope selector (row 0) + 3 section dropdowns (rows 1, 2, 3)
+    # Exactly 3 section dropdowns matching the Owner & Staff dashboard
     selects = [item for item in view.children if isinstance(item, discord.ui.Select)]
-    assert len(selects) == 4
+    assert len(selects) == 3
 
-    assert isinstance(selects[0], VoiceScopeSelect)
+    assert isinstance(selects[0], VoiceModerationSelect)
+    assert selects[0].placeholder == "Voice moderation"
     assert selects[0].row == 0
 
-    assert isinstance(selects[1], VoiceModerationSelect)
-    assert selects[1].placeholder == "Voice moderation"
+    assert isinstance(selects[1], VoicePrivacyCapacitySelect)
+    assert selects[1].placeholder == "Voice room privacy and capacity"
     assert selects[1].row == 1
 
-    assert isinstance(selects[2], VoicePrivacyCapacitySelect)
-    assert selects[2].placeholder == "Voice room privacy and capacity"
+    assert isinstance(selects[2], MessageModerationSelect)
+    assert selects[2].placeholder == "Message moderation"
     assert selects[2].row == 2
 
-    assert isinstance(selects[3], MessageModerationSelect)
-    assert selects[3].placeholder == "Message moderation"
-    assert selects[3].row == 3
-
-    # Row 4 buttons: Switch VC, Voice Control Centre, Owner Governance
+    # Reference layout intentionally excludes extra quick-action buttons
     buttons = [item for item in view.children if isinstance(item, discord.ui.Button)]
-    assert len(buttons) == 3
-    btn_labels = [b.label for b in buttons]
-    assert "Switch VC" in btn_labels
-    assert "Voice Control Centre" in btn_labels
-    assert "Owner Governance" in btn_labels
+    assert len(buttons) == 0
 
 
 def test_scope_selector_options():
@@ -97,8 +90,9 @@ def test_dropdown_one_voice_moderation_options():
     assert "undeafen" in values
     assert "drag" in values
     assert "kick" in values
-    assert "ban" in values
-    assert "unban" in values
+    assert "remove_voice_ban" in values
+    assert "voice_ban_all" in values
+    assert "remove_all_voice_bans" in values
     assert "temp_mute" in values
     assert "temp_deafen" in values
     assert "view_members" in values
@@ -180,16 +174,16 @@ def test_live_ownervc_embed_header_formatting():
     assert "Anti-deafen" in desc_vc
     assert "voice-banned here" in desc_vc
     assert "Voice · Room privacy · Message moderation" in desc_vc
-    assert "Current VC Scope" in desc_vc
+    assert "Server owner, extra owner, configured staff, or bot owner" in desc_vc
 
-    # Entire Server scope
+    # Entire Server scope no longer adds extra scope text to the reference embed
     mock_guild = MagicMock(spec=discord.Guild)
     mock_guild.owner_id = 999888777
     mock_guild.voice_channels = [mock_channel]
     mock_guild.default_role = MagicMock()
     embed_server = build_owner_vc_embed(mock_channel, ban_count=0, guild=mock_guild, scope="entire_server")
     desc_server = embed_server.description
-    assert "Entire Server Scope" in desc_server
+    assert "Voice · Room privacy · Message moderation" in desc_server
 
 
 @pytest.mark.asyncio

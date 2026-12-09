@@ -11,7 +11,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot.core.context import UnifiedContext
-from bot.utils.embeds import EmbedBuilder, COLOR_PRIMARY, COLOR_SUCCESS, COLOR_ERROR, COLOR_WARNING
+from bot.utils.embeds import EmbedBuilder, COLOR_PRIMARY, COLOR_SUCCESS, COLOR_ERROR, COLOR_WARNING, COLOR_DARK
 
 if TYPE_CHECKING:
     from bot.core.bot import DeathBot
@@ -101,23 +101,24 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
 
         global_state = _bool_icon(s.get("enabled"))
         embed = EmbedBuilder.base(
-            title="🛡️ AutoMod Status",
+            title="🛡️ AutoMod Status — Enabled Successfully" if s.get("enabled") else "🛡️ AutoMod Status",
             description=f"**Global AutoMod:** {global_state} {'Enabled' if s.get('enabled') else 'Disabled'}",
-            color=BRAND,
+            color=COLOR_DARK,
             footer_text="Death Bot • AutoMod System",
         )
 
         # Filter states
-        filters = (
-            f"{_bool_icon(s.get('bad_words_enabled'))} **Bad Words** — "
-            f"`{len(json.loads(s.get('bad_words_list','[]') or '[]'))} words`\n"
-            f"{_bool_icon(s.get('invites_blocked'))} **Discord Invites**\n"
-            f"{_bool_icon(s.get('links_blocked'))} **External Links**\n"
-            f"{_bool_icon(s.get('caps_enabled'))} **Caps Lock** — `{s.get('caps_percentage', 70)}%` threshold\n"
-            f"{_bool_icon(s.get('emojis_enabled'))} **Emoji Spam** — max `{s.get('emoji_limit', 8)}`\n"
-            f"{_bool_icon(s.get('mentions_enabled'))} **Mass Mentions** — max `{s.get('mention_limit', 5)}`\n"
-            f"{_bool_icon(s.get('flood_enabled'))} **Message Flood** — `{s.get('flood_messages', 5)}` msgs / "
-            f"`{s.get('flood_interval_seconds', 5)}s`"
+        filters = "\n".join(
+            f"{'✅' if s.get(key) else '❌'}  · {label}"
+            for key, label in (
+                ("bad_words_enabled", "Anti-spam"),
+                ("caps_enabled", "Anti-caps"),
+                ("links_blocked", "Anti-link"),
+                ("invites_blocked", "Anti-invites"),
+                ("mentions_enabled", "Anti-mass mention"),
+                ("emojis_enabled", "Anti-emoji spam"),
+                ("flood_enabled", "Anti-flood"),
+            )
         )
         embed.add_field(name="Filters", value=filters, inline=False)
 

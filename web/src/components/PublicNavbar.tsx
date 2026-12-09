@@ -24,14 +24,14 @@ export function PublicNavbar() {
   const scaleX = useSpring(scrollYProgress, { stiffness: 240, damping: 32, restDelta: 0.001 });
 
   return (
-    <header className="border-b border-white/[0.05] bg-[#090000]/85 backdrop-blur-xl sticky top-0 z-30">
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
       <motion.div
         style={{ scaleX }}
-        className="h-[1.5px] origin-left bg-gradient-to-r from-[#8B5CF6] to-[#22D3EE]"
+        className="h-[1.5px] origin-left bg-gradient-to-r from-[#6D5CE7] to-[#4F46E5]"
       />
       <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between gap-4">
         <div className="flex items-center gap-8">
-          <Link href="/" className="flex items-center gap-2 text-[#F8FAFC] hover:opacity-90 transition">
+          <Link href="/" className="flex items-center gap-2 text-[#172033] hover:opacity-90 transition">
             <KrovexEmblemReveal size={20} />
             <span className="font-semibold tracking-tight text-sm">KROVEX</span>
           </Link>
@@ -45,15 +45,15 @@ export function PublicNavbar() {
                   href={l.href}
                   className={`relative px-3 py-1.5 rounded-md transition-colors z-10 ${
                     active
-                      ? "text-[#F8FAFC] font-medium"
-                      : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                      ? "text-[#172033] font-medium"
+                      : "text-[#5B6475] hover:text-[#172033]"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="nav-active-pill"
                       transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-md bg-white/[0.06] border border-white/10 -z-10"
+                      className="absolute inset-0 -z-10 rounded-md border border-slate-200 bg-slate-100"
                     />
                   )}
                   {l.label}
@@ -68,13 +68,13 @@ export function PublicNavbar() {
             href={INVITE_URL}
             target="_blank"
             rel="noreferrer"
-            className="hidden sm:inline-flex px-3 py-1.5 rounded-md text-[#94A3B8] hover:text-[#F8FAFC] transition"
+            className="hidden sm:inline-flex px-3 py-1.5 rounded-md text-[#5B6475] hover:text-[#172033] transition"
           >
             Add to Discord
           </a>
           <Link
             href="/dashboard"
-            className="px-3.5 py-1.5 rounded-md bg-[#dc2626] hover:bg-[#ef4444] text-white font-medium transition"
+            className="px-3.5 py-1.5 rounded-md bg-[#6D5CE7] font-medium text-white transition hover:bg-[#5B4BD8]"
           >
             Server Dashboard
           </Link>
@@ -82,7 +82,7 @@ export function PublicNavbar() {
             type="button"
             aria-label="Toggle navigation menu"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="md:hidden p-1.5 rounded-md border border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
+            className="md:hidden p-1.5 rounded-md border border-slate-200 text-[#5B6475] hover:text-[#172033]"
           >
             {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
@@ -96,7 +96,7 @@ export function PublicNavbar() {
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="md:hidden overflow-hidden border-t border-slate-800/80 bg-[#0B0E17]"
+            className="md:hidden overflow-hidden border-t border-slate-200/80 bg-white"
           >
             <div className="px-6 py-3 flex flex-col gap-1 text-sm">
               {LINKS.map((l) => {
@@ -107,7 +107,7 @@ export function PublicNavbar() {
                     href={l.href}
                     onClick={() => setMobileOpen(false)}
                     className={`px-3 py-2 rounded-md ${
-                      active ? "bg-slate-800/80 text-[#F8FAFC] font-medium" : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                      active ? "bg-slate-100 text-[#172033] font-medium" : "text-[#5B6475] hover:text-[#172033]"
                     }`}
                   >
                     {l.label}
@@ -118,7 +118,7 @@ export function PublicNavbar() {
                 href={INVITE_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 px-3 py-2 rounded-md border border-slate-800 text-[#F8FAFC] text-center"
+                className="mt-1 px-3 py-2 rounded-md border border-slate-200 text-[#172033] text-center"
               >
                 Add to Discord
               </a>

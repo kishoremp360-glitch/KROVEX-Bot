@@ -209,7 +209,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
       <div>
         <Link
           href="/features"
-          className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] hover:text-[#F8FAFC] mb-5 transition"
+          className="inline-flex items-center gap-1.5 text-xs text-[#5B6475] hover:text-[#172033] mb-5 transition"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to All Features
         </Link>
@@ -218,20 +218,20 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
-          className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-800/80 pb-6"
+          className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200/80 pb-6"
         >
           <div className="space-y-2 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-0.5 rounded-full bg-[#101421] border border-slate-800 text-[#22D3EE]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-0.5 rounded-full bg-[#FFFFFF] border border-slate-200 text-[#4F46E5]">
               {feature.badge}
             </span>
-            <h1 className="text-3xl sm:text-4xl font-bold text-[#F8FAFC]">{feature.name}</h1>
-            <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">{feature.longDesc}</p>
+            <h1 className="text-3xl sm:text-4xl font-bold text-[#172033]">{feature.name}</h1>
+            <p className="text-sm sm:text-base text-[#5B6475] leading-relaxed">{feature.longDesc}</p>
           </div>
 
           {selectedGuildId && (
             <Link
               href={`/dashboard/${selectedGuildId}${feature.dashboardSubpath}`}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#101421] border border-slate-700 hover:border-[#22D3EE] text-xs font-semibold text-[#F8FAFC] transition shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FFFFFF] border border-slate-300 hover:border-[#4F46E5] text-xs font-semibold text-[#172033] transition shrink-0"
             >
               Open Full Module Console <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -243,47 +243,47 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left 5 cols: Server Owner Activation + Highlights */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-xl border border-slate-800 bg-[#0D111C] p-6 space-y-4">
+          <div className="rounded-xl border border-slate-200 bg-[#FFFFFF] p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#22D3EE]">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#4F46E5]">
                 <Power className="w-4 h-4" /> Activate Feature
               </div>
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-[#8B5CF6]/15 border border-[#8B5CF6]/40 text-[#C4B5FD]">
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-[#6D5CE7]/15 border border-[#6D5CE7]/40 text-[#5144B5]">
                 <Lock className="w-2.5 h-2.5" /> Server Owner Only
               </span>
             </div>
 
             {authLoading ? (
-              <div className="text-xs text-[#94A3B8] py-3">Checking Discord Server Owner session...</div>
+              <div className="text-xs text-[#5B6475] py-3">Checking Discord Server Owner session...</div>
             ) : !user ? (
-              <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 space-y-3">
-                <p className="text-xs text-[#94A3B8] leading-relaxed">
+              <div className="rounded-lg bg-[#FFFFFF] border border-slate-200 p-4 space-y-3">
+                <p className="text-xs text-[#5B6475] leading-relaxed">
                   Sign in with Discord as the Server Owner to activate{" "}
-                  <strong className="text-[#F8FAFC]">{feature.name}</strong> and configure punishments
+                  <strong className="text-[#172033]">{feature.name}</strong> and configure punishments
                   for your server.
                 </p>
                 <a
                   href={`${API_BASE}/login`}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-semibold transition"
                 >
                   <LogIn className="w-3.5 h-3.5" /> Login with Discord (Owner Only)
                 </a>
               </div>
             ) : ownedGuilds.length === 0 ? (
-              <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 text-xs text-[#94A3B8]">
-                Signed in as <strong className="text-[#F8FAFC]">{user.username}</strong>, but no servers
+              <div className="rounded-lg bg-[#FFFFFF] border border-slate-200 p-4 text-xs text-[#5B6475]">
+                Signed in as <strong className="text-[#172033]">{user.username}</strong>, but no servers
                 were found where you are the Discord Server Owner.
               </div>
             ) : (
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs text-[#94A3B8] mb-1.5">
+                  <label className="block text-xs text-[#5B6475] mb-1.5">
                     Select Owned Discord Server ({user.username})
                   </label>
                   <select
                     value={selectedGuildId}
                     onChange={(e) => setSelectedGuildId(e.target.value)}
-                    className="w-full rounded-lg bg-[#101421] border border-slate-700 px-3 py-2 text-xs text-[#F8FAFC] focus:outline-none focus:border-[#22D3EE]"
+                    className="w-full rounded-lg bg-[#FFFFFF] border border-slate-300 px-3 py-2 text-xs text-[#172033] focus:outline-none focus:border-[#4F46E5]"
                   >
                     {ownedGuilds.map((g) => (
                       <option key={g.id} value={g.id}>
@@ -294,10 +294,10 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                 </div>
 
                 {feature.settingKey ? (
-                  <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="rounded-lg bg-[#FFFFFF] border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="text-xs font-semibold text-[#F8FAFC]">Module Status</div>
-                      <div className="text-[11px] text-[#94A3B8] mt-0.5">
+                      <div className="text-xs font-semibold text-[#172033]">Module Status</div>
+                      <div className="text-[11px] text-[#5B6475] mt-0.5">
                         {guildSecurity
                           ? isFeatureActive
                             ? "Active on this server"
@@ -317,8 +317,8 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                         }
                         className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-40 cursor-pointer ${
                           isFeatureActive
-                            ? "bg-[#22C55E]/20 border border-[#22C55E] text-[#22C55E]"
-                            : "bg-[#8B5CF6] hover:bg-[#7C3AED] text-white"
+                            ? "bg-[#22C55E]/20 border border-[#22C55E] text-[#15803D]"
+                            : "bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white"
                         }`}
                       >
                         {isFeatureActive ? "Active" : "Activate"}
@@ -333,7 +333,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                               `${feature.name} paused.`
                             )
                           }
-                          className="px-3 py-1.5 rounded-lg bg-[#080A12] border border-slate-700 text-xs text-[#94A3B8] hover:text-[#EF4444] cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-[#F5F7FB] border border-slate-300 text-xs text-[#5B6475] hover:text-[#EF4444] cursor-pointer"
                         >
                           Pause
                         </button>
@@ -341,13 +341,13 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs text-[#94A3B8]">
+                  <div className="rounded-lg bg-[#FFFFFF] border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs text-[#5B6475]">
                       Manage this module in your server&apos;s Owner Dashboard.
                     </div>
                     <Link
                       href={`/dashboard/${selectedGuildId}${feature.dashboardSubpath}`}
-                      className="px-3.5 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition"
+                      className="px-3.5 py-2 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-semibold transition"
                     >
                       Open Module →
                     </Link>
@@ -355,7 +355,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                 )}
 
                 {statusMsg && (
-                  <div className="rounded-lg bg-[#22C55E]/10 border border-[#22C55E]/40 px-3 py-2 text-xs text-[#22C55E]">
+                  <div className="rounded-lg bg-[#22C55E]/10 border border-[#22C55E]/40 px-3 py-2 text-xs text-[#15803D]">
                     {statusMsg}
                   </div>
                 )}
@@ -368,12 +368,12 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
             )}
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#0D111C] p-6 space-y-3">
-            <h2 className="text-sm font-semibold text-[#F8FAFC]">Included Capabilities</h2>
-            <ul className="space-y-2 text-xs sm:text-sm text-[#94A3B8]">
+          <div className="rounded-xl border border-slate-200 bg-[#FFFFFF] p-6 space-y-3">
+            <h2 className="text-sm font-semibold text-[#172033]">Included Capabilities</h2>
+            <ul className="space-y-2 text-xs sm:text-sm text-[#5B6475]">
               {feature.highlights.map((h) => (
                 <li key={h} className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#22C55E] shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5" />
                   <span>{h}</span>
                 </li>
               ))}
@@ -383,12 +383,12 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
 
         {/* Right 7 cols: Feature Setting Details & Punishment Policy */}
         <div className="lg:col-span-7 space-y-6">
-          <div className="rounded-xl border border-slate-800 bg-[#0D111C] p-6 space-y-5">
+          <div className="rounded-xl border border-slate-200 bg-[#FFFFFF] p-6 space-y-5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#8B5CF6]">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#6D5CE7]">
                 <ShieldAlert className="w-4 h-4" /> Feature Settings &amp; Punishments
               </div>
-              <span className="text-[11px] text-[#94A3B8]">
+              <span className="text-[11px] text-[#5B6475]">
                 Saved directly to your server&apos;s security policy
               </span>
             </div>
@@ -397,7 +397,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
               <form onSubmit={handleFeatureSettingsSubmit} className="space-y-5">
                 {/* Punishment / Containment Level Selector */}
                 <div>
-                  <label className="block text-xs font-medium text-[#F8FAFC] mb-1.5">
+                  <label className="block text-xs font-medium text-[#172033] mb-1.5">
                     Punishment / Response Policy (Levels 0–4)
                   </label>
                   <select
@@ -405,7 +405,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                     onChange={(e) =>
                       setFormSettings({ ...formSettings, response_level: Number(e.target.value) })
                     }
-                    className="w-full rounded-lg bg-[#101421] border border-slate-700 px-3 py-2.5 text-xs text-[#F8FAFC] focus:outline-none focus:border-[#8B5CF6]"
+                    className="w-full rounded-lg bg-[#FFFFFF] border border-slate-300 px-3 py-2.5 text-xs text-[#172033] focus:outline-none focus:border-[#6D5CE7]"
                   >
                     {PUNISHMENT_LEVELS.map((p) => (
                       <option key={p.lvl} value={p.lvl}>
@@ -426,7 +426,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                       ].map((t) => (
                         <label
                           key={t.key}
-                          className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer text-xs text-[#F8FAFC]"
+                          className="flex items-center justify-between p-3 rounded-lg bg-[#FFFFFF] border border-slate-200 cursor-pointer text-xs text-[#172033]"
                         >
                           <span>{t.label}</span>
                           <input
@@ -435,7 +435,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                             onChange={(e) =>
                               setFormSettings({ ...formSettings, [t.key]: e.target.checked })
                             }
-                            className="accent-[#8B5CF6] w-4 h-4"
+                            className="accent-[#6D5CE7] w-4 h-4"
                           />
                         </label>
                       ))}
@@ -450,7 +450,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                         { key: "time_window_seconds", label: "Window (5–120s)", min: 5, max: 120 },
                       ].map((f) => (
                         <div key={f.key}>
-                          <label className="block text-[11px] text-[#94A3B8] mb-1">{f.label}</label>
+                          <label className="block text-[11px] text-[#5B6475] mb-1">{f.label}</label>
                           <input
                             type="number"
                             min={f.min}
@@ -459,7 +459,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                             onChange={(e) =>
                               setFormSettings({ ...formSettings, [f.key]: Number(e.target.value) })
                             }
-                            className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-xs text-[#F8FAFC]"
+                            className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-300 text-xs text-[#172033]"
                           />
                         </div>
                       ))}
@@ -471,7 +471,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                 {feature.slug === "antiraid" && (
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer text-xs text-[#F8FAFC]">
+                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#FFFFFF] border border-slate-200 cursor-pointer text-xs text-[#172033]">
                         <span>Anti-Raid Join Detection</span>
                         <input
                           type="checkbox"
@@ -479,10 +479,10 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                           onChange={(e) =>
                             setFormSettings({ ...formSettings, anti_raid: e.target.checked })
                           }
-                          className="accent-[#8B5CF6] w-4 h-4"
+                          className="accent-[#6D5CE7] w-4 h-4"
                         />
                       </label>
-                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer text-xs text-[#F8FAFC]">
+                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#FFFFFF] border border-slate-200 cursor-pointer text-xs text-[#172033]">
                         <span>Auto-Lockdown (15m auto-unlock)</span>
                         <input
                           type="checkbox"
@@ -493,14 +493,14 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                               auto_lockdown_enabled: e.target.checked,
                             })
                           }
-                          className="accent-[#8B5CF6] w-4 h-4"
+                          className="accent-[#6D5CE7] w-4 h-4"
                         />
                       </label>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] text-[#94A3B8] mb-1">
+                        <label className="block text-[11px] text-[#5B6475] mb-1">
                           Max Joins in Burst (2–50)
                         </label>
                         <input
@@ -514,11 +514,11 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                               join_rate_max: Number(e.target.value),
                             })
                           }
-                          className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-xs text-[#F8FAFC]"
+                          className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-300 text-xs text-[#172033]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-[#94A3B8] mb-1">
+                        <label className="block text-[11px] text-[#5B6475] mb-1">
                           Burst Window (5–120s)
                         </label>
                         <input
@@ -532,11 +532,11 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                               join_rate_seconds: Number(e.target.value),
                             })
                           }
-                          className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-xs text-[#F8FAFC]"
+                          className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-300 text-xs text-[#172033]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-[#94A3B8] mb-1">
+                        <label className="block text-[11px] text-[#5B6475] mb-1">
                           Min Account Age (Hours)
                         </label>
                         <input
@@ -550,7 +550,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                               account_age_threshold_hours: Number(e.target.value),
                             })
                           }
-                          className="w-full px-3 py-2 rounded-lg bg-[#101421] border border-slate-700 text-xs text-[#F8FAFC]"
+                          className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-slate-300 text-xs text-[#172033]"
                         />
                       </div>
                     </div>
@@ -561,7 +561,7 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                 {feature.slug === "automod" && (
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer text-xs text-[#F8FAFC]">
+                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#FFFFFF] border border-slate-200 cursor-pointer text-xs text-[#172033]">
                         <span>Zero-Day Anti-Phishing &amp; Homoglyphs</span>
                         <input
                           type="checkbox"
@@ -569,10 +569,10 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                           onChange={(e) =>
                             setFormSettings({ ...formSettings, anti_phishing: e.target.checked })
                           }
-                          className="accent-[#8B5CF6] w-4 h-4"
+                          className="accent-[#6D5CE7] w-4 h-4"
                         />
                       </label>
-                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#101421] border border-slate-800 cursor-pointer text-xs text-[#F8FAFC]">
+                      <label className="flex items-center justify-between p-3 rounded-lg bg-[#FFFFFF] border border-slate-200 cursor-pointer text-xs text-[#172033]">
                         <span>Anti-Spam &amp; Mention Flood</span>
                         <input
                           type="checkbox"
@@ -580,14 +580,14 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                           onChange={(e) =>
                             setFormSettings({ ...formSettings, anti_spam: e.target.checked })
                           }
-                          className="accent-[#8B5CF6] w-4 h-4"
+                          className="accent-[#6D5CE7] w-4 h-4"
                         />
                       </label>
                     </div>
 
                     {selectedGuildId && (
-                      <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 space-y-3">
-                        <div className="text-xs font-medium text-[#F8FAFC]">
+                      <div className="rounded-lg bg-[#FFFFFF] border border-slate-200 p-4 space-y-3">
+                        <div className="text-xs font-medium text-[#172033]">
                           Domain Allowlist (Exempted from Link Filtering)
                         </div>
                         <div className="flex gap-2">
@@ -595,12 +595,12 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                             value={domainInput}
                             onChange={(e) => setDomainInput(e.target.value)}
                             placeholder="e.g. partner-site.org"
-                            className="flex-1 px-3 py-2 rounded-lg bg-[#080A12] border border-slate-700 text-xs text-[#F8FAFC]"
+                            className="flex-1 px-3 py-2 rounded-lg bg-[#F5F7FB] border border-slate-300 text-xs text-[#172033]"
                           />
                           <button
                             type="button"
                             onClick={() => mutateAllowlist("add", domainInput)}
-                            className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-xs font-semibold text-white cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-xs font-semibold text-white cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" /> Add
                           </button>
@@ -609,20 +609,20 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                           {allowlist.map((d) => (
                             <span
                               key={d}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#080A12] border border-slate-800 text-xs font-mono text-[#F8FAFC]"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#F5F7FB] border border-slate-200 text-xs font-mono text-[#172033]"
                             >
                               {d}
                               <button
                                 type="button"
                                 onClick={() => mutateAllowlist("remove", d)}
-                                className="text-[#EF4444] hover:text-red-300 cursor-pointer"
+                                className="text-[#EF4444] hover:text-red-700 cursor-pointer"
                               >
                                 <Trash2 className="w-3 h-3" />
                               </button>
                             </span>
                           ))}
                           {allowlist.length === 0 && (
-                            <span className="text-[11px] text-[#94A3B8]">
+                            <span className="text-[11px] text-[#5B6475]">
                               No custom allowlisted domains.
                             </span>
                           )}
@@ -636,38 +636,38 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                   <button
                     type="submit"
                     disabled={saving || !user || !selectedGuildId}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-semibold transition disabled:opacity-40 cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
                     {saving ? "Saving..." : "Save Punishments & Settings"}
                   </button>
                   {!user && (
-                    <span className="text-[11px] text-[#94A3B8]">
+                    <span className="text-[11px] text-[#5B6475]">
                       Login as Server Owner on the left to save live settings.
                     </span>
                   )}
                 </div>
               </form>
             ) : (
-              <div className="rounded-lg bg-[#101421] border border-slate-800 p-4 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#F8FAFC]">
-                  <Sliders className="w-4 h-4 text-[#22D3EE]" /> Module Configuration &amp; Controls
+              <div className="rounded-lg bg-[#FFFFFF] border border-slate-200 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#172033]">
+                  <Sliders className="w-4 h-4 text-[#4F46E5]" /> Module Configuration &amp; Controls
                 </div>
-                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                <p className="text-xs text-[#5B6475] leading-relaxed">
                   Configure {feature.name} settings, logs, and module parameters inside your server&apos;s
                   Owner Dashboard or via the Discord commands below.
                 </p>
                 {selectedGuildId ? (
                   <Link
                     href={`/dashboard/${selectedGuildId}${feature.dashboardSubpath}`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-semibold transition"
                   >
                     Open {feature.name} Settings <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 ) : (
                   <a
                     href={`${API_BASE}/login`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#171D2E] border border-slate-700 hover:border-[#22D3EE] text-[#F8FAFC] text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EEF1F7] border border-slate-300 hover:border-[#4F46E5] text-[#172033] text-xs font-semibold transition"
                   >
                     <LogIn className="w-3.5 h-3.5" /> Login as Server Owner to Configure
                   </a>
@@ -677,25 +677,25 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
           </div>
 
           {/* Commands for this Feature */}
-          <div className="rounded-xl border border-slate-800 bg-[#0D111C] p-6 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#22C55E]">
+          <div className="rounded-xl border border-slate-200 bg-[#FFFFFF] p-6 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#15803D]">
               <Terminal className="w-4 h-4" /> Commands for {feature.name}
             </div>
-            <div className="divide-y divide-slate-800/80 border border-slate-800 rounded-lg bg-[#080A12]">
+            <div className="divide-y divide-slate-200/80 border border-slate-200 rounded-lg bg-[#F5F7FB]">
               {feature.commands.map((c) => (
                 <div key={c.cmd} className="px-4 py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <code className="text-xs font-mono text-[#22D3EE]">{c.cmd}</code>
-                    <p className="text-[11px] text-[#94A3B8] mt-0.5">{c.desc}</p>
+                    <code className="text-xs font-mono text-[#4F46E5]">{c.cmd}</code>
+                    <p className="text-[11px] text-[#5B6475] mt-0.5">{c.desc}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => copyValue(c.cmd)}
-                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#171D2E] border border-slate-700 text-[11px] text-[#F8FAFC] hover:border-[#22D3EE] transition"
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#EEF1F7] border border-slate-300 text-[11px] text-[#172033] hover:border-[#4F46E5] transition"
                   >
                     {copiedText === c.cmd ? (
                       <>
-                        <Check className="w-3 h-3 text-[#22C55E]" /> Copied
+                        <Check className="w-3 h-3 text-[#15803D]" /> Copied
                       </>
                     ) : (
                       <>
@@ -711,8 +711,8 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
       </div>
 
       {/* Quick Switcher to Other Separate Feature Pages */}
-      <div className="border-t border-slate-800/80 pt-8">
-        <div className="text-xs font-mono uppercase text-[#94A3B8] mb-3">
+      <div className="border-t border-slate-200/80 pt-8">
+        <div className="text-xs font-mono uppercase text-[#5B6475] mb-3">
           Switch to Another Feature Page
         </div>
         <div className="flex flex-wrap gap-2">
@@ -724,8 +724,8 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                 href={`/features/${f.slug}`}
                 className={`px-3 py-1.5 rounded-lg text-xs border transition ${
                   current
-                    ? "bg-[#8B5CF6]/20 border-[#8B5CF6] text-[#F8FAFC] font-semibold"
-                    : "bg-[#101421] border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC] hover:border-slate-700"
+                    ? "bg-[#6D5CE7]/20 border-[#6D5CE7] text-[#172033] font-semibold"
+                    : "bg-[#FFFFFF] border-slate-200 text-[#5B6475] hover:text-[#172033] hover:border-slate-300"
                 }`}
               >
                 {f.name}

@@ -23,7 +23,7 @@ export function SpotlightCard({
     <div
       ref={ref}
       onMouseMove={handleMouseMove}
-      className={`spotlight-card rounded-2xl border border-slate-800/90 hover:border-[#8B5CF6]/55 transition-colors duration-300 ${className}`}
+      className={`spotlight-card rounded-2xl border border-slate-200/90 hover:border-[#6D5CE7]/55 transition-colors duration-300 ${className}`}
     >
       {children}
     </div>

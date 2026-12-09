@@ -114,16 +114,16 @@ export default function GuildSecurityDashboardPage() {
         }}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 mb-6">
         <div className="flex items-center gap-3">
           <div className="relative flex items-center justify-center">
             <span className="absolute w-7 h-7 rounded-full bg-[#22C55E]/25 animate-pulse-ring" />
-            <ShieldCheck className="w-6 h-6 text-[#22C55E] relative z-10" />
+            <ShieldCheck className="w-6 h-6 text-[#15803D] relative z-10" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-[#F8FAFC]">Security Overview &amp; Policies</h1>
-            <p className="text-xs text-[#94A3B8] inline-flex items-center gap-1.5">
-              <Activity className="w-3 h-3 text-[#22D3EE] animate-pulse" />
+            <h1 className="text-xl font-bold text-[#172033]">Security Overview &amp; Policies</h1>
+            <p className="text-xs text-[#5B6475] inline-flex items-center gap-1.5">
+              <Activity className="w-3 h-3 text-[#4F46E5] animate-pulse" />
               Guild {guildId} • Live Auto-Refresh (10s)
             </p>
           </div>
@@ -153,13 +153,13 @@ export default function GuildSecurityDashboardPage() {
                 onConfirm: () => executeLockdown("unlock"),
               })
             }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#22C55E]/15 border border-[#22C55E]/40 text-xs font-semibold text-[#22C55E] hover:bg-[#22C55E]/25 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#22C55E]/15 border border-[#22C55E]/40 text-xs font-semibold text-[#15803D] hover:bg-[#22C55E]/25 cursor-pointer"
           >
             <Unlock className="w-3.5 h-3.5" /> Unlockdown
           </button>
           <button
             onClick={loadData}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#171D2E] border border-slate-700 text-xs text-[#F8FAFC] hover:border-[#22D3EE] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EEF1F7] border border-slate-300 text-xs text-[#172033] hover:border-[#4F46E5] cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
@@ -185,7 +185,7 @@ export default function GuildSecurityDashboardPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
-            className="mb-6 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/40 px-4 py-3 text-sm text-[#22C55E]"
+            className="mb-6 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/40 px-4 py-3 text-sm text-[#15803D]"
           >
             {notice}
           </motion.div>
@@ -203,85 +203,85 @@ export default function GuildSecurityDashboardPage() {
         >
           {/* Real-Time SOC Telemetry Summary Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-xl bg-[#101421] border border-slate-800 p-4 flex items-center justify-between gap-3">
+            <div className="rounded-xl bg-[#FFFFFF] border border-slate-200 p-4 flex items-center justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono uppercase text-[#94A3B8]">Active Modules</div>
-                <div className="text-xl font-bold text-[#F8FAFC] mt-1">
+                <div className="text-[11px] font-mono uppercase text-[#5B6475]">Active Modules</div>
+                <div className="text-xl font-bold text-[#172033] mt-1">
                   {TOGGLES.filter((t) => Boolean(data.settings?.[t.key])).length} / {TOGGLES.length}
                 </div>
               </div>
               <svg viewBox="0 0 44 44" className="w-10 h-10 shrink-0">
                 <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(148,163,184,0.16)" strokeWidth="1.5" />
-                <circle cx="22" cy="22" r="9" fill="none" stroke="rgba(139,92,246,0.28)" strokeWidth="1" />
+                <circle cx="22" cy="22" r="9" fill="none" stroke="rgba(109,92,231,0.18)" strokeWidth="1" />
                 {Boolean(data.settings?.anti_nuke || data.settings?.anti_raid) && (
                   <g className="animate-radar-spin" style={{ transformOrigin: "22px 22px" }}>
-                    <line x1="22" y1="22" x2="22" y2="4" stroke="#22D3EE" strokeWidth="1.5" />
+                    <line x1="22" y1="22" x2="22" y2="4" stroke="#4F46E5" strokeWidth="1.5" />
                   </g>
                 )}
                 <circle
                   cx="22"
                   cy="22"
                   r="2.5"
-                  fill={Boolean(data.settings?.anti_nuke || data.settings?.anti_raid) ? "#22C55E" : "#94A3B8"}
+                  fill={Boolean(data.settings?.anti_nuke || data.settings?.anti_raid) ? "#22C55E" : "#5B6475"}
                 />
               </svg>
             </div>
 
-            <div className="rounded-xl bg-[#101421] border border-slate-800 p-4">
-              <div className="text-[11px] font-mono uppercase text-[#94A3B8]">Open Incidents</div>
-              <div className="text-xl font-bold text-[#F8FAFC] mt-1">
+            <div className="rounded-xl bg-[#FFFFFF] border border-slate-200 p-4">
+              <div className="text-[11px] font-mono uppercase text-[#5B6475]">Open Incidents</div>
+              <div className="text-xl font-bold text-[#172033] mt-1">
                 {(data.incidents || []).filter((i) => i.status !== "closed").length}
               </div>
-              <div className="text-[11px] text-[#22D3EE] mt-0.5">
+              <div className="text-[11px] text-[#4F46E5] mt-0.5">
                 {(data.incidents || []).length} total recorded
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#101421] border border-slate-800 p-4">
-              <div className="text-[11px] font-mono uppercase text-[#94A3B8]">Response Policy</div>
-              <div className="text-xl font-bold text-[#8B5CF6] mt-1">
+            <div className="rounded-xl bg-[#FFFFFF] border border-slate-200 p-4">
+              <div className="text-[11px] font-mono uppercase text-[#5B6475]">Response Policy</div>
+              <div className="text-xl font-bold text-[#6D5CE7] mt-1">
                 Level {Number(data.settings?.response_level ?? 3)}
               </div>
-              <div className="text-[11px] text-[#94A3B8] mt-0.5">
+              <div className="text-[11px] text-[#5B6475] mt-0.5">
                 {Boolean(data.settings?.auto_lockdown_enabled) ? "Auto-Lockdown Armed" : "Manual Lockdown"}
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#101421] border border-slate-800 p-4">
-              <div className="text-[11px] font-mono uppercase text-[#94A3B8]">Staff Mod Cases</div>
-              <div className="text-xl font-bold text-[#F8FAFC] mt-1">
+            <div className="rounded-xl bg-[#FFFFFF] border border-slate-200 p-4">
+              <div className="text-[11px] font-mono uppercase text-[#5B6475]">Staff Mod Cases</div>
+              <div className="text-xl font-bold text-[#172033] mt-1">
                 {(data.moderation_cases || []).length}
               </div>
-              <div className="text-[11px] text-[#94A3B8] mt-0.5">Synced from SQLite</div>
+              <div className="text-[11px] text-[#5B6475] mt-0.5">Synced from SQLite</div>
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-5">
+          <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-5">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#4F46E5]">
                 Computed Protection Coverage
               </span>
-              <span className="text-sm font-bold text-[#F8FAFC]">
+              <span className="text-sm font-bold text-[#172033]">
                 <AnimatedNumber value={healthScore} suffix="%" />
               </span>
             </div>
-            <div className="w-full h-2.5 rounded-full bg-[#080A12] overflow-hidden border border-slate-800">
+            <div className="w-full h-2.5 rounded-full bg-[#F5F7FB] overflow-hidden border border-slate-200">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${healthScore}%` }}
                 transition={{ duration: 0.5 }}
-                className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#22C55E]"
+                className="h-full rounded-full bg-gradient-to-r from-[#6D5CE7] to-[#22C55E]"
               />
             </div>
             {data.diagnostics && (
-              <div className="mt-4 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-[#94A3B8]">
-                  Bot Role Position: <strong className="text-[#F8FAFC] font-mono">{data.diagnostics.bot_top_role_pos}</strong>
+              <div className="mt-4 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[#5B6475]">
+                  Bot Role Position: <strong className="text-[#172033] font-mono">{data.diagnostics.bot_top_role_pos}</strong>
                 </span>
                 {data.diagnostics.missing_perms.length === 0 ? (
-                  <span className="text-[#22C55E] font-medium">All recommended security permissions granted</span>
+                  <span className="text-[#15803D] font-medium">All recommended security permissions granted</span>
                 ) : (
-                  <span className="text-[#F59E0B]">
+                  <span className="text-[#B45309]">
                     Missing: {data.diagnostics.missing_perms.join(", ")}
                   </span>
                 )}
@@ -290,8 +290,8 @@ export default function GuildSecurityDashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="lg:col-span-2 rounded-xl bg-[#171D2E] border border-slate-800 p-6">
-              <h2 className="text-xs font-semibold text-[#22D3EE] uppercase tracking-wider mb-4">
+            <div className="lg:col-span-2 rounded-xl bg-[#EEF1F7] border border-slate-200 p-6">
+              <h2 className="text-xs font-semibold text-[#4F46E5] uppercase tracking-wider mb-4">
                 Protection Modules
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -304,13 +304,13 @@ export default function GuildSecurityDashboardPage() {
                       aria-checked={enabled}
                       disabled={saving}
                       onClick={() => updateSetting({ [t.key]: !enabled })}
-                      className="flex items-center justify-between px-4 py-3 rounded-lg bg-[#101421] border border-slate-800 hover:border-[#8B5CF6] transition text-left cursor-pointer"
+                      className="flex items-center justify-between px-4 py-3 rounded-lg bg-[#FFFFFF] border border-slate-200 hover:border-[#6D5CE7] transition text-left cursor-pointer"
                     >
-                      <span className="text-sm text-[#F8FAFC]">{t.label}</span>
+                      <span className="text-sm text-[#172033]">{t.label}</span>
                       <span
                         className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                           enabled
-                            ? "bg-[#22C55E]/15 text-[#22C55E]"
+                            ? "bg-[#22C55E]/15 text-[#15803D]"
                             : "bg-[#EF4444]/15 text-[#EF4444]"
                         }`}
                       >
@@ -322,8 +322,8 @@ export default function GuildSecurityDashboardPage() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-6">
-              <h2 className="text-xs font-semibold text-[#22D3EE] uppercase tracking-wider mb-4">
+            <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-6">
+              <h2 className="text-xs font-semibold text-[#4F46E5] uppercase tracking-wider mb-4">
                 Response Level (0–4)
               </h2>
               <div className="space-y-2">
@@ -354,8 +354,8 @@ export default function GuildSecurityDashboardPage() {
                       }}
                       className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer ${
                         active
-                          ? "bg-[#8B5CF6]/20 border-[#8B5CF6] text-[#F8FAFC]"
-                          : "bg-[#101421] border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
+                          ? "bg-[#6D5CE7]/20 border-[#6D5CE7] text-[#172033]"
+                          : "bg-[#FFFFFF] border-slate-200 text-[#5B6475] hover:text-[#172033]"
                       }`}
                     >
                       {opt.label}
@@ -367,55 +367,55 @@ export default function GuildSecurityDashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-5">
-              <h3 className="text-sm font-semibold text-[#22D3EE] mb-3">
+            <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-5">
+              <h3 className="text-sm font-semibold text-[#4F46E5] mb-3">
                 Security Incidents ({data.incidents?.length || 0})
               </h3>
               <div className="space-y-2 max-h-64 overflow-auto text-xs">
                 {(data.incidents || []).slice(0, 8).map((inc, idx) => (
-                  <div key={idx} className="p-2.5 rounded-lg bg-[#101421] border border-slate-800">
-                    <div className="font-semibold text-[#F8FAFC]">{inc.action_type}</div>
-                    <div className="text-[#94A3B8] mt-0.5">{inc.details}</div>
+                  <div key={idx} className="p-2.5 rounded-lg bg-[#FFFFFF] border border-slate-200">
+                    <div className="font-semibold text-[#172033]">{inc.action_type}</div>
+                    <div className="text-[#5B6475] mt-0.5">{inc.details}</div>
                   </div>
                 ))}
                 {(!data.incidents || data.incidents.length === 0) && (
-                  <p className="text-[#94A3B8]">No recent incidents.</p>
+                  <p className="text-[#5B6475]">No recent incidents.</p>
                 )}
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-5">
-              <h3 className="text-sm font-semibold text-[#22D3EE] mb-3">
+            <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-5">
+              <h3 className="text-sm font-semibold text-[#4F46E5] mb-3">
                 AutoMod Violations ({data.automod_violations?.length || 0})
               </h3>
               <div className="space-y-2 max-h-64 overflow-auto text-xs">
                 {(data.automod_violations || []).slice(0, 8).map((v, idx) => (
-                  <div key={idx} className="p-2.5 rounded-lg bg-[#101421] border border-slate-800">
-                    <div className="font-semibold text-[#F8FAFC]">{v.rule_type}</div>
-                    <div className="text-[#94A3B8] mt-0.5">{v.action_taken}</div>
+                  <div key={idx} className="p-2.5 rounded-lg bg-[#FFFFFF] border border-slate-200">
+                    <div className="font-semibold text-[#172033]">{v.rule_type}</div>
+                    <div className="text-[#5B6475] mt-0.5">{v.action_taken}</div>
                   </div>
                 ))}
                 {(!data.automod_violations || data.automod_violations.length === 0) && (
-                  <p className="text-[#94A3B8]">No AutoMod violations.</p>
+                  <p className="text-[#5B6475]">No AutoMod violations.</p>
                 )}
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#171D2E] border border-slate-800 p-5">
-              <h3 className="text-sm font-semibold text-[#22D3EE] mb-3">
+            <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-5">
+              <h3 className="text-sm font-semibold text-[#4F46E5] mb-3">
                 Moderation Cases ({data.moderation_cases?.length || 0})
               </h3>
               <div className="space-y-2 max-h-64 overflow-auto text-xs">
                 {(data.moderation_cases || []).slice(0, 8).map((c, idx) => (
-                  <div key={idx} className="p-2.5 rounded-lg bg-[#101421] border border-slate-800">
-                    <div className="font-semibold text-[#F8FAFC]">
+                  <div key={idx} className="p-2.5 rounded-lg bg-[#FFFFFF] border border-slate-200">
+                    <div className="font-semibold text-[#172033]">
                       #{c.case_id} • {c.action}
                     </div>
-                    <div className="text-[#94A3B8] mt-0.5">{c.reason}</div>
+                    <div className="text-[#5B6475] mt-0.5">{c.reason}</div>
                   </div>
                 ))}
                 {(!data.moderation_cases || data.moderation_cases.length === 0) && (
-                  <p className="text-[#94A3B8]">No moderation cases.</p>
+                  <p className="text-[#5B6475]">No moderation cases.</p>
                 )}
               </div>
             </div>

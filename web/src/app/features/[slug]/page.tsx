@@ -17,7 +17,7 @@ export default async function FeatureDetailPage({
   if (!feature) notFound();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#080A12] text-[#F8FAFC] cyber-grid">
+    <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-[#172033] cyber-grid">
       <PublicNavbar />
       <main className="flex-1">
         <FeatureDetailClient feature={feature} />
