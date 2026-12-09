@@ -9,10 +9,10 @@ import { INVITE_URL } from "@/lib/api";
 import { KrovexEmblemReveal } from "@/components/KrovexEmblemReveal";
 
 const LINKS = [
-  { href: "/", label: "Overview" },
-  { href: "/owner", label: "Owner" },
-  { href: "/features", label: "Architecture" },
-  { href: "/docs", label: "Docs" },
+  { href: "/", label: "Home" },
+  { href: "/owner", label: "Owner Portal" },
+  { href: "/features", label: "Features" },
+  { href: "/docs", label: "Commands & Docs" },
   { href: "/support", label: "Support" },
 ];
 
