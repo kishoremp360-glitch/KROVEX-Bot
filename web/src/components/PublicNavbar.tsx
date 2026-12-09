@@ -10,9 +10,10 @@ import { KrovexEmblemReveal } from "@/components/KrovexEmblemReveal";
 
 const LINKS = [
   { href: "/", label: "Home" },
-  { href: "/owner", label: "Owner Portal" },
   { href: "/features", label: "Features" },
-  { href: "/docs", label: "Commands & Docs" },
+  { href: "/commands", label: "Commands" },
+  { href: "/owner", label: "Owner Portal" },
+  { href: "/docs", label: "Docs" },
   { href: "/support", label: "Support" },
 ];
 
