@@ -21,6 +21,8 @@ type FunctionId =
   | "automod"
   | "moderation"
   | "vault"
+  | "logging"
+  | "community"
   | "music";
 
 interface BotFunction {
@@ -76,6 +78,18 @@ const BOT_FUNCTIONS: BotFunction[] = [
     name: "Vault & Structure Snapshots",
     summary: "Fernet-encrypted backups and 6h role/channel diff snapshots.",
     requiredPerms: ["view_audit_log", "manage_channels", "manage_roles", "send_messages", "attach_files"],
+  },
+  {
+    id: "logging",
+    name: "Logging Ecosystem",
+    summary: "Track message edits/deletes, joins/leaves, and admin updates.",
+    requiredPerms: ["view_audit_log", "send_messages", "embed_links", "read_message_history"],
+  },
+  {
+    id: "community",
+    name: "Tickets, Giveaways & Welcome",
+    summary: "Support tickets, automated giveaways, reaction roles, and welcome.",
+    requiredPerms: ["manage_channels", "manage_roles", "send_messages", "embed_links", "manage_messages"],
   },
   {
     id: "music",
@@ -157,8 +171,8 @@ export function InviteCommandBuilder() {
   const applyPreset = (preset: "security" | "mod" | "all") => {
     const map: Record<"security" | "mod" | "all", FunctionId[]> = {
       security: ["antinuke", "antiraid", "automod", "vault"],
-      mod: ["antinuke", "antiraid", "automod", "moderation", "vault"],
-      all: ["antinuke", "antiraid", "automod", "moderation", "vault", "music"],
+      mod: ["antinuke", "antiraid", "automod", "moderation", "vault", "logging"],
+      all: ["antinuke", "antiraid", "automod", "moderation", "vault", "logging", "community", "music"],
     };
     const next = map[preset];
     setSelectedFns(next);
