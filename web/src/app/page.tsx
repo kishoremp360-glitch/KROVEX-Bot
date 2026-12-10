@@ -130,11 +130,32 @@ function LiveSignal() {
   );
 }
 
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  access_denied: "Discord sign-in was cancelled. You can try again when you're ready.",
+  InvalidState: "Your sign-in session expired or was already used. Please try signing in again.",
+  TokenExchangeFailed: "Discord couldn't complete sign-in. Please try again.",
+  ProfileFetchFailed: "Signed in to Discord, but your profile couldn't be loaded. Please try again.",
+};
+
 export default function HomePage() {
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   useEffect(() => {
     apiFetch<{ status: string }>("/health").then((res) => setApiOnline(res.ok));
+  }, []);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const authError = params.get("auth_error");
+      if (authError) {
+        setAuthNotice(AUTH_ERROR_MESSAGES[authError] || "Sign-in couldn't be completed. Please try again.");
+        params.delete("auth_error");
+        const clean = window.location.pathname + (params.toString() ? `?${params.toString()}` : "") + window.location.hash;
+        window.history.replaceState(null, "", clean);
+      }
+    } catch {}
   }, []);
 
   return (
@@ -146,6 +167,12 @@ export default function HomePage() {
 
         <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-6 pb-16 pt-14 sm:pt-18 lg:grid-cols-[1.05fr_.95fr] lg:gap-10 lg:pb-20 lg:pt-20">
           <div>
+            {authNotice && (
+              <div role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-sm">
+                <p className="font-semibold">Sign-in issue</p>
+                <p className="mt-1 text-amber-800">{authNotice} <Link href="/dashboard" className="font-semibold underline underline-offset-4">Open dashboard</Link></p>
+              </div>
+            )}
             <motion.div custom={0} variants={fadeUp} initial="hidden" animate="show" className="mb-6 inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/80 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-violet-700 shadow-sm backdrop-blur">
               <Sparkles className="h-3.5 w-3.5" />
               Built for the moments that test a server
