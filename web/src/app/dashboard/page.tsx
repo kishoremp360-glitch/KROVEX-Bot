@@ -16,7 +16,7 @@ import {
   Shield,
   ShieldCheck,
 } from "lucide-react";
-import { API_BASE, AuthUser, GuildSummary, apiFetch } from "@/lib/api";
+import { API_BASE, AuthUser, GuildSummary, apiFetch, captureSessionTokenFromUrl } from "@/lib/api";
 import { KrovexEmblemReveal } from "@/components/KrovexEmblemReveal";
 
 export default function DashboardGuildSelectorPage() {
@@ -49,6 +49,7 @@ export default function DashboardGuildSelectorPage() {
   }, []);
 
   useEffect(() => {
+    captureSessionTokenFromUrl();
     void loadDashboard();
   }, [loadDashboard]);
 

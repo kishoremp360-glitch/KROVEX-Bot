@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { RefreshCw, ShieldAlert, ShieldCheck, Activity, Lock, Unlock } from "lucide-react";
+import { RefreshCw, ShieldAlert, ShieldCheck, Activity, Lock, Unlock, Radio, SlidersHorizontal } from "lucide-react";
 import { AuthUser, SecurityDashboardData, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -11,14 +11,34 @@ import { DashboardSkeleton } from "@/components/DashboardSkeleton";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 
 const TOGGLES = [
-  { key: "anti_nuke", label: "Anti-Nuke Engine" },
-  { key: "anti_raid", label: "Anti-Raid Protection" },
-  { key: "anti_spam", label: "Anti-Spam" },
-  { key: "anti_phishing", label: "Anti-Phishing" },
-  { key: "anti_bot", label: "Anti-Bot" },
-  { key: "anti_webhook", label: "Anti-Webhook" },
-  { key: "auto_lockdown_enabled", label: "Auto-Lockdown (15m expiry)" },
-];
+  { key: "anti_nuke", label: "Anti-Nuke Engine", desc: "Detect destructive admin actions" },
+  { key: "anti_raid", label: "Anti-Raid Protection", desc: "Score and contain join waves" },
+  { key: "anti_spam", label: "Anti-Spam", desc: "Rate-limit repeated/flood messages" },
+  { key: "anti_phishing", label: "Anti-Phishing", desc: "Block malicious links & scams" },
+  { key: "anti_bot", label: "Anti-Bot", desc: "Challenge suspicious bot joins" },
+  { key: "anti_webhook", label: "Anti-Webhook", desc: "Stop rogue webhook abuse" },
+  { key: "auto_lockdown_enabled", label: "Auto-Lockdown", desc: "Auto-lock channels for 15 min on threat" },
+] as const;
+
+const LEVELS = [
+  { lvl: 0, label: "Monitor only", desc: "Log and observe. No automatic containment.", tone: "slate" },
+  { lvl: 1, label: "Alert moderators", desc: "Notify staff when threats are detected.", tone: "blue" },
+  { lvl: 2, label: "Safe containment", desc: "Apply reversible, low-risk containment.", tone: "amber" },
+  { lvl: 3, label: "Configured containment", desc: "Use your configured punishment actions.", tone: "violet" },
+  { lvl: 4, label: "Emergency lockdown", desc: "Lock channels and DM the owner on trigger.", tone: "rose" },
+] as const;
+
+function toneClasses(active: boolean, tone: string) {
+  if (!active) return "border-slate-200 bg-white text-[#5B6475] hover:border-slate-300 hover:text-[#172033]";
+  switch (tone) {
+    case "slate": return "border-slate-400 bg-slate-50 text-slate-900 ring-1 ring-slate-300";
+    case "blue": return "border-sky-400 bg-sky-50 text-sky-900 ring-1 ring-sky-200";
+    case "amber": return "border-amber-400 bg-amber-50 text-amber-900 ring-1 ring-amber-200";
+    case "violet": return "border-violet-400 bg-violet-50 text-violet-900 ring-1 ring-violet-200";
+    case "rose": return "border-rose-400 bg-rose-50 text-rose-900 ring-1 ring-rose-200";
+    default: return "border-violet-400 bg-violet-50 text-violet-900";
+  }
+}
 
 export default function GuildSecurityDashboardPage() {
   const params = useParams<{ guildId: string }>();
@@ -39,7 +59,7 @@ export default function GuildSecurityDashboardPage() {
   const loadData = useCallback(async () => {
     const res = await apiFetch<SecurityDashboardData>(`/api/guilds/${guildId}/security`);
     if (!res.ok || !res.data) {
-      setError(res.error || "Owner-Only Access Required or unable to load guild telemetry.");
+      setError(res.error || "Owner-only access required, or unable to load guild telemetry.");
       return;
     }
     setError(null);
@@ -58,6 +78,7 @@ export default function GuildSecurityDashboardPage() {
   async function updateSetting(patch: Record<string, any>) {
     setSaving(true);
     setNotice(null);
+    setError(null);
     const res = await apiFetch(`/api/guilds/${guildId}/security/settings`, {
       method: "POST",
       headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
@@ -65,7 +86,7 @@ export default function GuildSecurityDashboardPage() {
     });
     setSaving(false);
     if (res.ok) {
-      setNotice("Security settings updated.");
+      setNotice("Setting saved.");
       await loadData();
     } else {
       setError(res.error || "Failed to update setting.");
@@ -75,6 +96,7 @@ export default function GuildSecurityDashboardPage() {
   async function executeLockdown(action: "lock" | "unlock") {
     setSaving(true);
     setNotice(null);
+    setError(null);
     const res = await apiFetch<{ channels_updated: number }>(`/api/guilds/${guildId}/security/lockdown`, {
       method: "POST",
       headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
@@ -84,8 +106,8 @@ export default function GuildSecurityDashboardPage() {
     if (res.ok) {
       setNotice(
         action === "lock"
-          ? `Safe lockdown engaged (${res.data?.channels_updated ?? 0} channels).`
-          : `Pre-lockdown overwrites restored (${res.data?.channels_updated ?? 0} channels).`
+          ? `Safe lockdown engaged (${res.data?.channels_updated ?? 0} channels updated).`
+          : `Pre-lockdown overwrites restored (${res.data?.channels_updated ?? 0} channels updated).`
       );
       await loadData();
     } else {
@@ -95,10 +117,17 @@ export default function GuildSecurityDashboardPage() {
 
   const healthScore = useMemo(() => {
     if (!data?.settings) return 0;
-    const activeCount = TOGGLES.filter((t) => Boolean(data.settings[t.key])).length;
+    const activeCount = TOGGLES.filter((t) => Boolean((data.settings as any)[t.key])).length;
     const lvl = Number(data.settings.response_level ?? 3);
     return Math.min(100, Math.round((activeCount / TOGGLES.length) * 80 + (lvl >= 2 ? 20 : 10)));
   }, [data]);
+
+  const activeModules = useMemo(() => {
+    if (!data?.settings) return 0;
+    return TOGGLES.filter((t) => Boolean((data.settings as any)[t.key])).length;
+  }, [data]);
+
+  const currentLevel = Number(data?.settings?.response_level ?? 3);
 
   return (
     <DashboardShell guildId={guildId}>
@@ -114,314 +143,205 @@ export default function GuildSecurityDashboardPage() {
         }}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 mb-6">
-        <div className="flex items-center gap-3">
-          <div className="relative flex items-center justify-center">
-            <span className="absolute w-7 h-7 rounded-full bg-[#22C55E]/25 animate-pulse-ring" />
-            <ShieldCheck className="w-6 h-6 text-[#15803D] relative z-10" />
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+          <div className="flex items-center gap-3">
+            <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 border border-emerald-200">
+              <span className="absolute h-8 w-8 rounded-full bg-emerald-400/20 animate-pulse-ring" />
+              <ShieldCheck className="relative z-10 h-5 w-5 text-emerald-700" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700">Security overview</p>
+              <h1 className="text-xl font-bold text-[#172033]">Protection &amp; response policy</h1>
+              <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-[#5B6475]">
+                <Activity className="h-3 w-3 text-[#4F46E5]" />
+                Guild {guildId} · live refresh every 10s {saving ? "· saving..." : ""}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-[#172033]">Security Overview &amp; Policies</h1>
-            <p className="text-xs text-[#5B6475] inline-flex items-center gap-1.5">
-              <Activity className="w-3 h-3 text-[#4F46E5] animate-pulse" />
-              Guild {guildId} • Live Auto-Refresh (10s)
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() =>
+                setConfirmState({
+                  open: true,
+                  title: "Confirm safe server lockdown",
+                  description:
+                    "KROVEX will back up existing @everyone channel overwrites before locking text channels. You can restore them with Unlockdown.",
+                  onConfirm: () => executeLockdown("lock"),
+                })
+              }
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60 cursor-pointer"
+            >
+              <Lock className="h-3.5 w-3.5" /> Lockdown
+            </button>
+            <button
+              onClick={() =>
+                setConfirmState({
+                  open: true,
+                  title: "Restore pre-lockdown channels",
+                  description:
+                    "KROVEX will restore the backed-up @everyone overwrites. Channels that were already locked before lockdown stay locked.",
+                  onConfirm: () => executeLockdown("unlock"),
+                })
+              }
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
+            >
+              <Unlock className="h-3.5 w-3.5" /> Unlockdown
+            </button>
+            <button
+              onClick={loadData}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-[#172033] hover:border-violet-300 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${saving ? "animate-spin" : ""}`} /> Refresh
+            </button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() =>
-              setConfirmState({
-                open: true,
-                title: "Confirm Safe Server Lockdown",
-                description:
-                  "KROVEX will back up existing @everyone channel overwrites before locking all text channels.",
-                onConfirm: () => executeLockdown("lock"),
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs font-semibold text-[#EF4444] hover:bg-[#EF4444]/25 cursor-pointer"
-          >
-            <Lock className="w-3.5 h-3.5" /> Lockdown
-          </button>
-          <button
-            onClick={() =>
-              setConfirmState({
-                open: true,
-                title: "Restore Pre-Lockdown Channels",
-                description:
-                  "KROVEX will restore the backed-up @everyone overwrites (pre-locked channels stay locked).",
-                onConfirm: () => executeLockdown("unlock"),
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#22C55E]/15 border border-[#22C55E]/40 text-xs font-semibold text-[#15803D] hover:bg-[#22C55E]/25 cursor-pointer"
-          >
-            <Unlock className="w-3.5 h-3.5" /> Unlockdown
-          </button>
-          <button
-            onClick={loadData}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EEF1F7] border border-slate-300 text-xs text-[#172033] hover:border-[#4F46E5] cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </button>
-        </div>
-      </div>
 
-      <AnimatePresence>
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18 }}
-            className="mb-6 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 text-sm text-[#EF4444] flex items-center gap-2"
-          >
-            <ShieldAlert className="w-4 h-4 shrink-0" /> {error}
-          </motion.div>
-        )}
+        <AnimatePresence>
+          {error && (
+            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0" /> {error}
+            </motion.div>
+          )}
+          {notice && (
+            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              {notice}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {notice && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18 }}
-            className="mb-6 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/40 px-4 py-3 text-sm text-[#15803D]"
-          >
-            {notice}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {!data ? (
-        <DashboardSkeleton rows={5} />
-      ) : (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="space-y-6"
-        >
-          {/* Real-Time SOC Telemetry Summary Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-xl bg-[#FFFFFF] border border-slate-200 p-4 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-mono uppercase text-[#5B6475]">Active Modules</div>
-                <div className="text-xl font-bold text-[#172033] mt-1">
-                  {TOGGLES.filter((t) => Boolean(data.settings?.[t.key])).length} / {TOGGLES.length}
+        {!data ? (
+          <DashboardSkeleton rows={5} />
+        ) : (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Active modules</p>
+                <p className="mt-2 text-2xl font-bold text-[#172033]">{activeModules} <span className="text-base font-medium text-slate-400">/ {TOGGLES.length}</span></p>
+                <p className="mt-1 text-xs text-[#64748B]">Protection features enabled</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Open incidents</p>
+                <p className="mt-2 text-2xl font-bold text-[#172033]">{(data.incidents || []).filter((i: any) => i.status !== "closed").length}</p>
+                <p className="mt-1 text-xs text-[#64748B]">{(data.incidents || []).length} total recorded</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Response level</p>
+                <p className="mt-2 text-2xl font-bold text-violet-700">Level {currentLevel}</p>
+                <p className="mt-1 text-xs text-[#64748B]">{LEVELS.find(l => l.lvl === currentLevel)?.label || "Configured"}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Protection score</p>
+                <p className="mt-2 text-2xl font-bold text-[#172033]"><AnimatedNumber value={healthScore} suffix="%" /></p>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <motion.div initial={{ width: 0 }} animate={{ width: `${healthScore}%` }} className="h-full rounded-full bg-gradient-to-r from-violet-500 to-emerald-500" />
                 </div>
               </div>
-              <svg viewBox="0 0 44 44" className="w-10 h-10 shrink-0">
-                <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(148,163,184,0.16)" strokeWidth="1.5" />
-                <circle cx="22" cy="22" r="9" fill="none" stroke="rgba(109,92,231,0.18)" strokeWidth="1" />
-                {Boolean(data.settings?.anti_nuke || data.settings?.anti_raid) && (
-                  <g className="animate-radar-spin" style={{ transformOrigin: "22px 22px" }}>
-                    <line x1="22" y1="22" x2="22" y2="4" stroke="#4F46E5" strokeWidth="1.5" />
-                  </g>
-                )}
-                <circle
-                  cx="22"
-                  cy="22"
-                  r="2.5"
-                  fill={Boolean(data.settings?.anti_nuke || data.settings?.anti_raid) ? "#22C55E" : "#5B6475"}
-                />
-              </svg>
             </div>
 
-            <div className="rounded-xl bg-[#FFFFFF] border border-slate-200 p-4">
-              <div className="text-[11px] font-mono uppercase text-[#5B6475]">Open Incidents</div>
-              <div className="text-xl font-bold text-[#172033] mt-1">
-                {(data.incidents || []).filter((i) => i.status !== "closed").length}
-              </div>
-              <div className="text-[11px] text-[#4F46E5] mt-0.5">
-                {(data.incidents || []).length} total recorded
-              </div>
-            </div>
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
+              <section className="xl:col-span-3 rounded-2xl border border-slate-200 bg-white p-6">
+                <div className="flex items-center gap-2 mb-1">
+                  <SlidersHorizontal className="h-4 w-4 text-violet-700" />
+                  <h2 className="text-sm font-bold text-[#172033]">Protection modules</h2>
+                </div>
+                <p className="text-xs text-[#64748B] mb-5">Turn individual security systems on or off for this server.</p>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {TOGGLES.map((t) => {
+                    const enabled = Boolean((data.settings as any)?.[t.key]);
+                    return (
+                      <button key={t.key} role="switch" aria-checked={enabled} disabled={saving} onClick={() => updateSetting({ [t.key]: !enabled })} className={`flex items-start justify-between gap-4 rounded-xl border px-4 py-3.5 text-left transition cursor-pointer disabled:opacity-60 ${enabled ? "border-emerald-200 bg-emerald-50/50" : "border-slate-200 bg-[#FAFBFD] hover:border-slate-300"}`}>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-[#172033]">{t.label}</div>
+                          <div className="mt-0.5 text-[11px] leading-4 text-[#64748B]">{t.desc}</div>
+                        </div>
+                        <span className={`mt-0.5 inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide ${enabled ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{enabled ? "ON" : "OFF"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
 
-            <div className="rounded-xl bg-[#FFFFFF] border border-slate-200 p-4">
-              <div className="text-[11px] font-mono uppercase text-[#5B6475]">Response Policy</div>
-              <div className="text-xl font-bold text-[#6D5CE7] mt-1">
-                Level {Number(data.settings?.response_level ?? 3)}
-              </div>
-              <div className="text-[11px] text-[#5B6475] mt-0.5">
-                {Boolean(data.settings?.auto_lockdown_enabled) ? "Auto-Lockdown Armed" : "Manual Lockdown"}
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-[#FFFFFF] border border-slate-200 p-4">
-              <div className="text-[11px] font-mono uppercase text-[#5B6475]">Staff Mod Cases</div>
-              <div className="text-xl font-bold text-[#172033] mt-1">
-                {(data.moderation_cases || []).length}
-              </div>
-              <div className="text-[11px] text-[#5B6475] mt-0.5">Synced from SQLite</div>
-            </div>
-          </div>
-
-          <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-5">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#4F46E5]">
-                Computed Protection Coverage
-              </span>
-              <span className="text-sm font-bold text-[#172033]">
-                <AnimatedNumber value={healthScore} suffix="%" />
-              </span>
-            </div>
-            <div className="w-full h-2.5 rounded-full bg-[#F5F7FB] overflow-hidden border border-slate-200">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${healthScore}%` }}
-                transition={{ duration: 0.5 }}
-                className="h-full rounded-full bg-gradient-to-r from-[#6D5CE7] to-[#22C55E]"
-              />
-            </div>
-            {data.diagnostics && (
-              <div className="mt-4 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-[#5B6475]">
-                  Bot Role Position: <strong className="text-[#172033] font-mono">{data.diagnostics.bot_top_role_pos}</strong>
-                </span>
-                {data.diagnostics.missing_perms.length === 0 ? (
-                  <span className="text-[#15803D] font-medium">All recommended security permissions granted</span>
-                ) : (
-                  <span className="text-[#B45309]">
-                    Missing: {data.diagnostics.missing_perms.join(", ")}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="lg:col-span-2 rounded-xl bg-[#EEF1F7] border border-slate-200 p-6">
-              <h2 className="text-xs font-semibold text-[#4F46E5] uppercase tracking-wider mb-4">
-                Protection Modules
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {TOGGLES.map((t) => {
-                  const enabled = Boolean(data.settings?.[t.key]);
-                  return (
-                    <button
-                      key={t.key}
-                      role="switch"
-                      aria-checked={enabled}
-                      disabled={saving}
-                      onClick={() => updateSetting({ [t.key]: !enabled })}
-                      className="flex items-center justify-between px-4 py-3 rounded-lg bg-[#FFFFFF] border border-slate-200 hover:border-[#6D5CE7] transition text-left cursor-pointer"
-                    >
-                      <span className="text-sm text-[#172033]">{t.label}</span>
-                      <span
-                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                          enabled
-                            ? "bg-[#22C55E]/15 text-[#15803D]"
-                            : "bg-[#EF4444]/15 text-[#EF4444]"
-                        }`}
-                      >
-                        {enabled ? "ON" : "OFF"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-6">
-              <h2 className="text-xs font-semibold text-[#4F46E5] uppercase tracking-wider mb-4">
-                Response Level (0–4)
-              </h2>
-              <div className="space-y-2">
-                {[
-                  { lvl: 0, label: "Level 0 — Monitor Only" },
-                  { lvl: 1, label: "Level 1 — Alert Moderators" },
-                  { lvl: 2, label: "Level 2 — Safe Containment" },
-                  { lvl: 3, label: "Level 3 — Configured Containment" },
-                  { lvl: 4, label: "Level 4 — Emergency Lockdown" },
-                ].map((opt) => {
-                  const active = Number(data.settings?.response_level ?? 3) === opt.lvl;
-                  return (
-                    <button
-                      key={opt.lvl}
-                      disabled={saving}
-                      onClick={() => {
+              <section className="xl:col-span-2 rounded-2xl border border-slate-200 bg-white p-6">
+                <div className="flex items-center gap-2 mb-1">
+                  <Radio className="h-4 w-4 text-violet-700" />
+                  <h2 className="text-sm font-bold text-[#172033]">Response level</h2>
+                </div>
+                <p className="text-xs text-[#64748B] mb-5">Choose how aggressively KROVEX reacts when a threat is detected.</p>
+                <div className="space-y-2.5">
+                  {LEVELS.map((opt) => {
+                    const active = currentLevel === opt.lvl;
+                    return (
+                      <button key={opt.lvl} disabled={saving} onClick={() => {
+                        if (opt.lvl === currentLevel) return;
                         if (opt.lvl === 4) {
-                          setConfirmState({
-                            open: true,
-                            title: "Enable Level 4 Emergency Lockdown?",
-                            description:
-                              "Level 4 automatically locks text channels and DMs the server owner whenever anti-nuke or raid thresholds trigger.",
-                            onConfirm: () => updateSetting({ response_level: 4 }),
-                          });
+                          setConfirmState({ open: true, title: "Enable Level 4 (Emergency Lockdown)?", description: "Level 4 can automatically lock text channels and DM the server owner when anti-nuke or raid thresholds trigger. Use this only when you want the strongest automatic response.", onConfirm: () => updateSetting({ response_level: 4 }) });
                         } else {
                           updateSetting({ response_level: opt.lvl });
                         }
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer ${
-                        active
-                          ? "bg-[#6D5CE7]/20 border-[#6D5CE7] text-[#172033]"
-                          : "bg-[#FFFFFF] border-slate-200 text-[#5B6475] hover:text-[#172033]"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-5">
-              <h3 className="text-sm font-semibold text-[#4F46E5] mb-3">
-                Security Incidents ({data.incidents?.length || 0})
-              </h3>
-              <div className="space-y-2 max-h-64 overflow-auto text-xs">
-                {(data.incidents || []).slice(0, 8).map((inc, idx) => (
-                  <div key={idx} className="p-2.5 rounded-lg bg-[#FFFFFF] border border-slate-200">
-                    <div className="font-semibold text-[#172033]">{inc.action_type}</div>
-                    <div className="text-[#5B6475] mt-0.5">{inc.details}</div>
-                  </div>
-                ))}
-                {(!data.incidents || data.incidents.length === 0) && (
-                  <p className="text-[#5B6475]">No recent incidents.</p>
-                )}
-              </div>
+                      }} className={`w-full rounded-xl border px-4 py-3 text-left transition cursor-pointer disabled:opacity-60 ${toneClasses(active, opt.tone)}`}>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-sm font-semibold">Level {opt.lvl} — {opt.label}</span>
+                          {active && <span className="text-[10px] font-bold uppercase tracking-wider">Selected</span>}
+                        </div>
+                        <p className={`mt-1 text-[11px] leading-4 ${active ? "opacity-80" : "text-[#64748B]"}`}>{opt.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
             </div>
 
-            <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-5">
-              <h3 className="text-sm font-semibold text-[#4F46E5] mb-3">
-                AutoMod Violations ({data.automod_violations?.length || 0})
-              </h3>
-              <div className="space-y-2 max-h-64 overflow-auto text-xs">
-                {(data.automod_violations || []).slice(0, 8).map((v, idx) => (
-                  <div key={idx} className="p-2.5 rounded-lg bg-[#FFFFFF] border border-slate-200">
-                    <div className="font-semibold text-[#172033]">{v.rule_type}</div>
-                    <div className="text-[#5B6475] mt-0.5">{v.action_taken}</div>
-                  </div>
-                ))}
-                {(!data.automod_violations || data.automod_violations.length === 0) && (
-                  <p className="text-[#5B6475]">No AutoMod violations.</p>
-                )}
+            {data.diagnostics && (
+              <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="text-[#64748B]">Bot role position: <strong className="font-mono text-[#172033]">{data.diagnostics.bot_top_role_pos}</strong></span>
+                {data.diagnostics.missing_perms.length === 0 ? <span className="font-medium text-emerald-700">All recommended security permissions granted</span> : <span className="text-amber-700">Missing permissions: {data.diagnostics.missing_perms.join(", ")}</span>}
               </div>
-            </div>
+            )}
 
-            <div className="rounded-xl bg-[#EEF1F7] border border-slate-200 p-5">
-              <h3 className="text-sm font-semibold text-[#4F46E5] mb-3">
-                Moderation Cases ({data.moderation_cases?.length || 0})
-              </h3>
-              <div className="space-y-2 max-h-64 overflow-auto text-xs">
-                {(data.moderation_cases || []).slice(0, 8).map((c, idx) => (
-                  <div key={idx} className="p-2.5 rounded-lg bg-[#FFFFFF] border border-slate-200">
-                    <div className="font-semibold text-[#172033]">
-                      #{c.case_id} • {c.action}
-                    </div>
-                    <div className="text-[#5B6475] mt-0.5">{c.reason}</div>
-                  </div>
-                ))}
-                {(!data.moderation_cases || data.moderation_cases.length === 0) && (
-                  <p className="text-[#5B6475]">No moderation cases.</p>
-                )}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-semibold text-[#172033]">Security incidents</h3>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{(data.incidents || []).length}</span>
+                </div>
+                <div className="space-y-2 max-h-72 overflow-auto pr-1 text-xs">
+                  {(data.incidents || []).slice(0, 8).map((inc: any, idx: number) => (
+                    <div key={idx} className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-3"><div className="font-semibold text-[#172033]">{inc.action_type || "Incident"}</div><div className="mt-0.5 text-[#64748B] break-words">{inc.details || "No details"}</div></div>
+                  ))}
+                  {(!data.incidents || data.incidents.length === 0) && <p className="text-[#64748B] py-4 text-center">No recent incidents.</p>}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-semibold text-[#172033]">AutoMod violations</h3>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{(data.automod_violations || []).length}</span>
+                </div>
+                <div className="space-y-2 max-h-72 overflow-auto pr-1 text-xs">
+                  {(data.automod_violations || []).slice(0, 8).map((v: any, idx: number) => (
+                    <div key={idx} className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-3"><div className="font-semibold text-[#172033]">{v.rule_type || "Violation"}</div><div className="mt-0.5 text-[#64748B] break-words">{v.action_taken || "No action recorded"}</div></div>
+                  ))}
+                  {(!data.automod_violations || data.automod_violations.length === 0) && <p className="text-[#64748B] py-4 text-center">No AutoMod violations.</p>}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-semibold text-[#172033]">Moderation cases</h3>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{(data.moderation_cases || []).length}</span>
+                </div>
+                <div className="space-y-2 max-h-72 overflow-auto pr-1 text-xs">
+                  {(data.moderation_cases || []).slice(0, 8).map((c: any, idx: number) => (
+                    <div key={idx} className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-3"><div className="font-semibold text-[#172033]">#{c.case_id} - {c.action}</div><div className="mt-0.5 text-[#64748B] break-words">{c.reason || "No reason"}</div></div>
+                  ))}
+                  {(!data.moderation_cases || data.moderation_cases.length === 0) && <p className="text-[#64748B] py-4 text-center">No moderation cases.</p>}
+                </div>
               </div>
             </div>
-          </div>
-        </motion.div>
-      )}
+          </motion.div>
+        )}
+      </div>
     </DashboardShell>
   );
 }

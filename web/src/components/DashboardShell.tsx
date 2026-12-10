@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { AuthUser, apiFetch } from "@/lib/api";
+import { AuthUser, apiFetch, captureSessionTokenFromUrl, setSessionToken } from "@/lib/api";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -33,6 +33,8 @@ export function DashboardShell({
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  useEffect(() => { captureSessionTokenFromUrl(); }, []);
+
   async function handleLogout() {
     const me = await apiFetch<AuthUser>("/api/auth/me");
     const csrf = me.data?.csrf_token;
@@ -40,6 +42,7 @@ export function DashboardShell({
       method: "POST",
       headers: csrf ? { "X-CSRF-Token": csrf } : {},
     });
+    setSessionToken(null);
     router.push("/");
   }
 

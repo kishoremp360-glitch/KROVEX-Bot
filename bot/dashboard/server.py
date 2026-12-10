@@ -80,9 +80,15 @@ async def cors_middleware(request: web.Request, handler: Callable) -> web.Stream
 
 @web.middleware
 async def session_middleware(request: web.Request, handler: Callable) -> web.StreamResponse:
-    """Extract and validate server-side session from secure HTTP-only cookie."""
+    """Extract and validate server-side session from cookie or Bearer token."""
     server: DashboardServer = request.app[DASHBOARD_SERVER_KEY]
     session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    if not session_id:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.lower().startswith("bearer "):
+            session_id = auth_header[7:].strip() or None
+    if not session_id:
+        session_id = (request.headers.get("X-Session-Token") or "").strip() or None
     session = server.session_manager.get_session(session_id)
     request[SESSION_KEY] = session
     request[USER_ID_KEY] = session.user_id if session else None
@@ -341,6 +347,10 @@ class DashboardServer:
         )
 
         redirect_target = self._build_frontend_redirect(request, state_data.redirect_after or "/dashboard")
+        # Also hand the session token to the frontend as a URL fragment so browsers that block
+        # third-party cookies (cross-site) can authenticate via Authorization header fallback.
+        sep = "#" if "#" not in redirect_target else "&"
+        redirect_target = f"{redirect_target}{sep}session={session.session_id}"
         response = web.HTTPFound(location=redirect_target)
         self._clear_oauth_state_cookie(response)
         self._set_session_cookie(response, session.session_id)
@@ -350,7 +360,8 @@ class DashboardServer:
     @require_csrf
     async def handle_logout(self, request: web.Request) -> web.Response:
         """Invalidate server-side session and clear client session cookie via authenticated POST."""
-        session_id = request.cookies.get(SESSION_COOKIE_NAME)
+        session: Optional[Session] = request.get(SESSION_KEY)
+        session_id = session.session_id if session else request.cookies.get(SESSION_COOKIE_NAME)
         if session_id:
             self.session_manager.destroy_session(session_id)
 
