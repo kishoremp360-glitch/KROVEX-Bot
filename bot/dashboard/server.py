@@ -209,18 +209,25 @@ class DashboardServer:
         return web.json_response({"service": "KROVEX API", "status": "ok", "security_ui": "/dashboard/security"})
 
     @staticmethod
-    def _build_frontend_redirect(path: str) -> str:
-        """Prefix relative redirect paths with DASHBOARD_FRONTEND_URL when configured."""
-        clean_path = path if path.startswith("/") and not path.startswith("//") else "/dashboard"
+    def _resolve_frontend_url(request: web.Request) -> str:
+        """Resolve external frontend URL, guarding against self-redirect loops."""
         frontend_url = os.getenv("DASHBOARD_FRONTEND_URL", "").strip().rstrip("/")
-        return f"{frontend_url}{clean_path}" if frontend_url else clean_path
+        if not frontend_url:
+            return ""
+        req_host = (request.host or "").lower()
+        if req_host and req_host in frontend_url.lower():
+            return "https://krovex-web.onrender.com"
+        return frontend_url
+
+    @classmethod
+    def _build_frontend_redirect(cls, request: web.Request, path: str) -> str:
+        """Prefix relative redirect paths with the resolved external frontend URL."""
+        clean_path = path if path.startswith("/") and not path.startswith("//") else "/dashboard"
+        return f"{cls._resolve_frontend_url(request)}{clean_path}"
 
     async def handle_dashboard_redirect(self, request: web.Request) -> web.Response:
         """Redirect /dashboard requests on the API host to the frontend dashboard."""
-        frontend_url = os.getenv("DASHBOARD_FRONTEND_URL", "").strip().rstrip("/")
-        if frontend_url:
-            raise web.HTTPFound(location=f"{frontend_url}/dashboard")
-        raise web.HTTPFound(location="/dashboard/security")
+        raise web.HTTPFound(location=self._build_frontend_redirect(request, "/dashboard"))
 
     async def handle_health(self, request: web.Request) -> web.Response:
         """Minimal public health check endpoint."""
@@ -260,7 +267,7 @@ class DashboardServer:
         if error:
             error_desc = request.query.get("error_description", "Authorization cancelled")
             logger.warning("OAuth2 callback received error: %s (%s)", error, error_desc)
-            response = web.HTTPFound(location=self._build_frontend_redirect(f"/?auth_error={error}"))
+            response = web.HTTPFound(location=self._build_frontend_redirect(request, f"/?auth_error={error}"))
             self._clear_oauth_state_cookie(response)
             raise response
 
@@ -333,7 +340,7 @@ class DashboardServer:
             token_expires_in=expires_in,
         )
 
-        redirect_target = self._build_frontend_redirect(state_data.redirect_after or "/dashboard")
+        redirect_target = self._build_frontend_redirect(request, state_data.redirect_after or "/dashboard")
         response = web.HTTPFound(location=redirect_target)
         self._clear_oauth_state_cookie(response)
         self._set_session_cookie(response, session.session_id)
