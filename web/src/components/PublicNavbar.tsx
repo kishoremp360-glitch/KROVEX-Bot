@@ -7,6 +7,7 @@ import { motion, AnimatePresence, useScroll, useSpring } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { INVITE_URL } from "@/lib/api";
 import { KrovexEmblemReveal } from "@/components/KrovexEmblemReveal";
+import { LiquidButton } from "@/components/LiquidButton";
 
 const LINKS = [
   { href: "/", label: "Home" },
@@ -64,20 +65,12 @@ export function PublicNavbar() {
         </div>
 
         <div className="flex items-center gap-2.5 text-[13px]">
-          <a
-            href={INVITE_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="hidden sm:inline-flex px-3 py-1.5 rounded-md text-[#5B6475] hover:text-[#172033] transition"
-          >
+          <LiquidButton href={INVITE_URL} target="_blank" rel="noreferrer" variant="ghost" size="sm" className="hidden sm:inline-flex">
             Add to Discord
-          </a>
-          <Link
-            href="/dashboard"
-            className="px-3.5 py-1.5 rounded-md bg-[#6D5CE7] font-medium text-white transition hover:bg-[#5B4BD8]"
-          >
+          </LiquidButton>
+          <LiquidButton href="/dashboard" size="sm">
             Server Dashboard
-          </Link>
+          </LiquidButton>
           <button
             type="button"
             aria-label="Toggle navigation menu"

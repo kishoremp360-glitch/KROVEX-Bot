@@ -27,6 +27,7 @@ import {
   apiFetch,
 } from "@/lib/api";
 import { FEATURES_DATA, type FeatureSpec } from "@/lib/featuresData";
+import { LiquidButton } from "@/components/LiquidButton";
 
 const PUNISHMENT_LEVELS = [
   { lvl: 0, label: "Level 0 — Monitor Only (Log event, no punishment)" },
@@ -636,14 +637,10 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <button
-                    type="submit"
-                    aria-disabled={saving}
-                    className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-semibold transition cursor-pointer ${saving ? "opacity-70" : ""}`}
-                  >
+                  <LiquidButton type="submit" aria-disabled={saving} size="sm" className={saving ? "opacity-70" : ""}>
                     <Save className="w-4 h-4" />
                     {saving ? "Saving..." : "Save Punishments & Settings"}
-                  </button>
+                  </LiquidButton>
                   {!user && (
                     <a href={loginUrl} className="text-[11px] text-[#6D5CE7] underline underline-offset-2 hover:text-[#4F46E5]">
                       Login as server owner to apply live settings
@@ -661,19 +658,13 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                   Owner Dashboard or via the Discord commands below.
                 </p>
                 {selectedGuildId ? (
-                  <Link
-                    href={`/dashboard/${selectedGuildId}${feature.dashboardSubpath}`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-semibold transition"
-                  >
+                  <LiquidButton href={`/dashboard/${selectedGuildId}${feature.dashboardSubpath}`} size="sm">
                     Open {feature.name} Settings <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+                  </LiquidButton>
                 ) : (
-                  <a
-                    href={`${API_BASE}/login`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EEF1F7] border border-slate-300 hover:border-[#4F46E5] text-[#172033] text-xs font-semibold transition"
-                  >
+                  <LiquidButton href={`${API_BASE}/login`} variant="secondary" size="sm">
                     <LogIn className="w-3.5 h-3.5" /> Login as Server Owner to Configure
-                  </a>
+                  </LiquidButton>
                 )}
               </div>
             )}

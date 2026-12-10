@@ -5,6 +5,7 @@ import { ScrollReveal } from "@/components/ScrollReveal";
 import { AmbientBackground } from "@/components/AmbientBackground";
 import { FEATURES_DATA } from "@/lib/featuresData";
 import { ArrowRight, Lock, CheckCircle2, Sparkles } from "lucide-react";
+import { LiquidButton } from "@/components/LiquidButton";
 
 export default function FeaturesPage() {
   return (
@@ -25,12 +26,12 @@ export default function FeaturesPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5 shrink-0">
-            <Link href="/commands" className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/85 border border-slate-300 text-xs font-semibold text-[#172033] hover:border-[#4F46E5] hover:-translate-y-0.5 transition shadow-sm">
+            <LiquidButton href="/commands" variant="secondary" size="sm">
               All Commands <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-            <Link href="/dashboard" className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#6D5CE7] hover:bg-[#5B4BD8] text-xs font-semibold text-white transition hover:-translate-y-0.5 shadow-[0_10px_24px_rgba(109,92,231,0.25)]">
+            </LiquidButton>
+            <LiquidButton href="/dashboard" size="sm">
               <Lock className="w-3.5 h-3.5" /> Server Dashboard
-            </Link>
+            </LiquidButton>
           </div>
         </div>
 

@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Check, Copy, Search, Terminal, ArrowRight, Lock } from "lucide-react";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { LiquidTabs } from "@/components/LiquidTabs";
+import { LiquidButton } from "@/components/LiquidButton";
 
 import { ALL_COMMANDS, COMMAND_CATEGORIES, type CommandDef } from "@/lib/commandsData";
 
@@ -51,12 +52,9 @@ export default function CommandsPage() {
             </p>
             <p className="text-[11px] text-[#64748B] mt-2">Command catalog is maintained in <code className="font-mono">web/src/lib/commandsData.ts</code> (keep in sync with bot commands).</p>
           </div>
-          <Link
-            href="/features"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-semibold transition shrink-0"
-          >
+          <LiquidButton href="/features" size="sm" className="shrink-0">
             <Lock className="w-3.5 h-3.5" /> Activate &amp; Set Permissions <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          </LiquidButton>
         </div>
 
         {/* Search & Category Filters */}

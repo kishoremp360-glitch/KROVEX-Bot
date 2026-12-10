@@ -21,6 +21,7 @@ import {
 import { INVITE_URL, apiFetch } from "@/lib/api";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { AmbientBackground } from "@/components/AmbientBackground";
+import { LiquidButton } from "@/components/LiquidButton";
 
 const protectionLayers = [
   {
@@ -160,15 +161,15 @@ export default function HomePage() {
             </motion.p>
 
             <motion.div custom={3} variants={fadeUp} initial="hidden" animate="show" className="mt-8 flex flex-wrap items-center gap-3">
-              <a href={INVITE_URL} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 rounded-xl bg-[#5B4BD8] px-5 py-3.5 text-sm font-bold text-white shadow-[0_10px_30px_rgba(91,75,216,0.28)] transition hover:-translate-y-1 hover:bg-[#4F3FC6] hover:shadow-[0_16px_36px_rgba(91,75,216,0.34)]">
+              <LiquidButton href={INVITE_URL} target="_blank" rel="noreferrer">
                 <Bot className="h-4 w-4 transition-transform group-hover:scale-110" />
                 Add KROVEX to Discord
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </a>
-              <Link href="/features" className="group inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-5 py-3.5 text-sm font-bold text-[#172033] backdrop-blur transition hover:-translate-y-1 hover:border-violet-300 hover:shadow-lg">
+              </LiquidButton>
+              <LiquidButton href="/features" variant="secondary">
                 Explore security controls
                 <ArrowDownRight className="h-4 w-4 text-violet-700 transition-transform group-hover:translate-x-0.5 group-hover:translate-y-0.5" />
-              </Link>
+              </LiquidButton>
             </motion.div>
 
             <motion.div custom={4} variants={fadeUp} initial="hidden" animate="show" className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500">
@@ -292,8 +293,8 @@ export default function HomePage() {
               <p className="mt-3 text-sm leading-7 text-slate-600 sm:text-base">Add KROVEX, review the available controls, and choose what fits your team.</p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
-              <a href={INVITE_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#5B4BD8] px-5 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#4F3FC6] shadow-[0_10px_30px_rgba(91,75,216,0.22)]"><Bot className="h-4 w-4" /> Add to Discord</a>
-              <Link href="/support" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white/80 px-5 py-3.5 text-sm font-bold text-[#172033] transition hover:-translate-y-0.5 hover:border-violet-300">Talk to support</Link>
+              <LiquidButton href={INVITE_URL} target="_blank" rel="noreferrer"><Bot className="h-4 w-4" /> Add to Discord</LiquidButton>
+              <LiquidButton href="/support" variant="secondary">Talk to support</LiquidButton>
             </div>
           </motion.div>
         </section>

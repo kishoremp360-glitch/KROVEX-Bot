@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { API_BASE, INVITE_URL, AuthUser, GuildSummary, apiFetch, captureSessionTokenFromUrl, setSessionToken } from "@/lib/api";
 import { KrovexEmblemReveal } from "@/components/KrovexEmblemReveal";
+import { LiquidButton } from "@/components/LiquidButton";
 
 export default function DashboardGuildSelectorPage() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -184,13 +185,12 @@ export default function DashboardGuildSelectorPage() {
                       </div>
                     )}
 
-                    <a
-                      href={`${API_BASE}/login`}
-                      className="mt-6 inline-flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#5865F2] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#4752C4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]"
-                    >
-                      <LogIn className="h-4 w-4" /> Continue with Discord
-                      <ChevronRight className="h-4 w-4" />
-                    </a>
+                    <div className="mt-6">
+                      <LiquidButton href={`${API_BASE}/login`} className="w-full">
+                        <LogIn className="h-4 w-4" /> Continue with Discord
+                        <ChevronRight className="h-4 w-4" />
+                      </LiquidButton>
+                    </div>
 
                     <p className="mt-5 text-center text-xs leading-5 text-[#64748B]">
                       Discord handles sign-in. KROVEX only uses it to confirm which
@@ -259,9 +259,9 @@ export default function DashboardGuildSelectorPage() {
                           <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-[#64748B]">We detected {allGuildCount} server{allGuildCount === 1 ? "" : "s"} on your Discord account, but you are not the owner of them (owner-only access).</p>
                         )}
                         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                          <a href={INVITE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-[#172033] hover:border-violet-300">Add KROVEX to a server <ArrowRight className="h-3.5 w-3.5" /></a>
-                          <button onClick={() => void loadDashboard()} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-[#172033] hover:border-violet-300">Check again</button>
-                          <Link href="/docs" className="inline-flex items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-semibold text-violet-800 hover:border-violet-300">Setup help</Link>
+                          <LiquidButton href={INVITE_URL} target="_blank" rel="noopener noreferrer" variant="secondary" size="sm">Add KROVEX to a server <ArrowRight className="h-3.5 w-3.5" /></LiquidButton>
+                          <LiquidButton onClick={() => void loadDashboard()} variant="secondary" size="sm">Check again</LiquidButton>
+                          <LiquidButton href="/docs" variant="ghost" size="sm" className="border border-violet-200 bg-violet-50 text-violet-800">Setup help</LiquidButton>
                         </div>
                         <details className="mx-auto mt-5 max-w-md rounded-xl border border-slate-200 bg-white p-4 text-left">
                           <summary className="cursor-pointer text-sm font-semibold text-[#172033]">Why no servers?</summary>
