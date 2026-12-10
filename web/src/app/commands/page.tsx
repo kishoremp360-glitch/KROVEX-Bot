@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, Copy, Search, Terminal, ArrowRight, Lock } from "lucide-react";
 import { PublicNavbar } from "@/components/PublicNavbar";
+import { LiquidTabs } from "@/components/LiquidTabs";
 
 interface CommandDef {
   category: "Security" | "Moderation" | "Vault & Logs" | "Music" | "Community & Utility" | "Economy & Fun";
@@ -113,32 +114,14 @@ export default function CommandsPage() {
 
         {/* Search & Category Filters */}
         <div className="flex flex-col lg:flex-row gap-4 lg:items-center justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORIES.map((cat) => {
-              const active = selectedCat === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCat(cat)}
-                  className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition z-10 ${
-                    active
-                      ? "text-white"
-                      : "bg-[#FFFFFF] border border-slate-200 text-[#5B6475] hover:text-[#172033]"
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="commands-cat-pill"
-                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-lg bg-[#6D5CE7] -z-10"
-                    />
-                  )}
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
+          <LiquidTabs
+            items={CATEGORIES.map((cat) => ({ id: cat, label: cat }))}
+            value={selectedCat}
+            onChange={setSelectedCat}
+            layoutId="commands-cat-pill"
+            size="sm"
+            className="max-w-full"
+          />
 
           <div className="relative w-full lg:w-72">
             <Search className="w-4 h-4 text-[#5B6475] absolute left-3 top-1/2 -translate-y-1/2" />

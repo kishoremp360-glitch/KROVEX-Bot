@@ -37,6 +37,8 @@ const PUNISHMENT_LEVELS = [
 ];
 
 export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const loginUrl = `${apiBase}/api/auth/login`;
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ownedGuilds, setOwnedGuilds] = useState<GuildSummary[]>([]);
   const [selectedGuildId, setSelectedGuildId] = useState<string>("");
@@ -117,7 +119,8 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
   );
 
   async function saveSettingsPatch(patch: Record<string, any>, message: string) {
-    if (!selectedGuildId) return;
+    if (!user) { setStatusMsg("Please log in as the server owner to save live settings."); return; }
+    if (!selectedGuildId) { setStatusMsg("Select a server to apply this setting."); return; }
     setSaving(true);
     setStatusMsg(null);
     setErrMsg(null);
@@ -301,41 +304,41 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                         {guildSecurity
                           ? isFeatureActive
                             ? "Active on this server"
-                            : "Currently disabled"
-                          : "Invite KROVEX to this server to toggle"}
+                            : "Paused (click Activate to enable)"
+                          : "Select a server you own to apply live changes"}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        disabled={saving || !guildSecurity}
-                        onClick={() =>
-                          saveSettingsPatch(
-                            { [feature.settingKey!]: true },
-                            `${feature.name} activated.`
-                          )
-                        }
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-40 cursor-pointer ${
+                        aria-disabled={saving}
+                        onClick={() => {
+                          if (saving) return;
+                          if (!user) { setStatusMsg("Please log in as the server owner to save live settings."); return; }
+                          if (!guildSecurity || !selectedGuildId) { setStatusMsg("Select a server you own to apply this setting."); return; }
+                          saveSettingsPatch({ [feature.settingKey!]: true }, `${feature.name} activated.`);
+                        }}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                           isFeatureActive
                             ? "bg-[#22C55E]/20 border border-[#22C55E] text-[#15803D]"
                             : "bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white"
-                        }`}
+                        } ${saving ? "opacity-70" : ""}`}
                       >
-                        {isFeatureActive ? "Active" : "Activate"}
+                        {saving ? "Working..." : isFeatureActive ? "Active" : "Activate"}
                       </button>
                       {isFeatureActive && (
                         <button
                           type="button"
-                          disabled={saving}
-                          onClick={() =>
-                            saveSettingsPatch(
-                              { [feature.settingKey!]: false },
-                              `${feature.name} paused.`
-                            )
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-[#F5F7FB] border border-slate-300 text-xs text-[#5B6475] hover:text-[#EF4444] cursor-pointer"
+                          aria-disabled={saving}
+                          onClick={() => {
+                            if (saving) return;
+                            if (!user) { setStatusMsg("Please log in as the server owner to save live settings."); return; }
+                            if (!guildSecurity || !selectedGuildId) { setStatusMsg("Select a server you own to apply this setting."); return; }
+                            saveSettingsPatch({ [feature.settingKey!]: false }, `${feature.name} paused.`);
+                          }}
+                          className={`px-3 py-1.5 rounded-lg bg-[#F5F7FB] border border-slate-300 text-xs text-[#5B6475] hover:text-[#EF4444] cursor-pointer ${saving ? "opacity-70" : ""}`}
                         >
-                          Pause
+                          {saving ? "Working..." : "Pause"}
                         </button>
                       )}
                     </div>
@@ -635,16 +638,16 @@ export function FeatureDetailClient({ feature }: { feature: FeatureSpec }) {
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                   <button
                     type="submit"
-                    disabled={saving || !user || !selectedGuildId}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-semibold transition disabled:opacity-40 cursor-pointer"
+                    aria-disabled={saving}
+                    className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-xs font-semibold transition cursor-pointer ${saving ? "opacity-70" : ""}`}
                   >
                     <Save className="w-4 h-4" />
                     {saving ? "Saving..." : "Save Punishments & Settings"}
                   </button>
                   {!user && (
-                    <span className="text-[11px] text-[#5B6475]">
-                      Login as Server Owner on the left to save live settings.
-                    </span>
+                    <a href={loginUrl} className="text-[11px] text-[#6D5CE7] underline underline-offset-2 hover:text-[#4F46E5]">
+                      Login as server owner to apply live settings
+                    </a>
                   )}
                 </div>
               </form>

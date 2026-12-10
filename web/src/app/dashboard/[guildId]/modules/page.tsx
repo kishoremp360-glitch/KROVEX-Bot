@@ -27,6 +27,7 @@ import { apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/DashboardSkeleton";
 import { SpotlightCard } from "@/components/SpotlightCard";
+import { LiquidTabs } from "@/components/LiquidTabs";
 
 type ModuleCategory = "All" | "Community" | "Engagement" | "Audio & Voice" | "Utilities";
 
@@ -101,9 +102,9 @@ export default function AllInOneModulesPage() {
         </div>
         <motion.button
           whileTap={{ scale: 0.96 }}
-          onClick={load}
-          disabled={isRefreshing}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#171D2E] border border-slate-700 text-xs text-[#F8FAFC] hover:border-[#22D3EE] cursor-pointer transition disabled:opacity-60"
+          onClick={() => { if (!isRefreshing) load(); }}
+          aria-disabled={isRefreshing}
+          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#171D2E] border border-slate-700 text-xs text-[#F8FAFC] hover:border-[#22D3EE] cursor-pointer transition ${isRefreshing ? "opacity-60" : ""}`}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#22D3EE]" : ""}`} />
           {isRefreshing ? "Refreshing..." : "Refresh"}
@@ -112,43 +113,18 @@ export default function AllInOneModulesPage() {
 
       {/* Animated Category Filter Pills + Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <div className="flex flex-wrap gap-1.5">
-          {CATEGORIES.map((cat) => {
-            const active = category === cat;
-            const count =
-              cat === "All"
-                ? MODULE_DEFS.length
-                : MODULE_DEFS.filter((m) => m.category === cat).length;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`relative inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition z-10 cursor-pointer ${
-                  active
-                    ? "text-white"
-                    : "bg-[#101421] border border-slate-800 text-[#94A3B8] hover:text-[#F8FAFC]"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="modules-filter-pill"
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 rounded-lg bg-[#8B5CF6] -z-10"
-                  />
-                )}
-                <span>{cat}</span>
-                <span
-                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
-                    active ? "bg-white/20 text-white" : "bg-[#171D2E] text-[#94A3B8]"
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <LiquidTabs
+          items={CATEGORIES.map((cat) => ({
+            id: cat,
+            label: `${cat} (${cat === "All" ? MODULE_DEFS.length : MODULE_DEFS.filter((m) => m.category === cat).length})`,
+          }))}
+          value={category}
+          onChange={setCategory}
+          layoutId="modules-filter-pill"
+          tone="dark"
+          size="sm"
+          className="max-w-full"
+        />
 
         <div className="relative w-full sm:w-64">
           <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />

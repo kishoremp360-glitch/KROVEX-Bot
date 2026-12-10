@@ -7,6 +7,7 @@ import { AlertOctagon, Check, XCircle } from "lucide-react";
 import { AuthUser, SecurityDashboardData, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/DashboardSkeleton";
+import { LiquidTabs } from "@/components/LiquidTabs";
 
 export default function IncidentCenterPage() {
   const params = useParams<{ guildId: string }>();
@@ -56,21 +57,18 @@ export default function IncidentCenterPage() {
           <AlertOctagon className="w-6 h-6 text-[#B45309]" />
           <h1 className="text-xl font-bold text-[#172033]">Incident Center</h1>
         </div>
-        <div className="flex gap-2">
-          {["all", "critical", "high", "medium"].map((sev) => (
-            <button
-              key={sev}
-              onClick={() => setSeverityFilter(sev)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize border cursor-pointer ${
-                severityFilter === sev
-                  ? "bg-[#6D5CE7] border-[#6D5CE7] text-white"
-                  : "bg-[#EEF1F7] border-slate-300 text-[#5B6475]"
-              }`}
-            >
-              {sev}
-            </button>
-          ))}
-        </div>
+        <LiquidTabs
+          items={[
+            { id: "all", label: "All" },
+            { id: "critical", label: "Critical" },
+            { id: "high", label: "High" },
+            { id: "medium", label: "Medium" },
+          ]}
+          value={severityFilter}
+          onChange={setSeverityFilter}
+          layoutId="incidents-severity-pill"
+          size="sm"
+        />
       </div>
 
       {error && (
