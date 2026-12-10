@@ -902,54 +902,195 @@ class DashboardServer:
         })
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
-        """Serve the Cyber Void auto-refreshing Security Dashboard HTML page."""
+        """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""
         html = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>KROVEX Security Dashboard</title>
+<title>KROVEX Bot Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#09090b; --card:#18181b; --purple:#8B5CF6; --cyan:#22D3EE; --ok:#22C55E; --err:#EF4444; --txt:#f4f4f5; --muted:#a1a1aa; }
-  body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--txt); padding:24px; }
-  .hdr { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #27272a; padding-bottom:14px; margin-bottom:20px; }
-  .brand { font-size:1.35rem; font-weight:700; color:var(--purple); }
-  .pill { padding:4px 10px; border-radius:999px; font-size:.8rem; background:#1f2937; color:var(--cyan); }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
-  .card { background:var(--card); border:1px solid #27272a; border-radius:12px; padding:16px; }
-  .card h3 { margin:0 0 10px; color:var(--cyan); font-size:1rem; }
-  .ok { color:var(--ok); } .err { color:var(--err); }
-  input { background:#09090b; color:var(--txt); border:1px solid #3f3f46; border-radius:8px; padding:6px 10px; }
-  button { background:var(--purple); color:#fff; border:none; border-radius:8px; padding:7px 14px; cursor:pointer; }
+  :root { --bg:#F5F7FB; --card:#FFFFFF; --line:#E3E7EF; --text:#172033; --muted:#5B6475; --violet:#6D5CE7; --violet2:#4F46E5; --ok:#16A34A; --err:#DC2626; }
+  *{box-sizing:border-box} body{margin:0;font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:16px;line-height:1.5}
+  .wrap{max-width:1180px;margin:0 auto;padding:24px}
+  .hdr{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:20px;flex-wrap:wrap}
+  .brand{font-size:1.5rem;font-weight:800;letter-spacing:-.02em}.sub{color:var(--muted);font-size:.95rem}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(23,32,51,.04)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+  .btn{appearance:none;border:1px solid #D7DDEA;background:#fff;color:var(--text);padding:10px 14px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
+  .btn:hover{border-color:#C4B5FD}
+  .btn.primary{background:var(--violet);border-color:var(--violet);color:#fff}
+  .btn.danger{background:#FEF2F2;border-color:#FECACA;color:#B91C1C}
+  .btn:disabled{opacity:.6;cursor:not-allowed}
+  select,input{background:#fff;color:var(--text);border:1px solid #D7DDEA;border-radius:12px;padding:10px 12px;font:inherit;min-width:220px}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:#F1EEFF;color:#4C3BCF;font-size:.85rem;font-weight:700}
+  .muted{color:var(--muted)} .ok{color:var(--ok)} .err{color:var(--err)}
+  pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:.9rem;line-height:1.55;font-family:ui-monospace,SFMono-Regular,monospace}
+  h3{margin:0 0 10px;font-size:1rem} .mt{margin-top:16px}
+  .notice{padding:12px 14px;border-radius:12px;margin:12px 0;font-size:.95rem}
+  .notice.err{background:#FEF2F2;border:1px solid #FECACA;color:#991B1B}
+  .notice.ok{background:#F0FDF4;border:1px solid #BBF7D0;color:#166534}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px}
+  .stat{padding:14px;border:1px solid var(--line);border-radius:14px;background:#FCFCFF}
+  .stat .k{font-size:.8rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .stat .v{font-size:1.6rem;font-weight:800;margin-top:4px}
 </style>
 </head>
 <body>
-  <div class="hdr">
-    <div class="brand">KROVEX • Cyber Void Security</div>
-    <div>
-      <input id="gid" placeholder="Guild ID" />
-      <button onclick="loadSec()">Load</button>
-      <span class="pill" id="refresh">Auto-refresh: 10s</span>
+  <div class="wrap">
+    <div class="hdr">
+      <div>
+        <div class="brand">KROVEX Bot Dashboard</div>
+        <div class="sub">Built-in owner dashboard (served by the bot). Secure login, live security status, lockdown controls.</div>
+      </div>
+      <div class="row">
+        <span class="pill" id="userPill">Not signed in</span>
+        <a class="btn primary" id="loginBtn" href="/login?redirect=/dashboard/security">Sign in with Discord</a>
+        <button class="btn" id="logoutBtn" onclick="logout()" style="display:none">Sign out</button>
+      </div>
+    </div>
+
+    <div id="msg"></div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <label for="guildSel"><strong>Server</strong></label>
+          <select id="guildSel"><option value="">Select an owned server...</option></select>
+          <button class="btn" onclick="loadGuilds()">Reload servers</button>
+          <button class="btn primary" onclick="loadSec()">Refresh</button>
+        </div>
+        <div class="row">
+          <button class="btn danger" onclick="doLockdown('lock')">Lockdown</button>
+          <button class="btn" onclick="doLockdown('unlock')">Unlockdown</button>
+          <span class="muted" id="refresh">Auto-refresh: 10s</span>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Active modules</div><div class="v" id="statModules">-</div></div>
+        <div class="stat"><div class="k">Open incidents</div><div class="v" id="statIncidents">-</div></div>
+        <div class="stat"><div class="k">Log channel</div><div class="v" id="statLog" style="font-size:1rem">-</div></div>
+        <div class="stat"><div class="k">Session</div><div class="v" id="statSession" style="font-size:1rem">-</div></div>
+      </div>
+    </div>
+
+    <div class="grid mt">
+      <div class="card"><h3>Protection Settings</h3><pre id="status">Sign in and select a server.</pre></div>
+      <div class="card"><h3>Recent Incidents</h3><pre id="incidents">-</pre></div>
+      <div class="card"><h3>AutoMod Violations</h3><pre id="automod">-</pre></div>
+      <div class="card"><h3>Moderation Cases</h3><pre id="cases">-</pre></div>
     </div>
   </div>
-  <div class="grid">
-    <div class="card"><h3>Protection Status</h3><pre id="status">Enter Guild ID...</pre></div>
-    <div class="card"><h3>Recent Incidents</h3><pre id="incidents">-</pre></div>
-    <div class="card"><h3>AutoMod Violations</h3><pre id="automod">-</pre></div>
-    <div class="card"><h3>Moderation Cases</h3><pre id="cases">-</pre></div>
-  </div>
 <script>
-async function loadSec(){
-  const gid=document.getElementById('gid').value.trim(); if(!gid) return;
-  const r=await fetch('/api/guilds/'+gid+'/security');
-  if(!r.ok){ document.getElementById('status').textContent='Auth / Error: '+r.status; return; }
-  const d=await r.json();
-  document.getElementById('status').textContent=JSON.stringify(d.settings||{},null,2);
-  document.getElementById('incidents').textContent=JSON.stringify((d.incidents||[]).slice(0,8),null,2);
-  document.getElementById('automod').textContent=JSON.stringify((d.automod_violations||[]).slice(0,8),null,2);
-  document.getElementById('cases').textContent=JSON.stringify((d.moderation_cases||[]).slice(0,8),null,2);
+const SKEY='krovex_session_token';
+let csrfToken=null;
+function getToken(){ try{ return localStorage.getItem(SKEY); }catch(e){ return null; } }
+function setToken(t){ try{ if(t) localStorage.setItem(SKEY,t); else localStorage.removeItem(SKEY);}catch(e){} }
+function msg(text, kind='err'){ const el=document.getElementById('msg'); el.innerHTML = text ? `<div class="notice ${kind}">${escapeHtml(text)}</div>` : ''; }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+async function api(path, opts={}){
+  const headers = Object.assign({'Content-Type':'application/json'}, opts.headers||{});
+  const t = getToken(); if(t) headers['Authorization']='Bearer '+t;
+  const method = (opts.method||'GET').toUpperCase();
+  if(!['GET','HEAD','OPTIONS'].includes(method) && !headers['X-CSRF-Token']){
+    if(!csrfToken) await fetchMe(true);
+    if(csrfToken) headers['X-CSRF-Token']=csrfToken;
+  }
+  let r = await fetch(path, { ...opts, headers, credentials:'include' });
+  let body = null; try{ body = await r.json(); }catch(e){}
+  if(r.status===403 && body && /csrf/i.test(String(body.message||'')) && !opts._retried && !['GET','HEAD','OPTIONS'].includes(method)){
+    await fetchMe(true);
+    if(csrfToken){ headers['X-CSRF-Token']=csrfToken; return api(path, {...opts, headers, _retried:true}); }
+  }
+  if(r.status===401){ setToken(null); csrfToken=null; updateSessionUI(null); }
+  return {ok:r.ok, status:r.status, body};
 }
-setInterval(loadSec, 10000);
+async function fetchMe(quiet){
+  const r = await api('/api/auth/me', {method:'GET'});
+  if(r.ok && r.body && r.body.user){ csrfToken = r.body.user.csrf_token || null; updateSessionUI(r.body.user); return r.body.user; }
+  csrfToken=null; if(!quiet) updateSessionUI(null); return null;
+}
+function updateSessionUI(user){
+  const pill=document.getElementById('userPill'); const login=document.getElementById('loginBtn'); const out=document.getElementById('logoutBtn');
+  if(user){ pill.textContent = 'Signed in as ' + (user.username||'owner'); pill.style.background='#ECFDF5'; pill.style.color='#166534'; login.style.display='none'; out.style.display='inline-flex'; document.getElementById('statSession').textContent='Active'; }
+  else { pill.textContent='Not signed in'; pill.style.background='#F1EEFF'; pill.style.color='#4C3BCF'; login.style.display='inline-flex'; out.style.display='none'; document.getElementById('statSession').textContent='Signed out'; }
+}
+async function handleHash(){
+  const h = location.hash || '';
+  const mH = h.match(/(?:^#|[&#])handoff=([^&]+)/);
+  const mS = h.match(/(?:^#|[&#])session=([^&]+)/);
+  if(mH || mS){
+    history.replaceState(null,'',location.pathname+location.search);
+  }
+  if(mH){
+    const code = decodeURIComponent(mH[1]);
+    const r = await fetch('/api/auth/session/exchange', {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code})});
+    const body = await r.json().catch(()=>null);
+    if(r.ok && body && body.session_token){ setToken(body.session_token); msg('Signed in successfully.', 'ok'); return true; }
+    if(mS){ setToken(decodeURIComponent(mS[1])); return true; }
+    msg((body && body.message) || 'Sign-in could not be completed. Please try again.');
+    return false;
+  }
+  if(mS){ setToken(decodeURIComponent(mS[1])); return true; }
+  return false;
+}
+async function loadGuilds(){
+  const me = await fetchMe(true);
+  if(!me){ msg('Sign in to load your owner servers.'); return; }
+  const r = await api('/api/auth/guilds');
+  if(!r.ok){ msg((r.body&&r.body.message)||'Could not load servers.'); return; }
+  const guilds = ((r.body&&r.body.guilds)||[]).filter(g=>g.owner);
+  const sel = document.getElementById('guildSel');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Select an owned server...</option>' + guilds.map(g=>`<option value="${g.id}">${escapeHtml(g.name||g.id)} (${g.id})</option>`).join('');
+  if(cur && guilds.some(g=>String(g.id)===String(cur))) sel.value = cur;
+  if(!guilds.length) msg('No owned servers found. The dashboard is owner-only and the bot must be in the server.', 'err');
+  else msg('', 'ok');
+}
+function gid(){ return document.getElementById('guildSel').value.trim(); }
+async function loadSec(){
+  const g = gid(); if(!g){ return; }
+  const r = await api('/api/guilds/'+encodeURIComponent(g)+'/security');
+  if(!r.ok){ msg((r.body&&r.body.message)||('Error loading security data ('+r.status+')')); if(r.status===401) msg('Session expired. Please sign in again.'); return; }
+  const d = r.body || {};
+  msg('', 'ok');
+  document.getElementById('status').textContent = JSON.stringify(d.settings||{}, null, 2);
+  document.getElementById('incidents').textContent = JSON.stringify((d.incidents||[]).slice(0,8), null, 2);
+  document.getElementById('automod').textContent = JSON.stringify((d.automod_violations||[]).slice(0,8), null, 2);
+  document.getElementById('cases').textContent = JSON.stringify((d.moderation_cases||[]).slice(0,8), null, 2);
+  const settings = d.settings||{};
+  const modKeys=['anti_nuke','anti_raid','anti_spam','anti_phishing','anti_bot','anti_webhook'];
+  const active = modKeys.filter(k=>!!settings[k]).length;
+  const open = (d.incidents||[]).filter(i=>i.status!=='closed').length;
+  document.getElementById('statModules').textContent = active + ' / ' + modKeys.length;
+  document.getElementById('statIncidents').textContent = String(open);
+  document.getElementById('statLog').textContent = settings.log_channel_id ? String(settings.log_channel_id) : 'Not set';
+}
+async function doLockdown(action){
+  const g = gid(); if(!g){ msg('Select a server first.'); return; }
+  if(!confirm((action==='lock'?'Enable':'Disable') + ' lockdown for this server?')) return;
+  const r = await api('/api/guilds/'+encodeURIComponent(g)+'/security/lockdown', {method:'POST', body: JSON.stringify({action})});
+  if(!r.ok){ msg((r.body&&r.body.message)||('Lockdown failed ('+r.status+')')); return; }
+  msg((action==='lock'?'Lockdown enabled.':'Lockdown lifted.') + ' Channels updated: ' + ((r.body&&r.body.channels_updated) ?? 0), 'ok');
+  await loadSec();
+}
+async function logout(){
+  if(!confirm('Sign out of KROVEX dashboard?')) return;
+  await api('/logout', {method:'POST'});
+  setToken(null); csrfToken=null; updateSessionUI(null); msg('Signed out.', 'ok');
+}
+(async function init(){
+  await handleHash();
+  await fetchMe(true);
+  await loadGuilds();
+  const sel=document.getElementById('guildSel');
+  sel.addEventListener('change', loadSec);
+  setInterval(()=>{ if(gid()) loadSec(); }, 10000);
+})();
 </script>
 </body>
 </html>"""
