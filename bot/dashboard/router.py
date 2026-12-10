@@ -101,6 +101,114 @@ class DashboardAPI:
         top_players = await self.bot.minigame_repo.get_leaderboard(guild_id, limit=5)
         return {"settings": settings, "leaderboard": top_players}
 
+    async def get_giveaway_dashboard_data(self, guild_id: int) -> Dict[str, Any]:
+        """Fetch active giveaways, entry counts, and totals."""
+        repo = getattr(self.bot, "giveaway_repo", None)
+        if not repo:
+            return {"error": "Repository unavailable"}
+        active = await repo.get_active_giveaways(guild_id)
+        giveaways = []
+        for g in active:
+            entry_count = await repo.get_entry_count(g.giveaway_id)
+            giveaways.append({
+                "giveaway_id": g.giveaway_id,
+                "prize": g.prize,
+                "winners_count": g.winners_count,
+                "ends_at": str(g.ends_at),
+                "host_id": g.host_id,
+                "entries": entry_count,
+            })
+        return {"active": giveaways, "total": len(giveaways)}
+
+    async def get_welcome_dashboard_data(self, guild_id: int) -> Dict[str, Any]:
+        """Fetch welcome/goodbye configuration."""
+        repo = getattr(self.bot, "welcome_repo", None)
+        if not repo:
+            return {"error": "Repository unavailable"}
+        settings = await repo.get_or_create(guild_id)
+        if hasattr(settings, "to_dict"):
+            settings = settings.to_dict()
+        return {"settings": settings}
+
+    async def get_reactionroles_dashboard_data(self, guild_id: int) -> Dict[str, Any]:
+        """Fetch reaction role panels and their items."""
+        repo = getattr(self.bot, "rr_repo", None)
+        if not repo:
+            return {"error": "Repository unavailable"}
+        panels = await repo.get_panels(guild_id)
+        items = []
+        for panel in panels:
+            message_id = panel.get("message_id") if isinstance(panel, dict) else None
+            if message_id is None:
+                continue
+            for item in await repo.get_items(message_id):
+                row = dict(item)
+                row.setdefault("panel_message_id", message_id)
+                items.append(row)
+        return {"panels": panels, "items": items}
+
+    async def get_starboard_dashboard_data(self, guild_id: int) -> Dict[str, Any]:
+        """Fetch starboard settings and persisted entries."""
+        repo = getattr(self.bot, "starboard_repo", None)
+        if not repo:
+            return {"error": "Repository unavailable"}
+        db = getattr(self.bot, "db", None)
+        settings = await repo.get_or_create_settings(guild_id)
+        if hasattr(settings, "to_dict"):
+            settings = settings.to_dict()
+        entries = []
+        if db is not None:
+            try:
+                rows = await db.fetchall("SELECT * FROM starboard_entries WHERE guild_id = ?", (guild_id,)) or []
+                entries = [dict(r) for r in rows]
+            except Exception:
+                entries = []
+        return {"settings": settings, "entries": entries}
+
+    async def get_social_dashboard_data(self, guild_id: int) -> Dict[str, Any]:
+        """Fetch top reputation and social leaderboard data."""
+        repo = getattr(self.bot, "social_repo", None)
+        if not repo:
+            return {"error": "Repository unavailable"}
+        top = await repo.get_top_reputation(limit=10)
+        return {"top_reputation": top}
+
+    async def get_music_dashboard_data(self, guild_id: int) -> Dict[str, Any]:
+        """Fetch music player settings."""
+        repo = getattr(self.bot, "music_repo", None)
+        if not repo:
+            return {"error": "Repository unavailable"}
+        settings = await repo.get_or_create(guild_id)
+        if hasattr(settings, "to_dict"):
+            settings = settings.to_dict()
+        return {"settings": settings}
+
+    async def get_ownervc_dashboard_data(self, guild_id: int) -> Dict[str, Any]:
+        """Fetch OwnerVC control settings, temp channels, staff roles, and action logs."""
+        repo = getattr(self.bot, "vc_repo", None)
+        if not repo:
+            return {"error": "Repository unavailable"}
+        control = await repo.get_control_settings(guild_id)
+        temp_channels = await repo.get_temp_channels(guild_id)
+        staff_roles = await repo.get_staff_roles(guild_id)
+        logs = await repo.get_action_logs(guild_id, limit=15)
+        return {
+            "control_settings": control,
+            "temp_channels": temp_channels,
+            "staff_roles": staff_roles,
+            "action_logs": logs,
+        }
+
+    async def get_logging_dashboard_data(self, guild_id: int) -> Dict[str, Any]:
+        """Fetch logging settings, event toggles, and recent logs."""
+        repo = getattr(self.bot, "logging_repo", None)
+        if not repo:
+            return {"error": "Repository unavailable"}
+        settings = await repo.get_settings(guild_id)
+        toggles = await repo.get_event_toggles(guild_id)
+        logs = await repo.get_recent_logs(guild_id, limit=20)
+        return {"settings": settings, "event_toggles": toggles, "recent_logs": logs}
+
     async def get_security_dashboard_data(self, guild_id: int) -> Dict[str, Any]:
         """Fetch guild-isolated security status, incidents, moderation cases, and automod violations."""
         if not getattr(self.bot, "security_repo", None):

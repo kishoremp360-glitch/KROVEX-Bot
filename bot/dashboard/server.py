@@ -811,7 +811,7 @@ class DashboardServer:
 
     @require_auth
     async def handle_guild_modules(self, request: web.Request) -> web.Response:
-        """Return All-in-One module summaries (Tickets, Leveling, Economy, Shop, Minigames)."""
+        """Return All-in-One module summaries (Tickets, Leveling, Economy, Shop, Minigames, Giveaways, Welcome, Reaction Roles, Starboard, Social, Music, OwnerVC, Logging)."""
         guild_id, err_resp = await self._authorize_guild_request(request)
         if err_resp is not None or guild_id is None:
             return err_resp  # type: ignore
@@ -822,12 +822,28 @@ class DashboardServer:
         economy = await api.get_economy_dashboard_data(guild_id)
         shop = await api.get_shop_dashboard_data(guild_id)
         minigames = await api.get_minigames_dashboard_data(guild_id)
+        giveaways = await api.get_giveaway_dashboard_data(guild_id)
+        welcome = await api.get_welcome_dashboard_data(guild_id)
+        reactionroles = await api.get_reactionroles_dashboard_data(guild_id)
+        starboard = await api.get_starboard_dashboard_data(guild_id)
+        social = await api.get_social_dashboard_data(guild_id)
+        music = await api.get_music_dashboard_data(guild_id)
+        ownervc = await api.get_ownervc_dashboard_data(guild_id)
+        logging = await api.get_logging_dashboard_data(guild_id)
         return web.json_response({
             "tickets": tickets,
             "leveling": leveling,
             "economy": economy,
             "shop": shop,
             "minigames": minigames,
+            "giveaways": giveaways,
+            "welcome": welcome,
+            "reactionroles": reactionroles,
+            "starboard": starboard,
+            "social": social,
+            "music": music,
+            "ownervc": ownervc,
+            "logging": logging,
         })
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
