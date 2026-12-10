@@ -890,10 +890,14 @@ setInterval(loadSec, 10000);
 
     def _set_session_cookie(self, response: web.StreamResponse, session_id: str) -> None:
         """Set secure, HttpOnly, SameSite session cookie."""
+        is_https = (
+            os.getenv("DASHBOARD_REDIRECT_URI", "").strip().startswith("https://")
+            or os.getenv("DASHBOARD_FRONTEND_URL", "").strip().startswith("https://")
+            or os.getenv("RENDER", "").lower() == "true"
+        )
         secure_cookie = (
-            self.bot.config.is_production
-            if hasattr(self.bot, "config") and hasattr(self.bot.config, "is_production")
-            else False
+            bool(getattr(getattr(self.bot, "config", None), "is_production", False))
+            or is_https
         )
         samesite_policy = "None" if secure_cookie else "Lax"
         response.set_cookie(
