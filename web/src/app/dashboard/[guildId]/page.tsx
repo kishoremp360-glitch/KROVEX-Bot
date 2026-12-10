@@ -45,7 +45,6 @@ export default function GuildSecurityDashboardPage() {
   const guildId = params.guildId;
 
   const [data, setData] = useState<SecurityDashboardData | null>(null);
-  const [csrfToken, setCsrfToken] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -59,7 +58,11 @@ export default function GuildSecurityDashboardPage() {
   const loadData = useCallback(async () => {
     const res = await apiFetch<SecurityDashboardData>(`/api/guilds/${guildId}/security`);
     if (!res.ok || !res.data) {
-      setError(res.error || "Owner-only access required, or unable to load guild telemetry.");
+      if (res.status === 401) {
+        setError("Session expired. Please sign in again.");
+      } else {
+        setError(res.error || "Owner-only access required, or unable to load guild telemetry.");
+      }
       return;
     }
     setError(null);
@@ -68,13 +71,14 @@ export default function GuildSecurityDashboardPage() {
 
   useEffect(() => {
     captureSessionTokenFromUrl();
-    apiFetch<AuthUser>("/api/auth/me").then((r) => {
-      if (r.ok && r.data?.csrf_token) setCsrfToken(r.data.csrf_token);
+    // Prime CSRF token cache for state-changing actions (lockdown/toggles).
+    void apiFetch<AuthUser>("/api/auth/me").then((r) => {
+      if (!r.ok && r.status === 401) setError("Session expired. Please sign in again.");
     });
-    loadData();
+    void loadData();
     const onReady = () => { void loadData(); };
     window.addEventListener("krovex:session-ready", onReady);
-    const timer = setInterval(loadData, 10000);
+    const timer = setInterval(() => { void loadData(); }, 10000);
     return () => { clearInterval(timer); window.removeEventListener("krovex:session-ready", onReady); };
   }, [loadData]);
 
@@ -84,7 +88,6 @@ export default function GuildSecurityDashboardPage() {
     setError(null);
     const res = await apiFetch(`/api/guilds/${guildId}/security/settings`, {
       method: "POST",
-      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
       body: JSON.stringify(patch),
     });
     setSaving(false);
@@ -92,7 +95,8 @@ export default function GuildSecurityDashboardPage() {
       setNotice("Setting saved.");
       await loadData();
     } else {
-      setError(res.error || "Failed to update setting.");
+      if (res.status === 401) setError("Session expired. Please sign in again.");
+      else setError(res.error || "Failed to update setting.");
     }
   }
 
@@ -102,7 +106,6 @@ export default function GuildSecurityDashboardPage() {
     setError(null);
     const res = await apiFetch<{ channels_updated: number }>(`/api/guilds/${guildId}/security/lockdown`, {
       method: "POST",
-      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
       body: JSON.stringify({ action }),
     });
     setSaving(false);
@@ -114,7 +117,8 @@ export default function GuildSecurityDashboardPage() {
       );
       await loadData();
     } else {
-      setError(res.error || "Lockdown action failed.");
+      if (res.status === 401) setError("Session expired. Please sign in again.");
+      else setError(res.error || "Lockdown action failed.");
     }
   }
 
@@ -205,7 +209,11 @@ export default function GuildSecurityDashboardPage() {
         <AnimatePresence>
           {error && (
             <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 shrink-0" /> {error}
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+              <span className="flex-1">{error}</span>
+              {error.toLowerCase().includes("session expired") && (
+                <a href="/dashboard" className="shrink-0 rounded-lg bg-rose-100 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-200">Sign in again</a>
+              )}
             </motion.div>
           )}
           {notice && (

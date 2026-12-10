@@ -36,6 +36,7 @@ export function setSessionToken(token: string | null): void {
   } catch {
     /* ignore */
   }
+  if (!token) clearCachedCsrfToken();
 }
 
 export function captureSessionTokenFromUrl(): string | null {
@@ -43,6 +44,7 @@ export function captureSessionTokenFromUrl(): string | null {
   const hash = window.location.hash || "";
   const handoff = hash.match(/(?:^#|[&#])handoff=([^&]+)/);
   const legacy = hash.match(/(?:^#|[&#])session=([^&]+)/);
+  if (handoff || legacy) clearCachedCsrfToken();
 
   // Clean sensitive params from URL immediately.
   if (handoff || legacy) {
@@ -107,6 +109,32 @@ export interface AuthUser {
   csrf_token?: string;
 }
 
+let csrfTokenCache: string | null = null;
+let csrfTokenPromise: Promise<string | null> | null = null;
+
+export function clearCachedCsrfToken(): void {
+  csrfTokenCache = null;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("krovex:session-ready", () => clearCachedCsrfToken());
+}
+
+export async function getCsrfToken(force = false): Promise<string | null> {
+  if (!force && csrfTokenCache) return csrfTokenCache;
+  if (!force && csrfTokenPromise) return csrfTokenPromise;
+  csrfTokenPromise = (async () => {
+    const res = await apiFetch<{ user: AuthUser }>("/api/auth/me", { method: "GET" }, { skipCsrf: true });
+    const token = res.ok ? (res.data?.user?.csrf_token || null) : null;
+    if (token) csrfTokenCache = token;
+    else clearCachedCsrfToken();
+    return token;
+  })().finally(() => {
+    csrfTokenPromise = null;
+  });
+  return csrfTokenPromise;
+}
+
 export interface GuildSummary {
   id: string;
   name: string;
@@ -129,20 +157,33 @@ export interface SecurityDashboardData {
   moderation_cases: Array<Record<string, any>>;
 }
 
+type ApiFetchOptions = { skipCsrf?: boolean; _csrfRetried?: boolean };
+
 export async function apiFetch<T>(
   path: string,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  opts: ApiFetchOptions = {}
 ): Promise<{ ok: boolean; status: number; data?: T; error?: string }> {
   try {
     const token = getSessionToken();
+    const method = (init.method || "GET").toUpperCase();
+    const isMutating = !["GET", "HEAD", "OPTIONS"].includes(method);
+    const headers = new Headers({
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init.headers || {}),
+    });
+
+    // Ensure state-changing requests always carry a CSRF token when available.
+    if (isMutating && !opts.skipCsrf && !headers.has("X-CSRF-Token")) {
+      const csrf = await getCsrfToken(false);
+      if (csrf) headers.set("X-CSRF-Token", csrf);
+    }
+
     const res = await fetch(`${API_BASE}${path}`, {
       ...init,
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(init.headers || {}),
-      },
+      headers,
     });
     const text = await res.text();
     let parsed: any = undefined;
@@ -152,7 +193,21 @@ export async function apiFetch<T>(
       parsed = undefined;
     }
     if (!res.ok) {
-      if (res.status === 401) setSessionToken(null);
+      if (res.status === 401) {
+        setSessionToken(null);
+        clearCachedCsrfToken();
+      }
+      // If CSRF token was missing/stale, refresh once and retry once.
+      const csrfError = res.status === 403 && typeof parsed?.message === "string" && /csrf/i.test(parsed.message);
+      if (csrfError && isMutating && !opts.skipCsrf && !opts._csrfRetried) {
+        clearCachedCsrfToken();
+        const fresh = await getCsrfToken(true);
+        if (fresh) {
+          const retryHeaders = new Headers((init.headers || {}) as HeadersInit);
+          retryHeaders.set("X-CSRF-Token", fresh);
+          return apiFetch<T>(path, { ...init, headers: retryHeaders }, { ...opts, _csrfRetried: true });
+        }
+      }
       return {
         ok: false,
         status: res.status,

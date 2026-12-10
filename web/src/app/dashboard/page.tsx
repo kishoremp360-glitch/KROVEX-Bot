@@ -263,11 +263,8 @@ export default function DashboardGuildSelectorPage() {
                         <button
                           onClick={async () => {
                             if (!window.confirm("Sign out of KROVEX dashboard?")) return;
-                            const me = await apiFetch<AuthUser>("/api/auth/me");
-                            const res = await apiFetch<{ success: boolean }>("/logout", {
-                              method: "POST",
-                              headers: me.data?.csrf_token ? { "X-CSRF-Token": me.data.csrf_token } : {},
-                            });
+                            // apiFetch auto-attaches CSRF for POST requests.
+                            const res = await apiFetch<{ success: boolean }>("/logout", { method: "POST" });
                             setSessionToken(null);
                             setUser(null);
                             setGuilds([]);

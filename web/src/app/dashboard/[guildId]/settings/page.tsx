@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Settings, Plus, Trash2 } from "lucide-react";
-import { AuthUser, apiFetch } from "@/lib/api";
+import {  apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 
 interface WhitelistData {
@@ -17,7 +17,6 @@ interface WhitelistData {
 export default function SecuritySettingsPage() {
   const { guildId } = useParams<{ guildId: string }>();
   const [data, setData] = useState<WhitelistData | null>(null);
-  const [csrfToken, setCsrfToken] = useState("");
   const [userInput, setUserInput] = useState("");
   const [roleInput, setRoleInput] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -33,19 +32,13 @@ export default function SecuritySettingsPage() {
     }
   }, [guildId]);
 
-  useEffect(() => {
-    apiFetch<AuthUser>("/api/auth/me").then((r) => {
-      if (r.ok && r.data?.csrf_token) setCsrfToken(r.data.csrf_token);
-    });
-    load();
+  useEffect(() => {    load();
   }, [load]);
 
   async function mutate(body: Record<string, any>) {
     setMsg(null);
     const res = await apiFetch(`/api/guilds/${guildId}/security/whitelist`, {
-      method: "POST",
-      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
-      body: JSON.stringify(body),
+      method: "POST",      body: JSON.stringify(body),
     });
     if (res.ok) {
       setUserInput("");
@@ -158,3 +151,5 @@ export default function SecuritySettingsPage() {
     </DashboardShell>
   );
 }
+
+

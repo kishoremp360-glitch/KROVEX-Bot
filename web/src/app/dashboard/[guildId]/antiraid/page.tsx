@@ -1,15 +1,14 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Radar, Save } from "lucide-react";
-import { AuthUser, SecurityDashboardData, apiFetch } from "@/lib/api";
+import {  SecurityDashboardData, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 
 export default function AntiRaidPage() {
   const { guildId } = useParams<{ guildId: string }>();
   const [settings, setSettings] = useState<Record<string, any> | null>(null);
-  const [csrfToken, setCsrfToken] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -24,11 +23,7 @@ export default function AntiRaidPage() {
     }
   }, [guildId]);
 
-  useEffect(() => {
-    apiFetch<AuthUser>("/api/auth/me").then((r) => {
-      if (r.ok && r.data?.csrf_token) setCsrfToken(r.data.csrf_token);
-    });
-    load();
+  useEffect(() => {    load();
   }, [load]);
 
   async function save(e: React.FormEvent) {
@@ -37,9 +32,7 @@ export default function AntiRaidPage() {
     setSaving(true);
     setMsg(null);
     const res = await apiFetch(`/api/guilds/${guildId}/security/settings`, {
-      method: "POST",
-      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
-      body: JSON.stringify({
+      method: "POST",      body: JSON.stringify({
         anti_raid: Boolean(settings.anti_raid),
         auto_lockdown_enabled: Boolean(settings.auto_lockdown_enabled),
         join_rate_max: Number(settings.join_rate_max ?? 5),
@@ -87,7 +80,7 @@ export default function AntiRaidPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs text-[#5B6475] mb-1.5">Max Joins in Burst (2–50)</label>
+              <label className="block text-xs text-[#5B6475] mb-1.5">Max Joins in Burst (2â€“50)</label>
               <input
                 type="number"
                 min={2}
@@ -98,7 +91,7 @@ export default function AntiRaidPage() {
               />
             </div>
             <div>
-              <label className="block text-xs text-[#5B6475] mb-1.5">Burst Window (5–60s)</label>
+              <label className="block text-xs text-[#5B6475] mb-1.5">Burst Window (5â€“60s)</label>
               <input
                 type="number"
                 min={5}
@@ -109,7 +102,7 @@ export default function AntiRaidPage() {
               />
             </div>
             <div>
-              <label className="block text-xs text-[#5B6475] mb-1.5">Account-Age Signal (0–720h)</label>
+              <label className="block text-xs text-[#5B6475] mb-1.5">Account-Age Signal (0â€“720h)</label>
               <input
                 type="number"
                 min={0}
@@ -133,3 +126,5 @@ export default function AntiRaidPage() {
     </DashboardShell>
   );
 }
+
+

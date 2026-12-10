@@ -1,10 +1,10 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlertOctagon, Check, XCircle } from "lucide-react";
-import { AuthUser, SecurityDashboardData, apiFetch } from "@/lib/api";
+import {  SecurityDashboardData, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/DashboardSkeleton";
 import { LiquidTabs } from "@/components/LiquidTabs";
@@ -15,7 +15,6 @@ export default function IncidentCenterPage() {
   const [incidents, setIncidents] = useState<Array<Record<string, any>>>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [severityFilter, setSeverityFilter] = useState<string>("all");
-  const [csrfToken, setCsrfToken] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -29,18 +28,12 @@ export default function IncidentCenterPage() {
     setIncidents(res.data.incidents || []);
   }, [guildId]);
 
-  useEffect(() => {
-    apiFetch<AuthUser>("/api/auth/me").then((r) => {
-      if (r.ok && r.data?.csrf_token) setCsrfToken(r.data.csrf_token);
-    });
-    load();
+  useEffect(() => {    load();
   }, [load]);
 
   async function setStatus(incId: number, status: "acknowledged" | "closed") {
     const res = await apiFetch(`/api/guilds/${guildId}/security/incidents/${incId}/status`, {
-      method: "POST",
-      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
-      body: JSON.stringify({ status }),
+      method: "POST",      body: JSON.stringify({ status }),
     });
     if (res.ok) await load();
     else setError(res.error || "Failed to update incident.");
@@ -129,3 +122,4 @@ export default function IncidentCenterPage() {
     </DashboardShell>
   );
 }
+

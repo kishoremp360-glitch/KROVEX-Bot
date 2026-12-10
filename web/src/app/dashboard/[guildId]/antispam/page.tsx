@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Filter, Plus, Trash2 } from "lucide-react";
-import { AuthUser, SecurityDashboardData, apiFetch } from "@/lib/api";
+import {  SecurityDashboardData, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 
 export default function AntiSpamPhishingPage() {
@@ -11,7 +11,6 @@ export default function AntiSpamPhishingPage() {
   const [allowlist, setAllowlist] = useState<string[]>([]);
   const [violations, setViolations] = useState<Array<Record<string, any>>>([]);
   const [domainInput, setDomainInput] = useState("");
-  const [csrfToken, setCsrfToken] = useState("");
   const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -28,18 +27,12 @@ export default function AntiSpamPhishingPage() {
     }
   }, [guildId]);
 
-  useEffect(() => {
-    apiFetch<AuthUser>("/api/auth/me").then((r) => {
-      if (r.ok && r.data?.csrf_token) setCsrfToken(r.data.csrf_token);
-    });
-    load();
+  useEffect(() => {    load();
   }, [load]);
 
   async function mutateAllowlist(action: "add" | "remove", domain: string) {
     const res = await apiFetch<{ allowlist: string[] }>(`/api/guilds/${guildId}/security/allowlist`, {
-      method: "POST",
-      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
-      body: JSON.stringify({ action, domain }),
+      method: "POST",      body: JSON.stringify({ action, domain }),
     });
     if (res.ok && res.data) {
       setAllowlist(res.data.allowlist || []);
@@ -109,3 +102,5 @@ export default function AntiSpamPhishingPage() {
     </DashboardShell>
   );
 }
+
+

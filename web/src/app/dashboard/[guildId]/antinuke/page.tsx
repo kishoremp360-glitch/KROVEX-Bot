@@ -1,15 +1,14 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ShieldAlert, Save } from "lucide-react";
-import { AuthUser, SecurityDashboardData, apiFetch } from "@/lib/api";
+import {  SecurityDashboardData, apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 
 export default function AntiNukePage() {
   const { guildId } = useParams<{ guildId: string }>();
   const [settings, setSettings] = useState<Record<string, any> | null>(null);
-  const [csrfToken, setCsrfToken] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -24,11 +23,7 @@ export default function AntiNukePage() {
     }
   }, [guildId]);
 
-  useEffect(() => {
-    apiFetch<AuthUser>("/api/auth/me").then((r) => {
-      if (r.ok && r.data?.csrf_token) setCsrfToken(r.data.csrf_token);
-    });
-    load();
+  useEffect(() => {    load();
   }, [load]);
 
   async function save(e: React.FormEvent) {
@@ -37,9 +32,7 @@ export default function AntiNukePage() {
     setSaving(true);
     setMsg(null);
     const res = await apiFetch(`/api/guilds/${guildId}/security/settings`, {
-      method: "POST",
-      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
-      body: JSON.stringify({
+      method: "POST",      body: JSON.stringify({
         anti_nuke: Boolean(settings.anti_nuke),
         anti_bot: Boolean(settings.anti_bot),
         anti_webhook: Boolean(settings.anti_webhook),
@@ -87,11 +80,11 @@ export default function AntiNukePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {[
-              { key: "mass_ban_threshold", label: "Mass Ban Threshold (1–20)", min: 1, max: 20 },
-              { key: "mass_kick_threshold", label: "Mass Kick Threshold (1–20)", min: 1, max: 20 },
-              { key: "channel_del_threshold", label: "Channel Delete Threshold (1–20)", min: 1, max: 20 },
-              { key: "role_del_threshold", label: "Role Delete Threshold (1–20)", min: 1, max: 20 },
-              { key: "time_window_seconds", label: "Detection Window (5–120s)", min: 5, max: 120 },
+              { key: "mass_ban_threshold", label: "Mass Ban Threshold (1â€“20)", min: 1, max: 20 },
+              { key: "mass_kick_threshold", label: "Mass Kick Threshold (1â€“20)", min: 1, max: 20 },
+              { key: "channel_del_threshold", label: "Channel Delete Threshold (1â€“20)", min: 1, max: 20 },
+              { key: "role_del_threshold", label: "Role Delete Threshold (1â€“20)", min: 1, max: 20 },
+              { key: "time_window_seconds", label: "Detection Window (5â€“120s)", min: 5, max: 120 },
             ].map((f) => (
               <div key={f.key}>
                 <label className="block text-xs text-[#5B6475] mb-1.5">{f.label}</label>
@@ -119,3 +112,5 @@ export default function AntiNukePage() {
     </DashboardShell>
   );
 }
+
+

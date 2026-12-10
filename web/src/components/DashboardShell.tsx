@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { AuthUser, apiFetch, captureSessionTokenFromUrl, setSessionToken } from "@/lib/api";
+import { AuthUser, apiFetch, captureSessionTokenFromUrl, clearCachedCsrfToken, setSessionToken } from "@/lib/api";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -42,13 +42,10 @@ export function DashboardShell({
 
   async function handleLogout() {
     if (!window.confirm("Sign out of KROVEX dashboard?")) return;
-    const me = await apiFetch<AuthUser>("/api/auth/me");
-    const csrf = me.data?.csrf_token;
-    const res = await apiFetch("/logout", {
-      method: "POST",
-      headers: csrf ? { "X-CSRF-Token": csrf } : {},
-    });
+    // apiFetch auto-attaches CSRF for POSTs; this call also primes cache if needed.
+    const res = await apiFetch("/logout", { method: "POST" });
     setSessionToken(null);
+    clearCachedCsrfToken();
     if (!res.ok && res.status !== 401) {
       // Local session is cleared; still leave the protected page.
       console.warn("Logout request did not confirm server-side:", res.error);
@@ -85,7 +82,7 @@ export function DashboardShell({
               key={item.href}
               href={item.href}
               onClick={() => setDrawerOpen(false)}
-              className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition ${
+              className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium transition ${
                 active
                   ? "text-[#172033]"
                   : "text-[#5B6475] hover:text-[#172033] hover:bg-[#EEF1F7]/50"
@@ -108,15 +105,15 @@ export function DashboardShell({
       <div className="mt-4 space-y-2">
         <Link
           href="/dashboard"
-          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#5B6475] hover:text-[#172033] border border-slate-200 hover:border-slate-300"
+          className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-[#5B6475] hover:text-[#172033] border border-slate-200 hover:border-slate-300"
         >
-          <ArrowLeft className="w-3.5 h-3.5" /> Switch Server
+          <ArrowLeft className="w-4 h-4" /> Switch Server
         </Link>
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#EF4444] hover:bg-[#EF4444]/10 border border-slate-200 cursor-pointer"
+          className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-[#EF4444] hover:bg-[#EF4444]/10 border border-slate-200 cursor-pointer"
         >
-          <LogOut className="w-3.5 h-3.5" /> Logout
+          <LogOut className="w-4 h-4" /> Logout
         </button>
       </div>
     </div>

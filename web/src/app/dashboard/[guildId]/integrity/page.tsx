@@ -1,10 +1,10 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Database, Camera, RotateCcw } from "lucide-react";
-import { AuthUser, apiFetch } from "@/lib/api";
+import {  apiFetch } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { DashboardSkeleton } from "@/components/DashboardSkeleton";
@@ -22,7 +22,6 @@ export default function ServerIntegrityPage() {
   const params = useParams<{ guildId: string }>();
   const guildId = params.guildId;
   const [data, setData] = useState<SnapshotResponse | null>(null);
-  const [csrfToken, setCsrfToken] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -38,20 +37,14 @@ export default function ServerIntegrityPage() {
     setData(res.data);
   }, [guildId]);
 
-  useEffect(() => {
-    apiFetch<AuthUser>("/api/auth/me").then((r) => {
-      if (r.ok && r.data?.csrf_token) setCsrfToken(r.data.csrf_token);
-    });
-    load();
+  useEffect(() => {    load();
   }, [load]);
 
   async function captureSnapshot() {
     setSaving(true);
     setNotice(null);
     const res = await apiFetch(`/api/guilds/${guildId}/security/snapshots`, {
-      method: "POST",
-      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
-    });
+      method: "POST",    });
     setSaving(false);
     if (res.ok) {
       setNotice("New SHA-256 guild structure snapshot saved.");
@@ -67,9 +60,7 @@ export default function ServerIntegrityPage() {
     const res = await apiFetch<{ restored_roles: number; restored_channels: number }>(
       `/api/guilds/${guildId}/security/snapshots/restore`,
       {
-        method: "POST",
-        headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
-      }
+        method: "POST",      }
     );
     setSaving(false);
     if (res.ok) {
@@ -205,3 +196,5 @@ export default function ServerIntegrityPage() {
     </DashboardShell>
   );
 }
+
+
