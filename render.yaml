@@ -8,3 +8,9 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      - key: DISCORD_CLIENT_ID
+        value: "1570428426974662718"
+      - key: DASHBOARD_REDIRECT_URI
+        value: https://krovex-bot.onrender.com/callback
+      - key: DASHBOARD_FRONTEND_URL
+        value: https://krovex-web.onrender.com
