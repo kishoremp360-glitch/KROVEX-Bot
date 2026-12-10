@@ -82,9 +82,15 @@ const responseSteps = [
   { number: "03", title: "Review the record", detail: "Check incident evidence, moderation cases, and configured event logs.", icon: Clock3 },
 ];
 
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
 const fadeUp = {
   hidden: { opacity: 0, y: 22 },
-  show: (i: number) => ({ opacity: 1, y: 0, transition: { duration: 0.55, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] } }),
+  show: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.55, delay: i * 0.08, ease: EASE_OUT },
+  }),
 };
 
 function LiveSignal() {
