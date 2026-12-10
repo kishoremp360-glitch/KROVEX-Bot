@@ -29,8 +29,11 @@ export default function OpenGraphImage() {
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 18, maxWidth: 900 }}>
-          <div style={{ fontSize: 62, fontWeight: 800, lineHeight: 1.05 }}>See the signal.<br />Choose the response.</div>
-          <div style={{ fontSize: 26, color: "#CBD5E1", lineHeight: 1.35 }}>Anti-nuke • Anti-raid • Anti-phishing • Moderation • Owner-only dashboard</div>
+          <div style={{ display: "flex", flexDirection: "column", fontSize: 62, fontWeight: 800, lineHeight: 1.05 }}>
+            <span>See the signal.</span>
+            <span>Choose the response.</span>
+          </div>
+          <div style={{ display: "flex", fontSize: 26, color: "#CBD5E1", lineHeight: 1.35 }}>Anti-nuke • Anti-raid • Anti-phishing • Moderation • Owner-only dashboard</div>
         </div>
         <div style={{ display: "flex", gap: 14, fontSize: 18, color: "#E2E8F0" }}>
           <div style={{ padding: "10px 16px", borderRadius: 999, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.12)" }}>krovex-web.onrender.com</div>

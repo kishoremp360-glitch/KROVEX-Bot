@@ -141,7 +141,7 @@ export default function HomePage() {
     <div className="min-h-screen flex flex-col overflow-hidden bg-[#F5F7FB] text-[#172033]">
       <PublicNavbar />
 
-      <main className="relative flex-1">
+      <main className="relative flex-1 overflow-x-clip">
         <AmbientBackground />
 
         <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-6 pb-16 pt-14 sm:pt-18 lg:grid-cols-[1.05fr_.95fr] lg:gap-10 lg:pb-20 lg:pt-20">
@@ -283,7 +283,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="relative overflow-hidden border-y border-violet-200 bg-gradient-to-r from-[#F0EEFF] via-[#F7F8FC] to-[#E8F0FF] py-16 sm:py-20">
+        <section className="relative overflow-hidden border-y border-violet-200 bg-gradient-to-r from-[#F0EEFF] via-[#F7F8FC] to-[#E8F0FF] py-16 sm:py-20 [overflow:clip]">
           <div className="pointer-events-none absolute -right-20 -top-32 h-72 w-72 rounded-full bg-violet-300/25 blur-3xl" />
           <div className="pointer-events-none absolute -left-16 -bottom-24 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl" />
           <motion.div initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5 }} className="relative mx-auto flex max-w-6xl flex-col gap-7 px-6 sm:flex-row sm:items-center sm:justify-between">
