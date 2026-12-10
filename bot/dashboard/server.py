@@ -252,6 +252,7 @@ class DashboardServer:
             auth_url = self.oauth_client.get_authorization_url(
                 state=state, code_challenge=code_challenge
             )
+            logger.info("Dashboard login initiated (redirect_after=%s)", redirect_after)
             response = web.HTTPFound(location=auth_url)
             self._set_oauth_state_cookie(
                 response,
@@ -291,6 +292,7 @@ class DashboardServer:
         # 2. Validate state against the browser-bound cookie; clearing it makes the flow single-use.
         state_data = self._decode_oauth_state(request.cookies.get(OAUTH_STATE_COOKIE_NAME), state)
         if not state_data:
+            logger.warning("OAuth callback rejected: invalid/expired/replayed state")
             response = web.json_response(
                 {"error": "InvalidState", "message": "Invalid, expired, or replayed state token"},
                 status=400,
@@ -303,6 +305,7 @@ class DashboardServer:
             code=code, code_verifier=state_data.code_verifier
         )
         if not token_data or "access_token" not in token_data:
+            logger.error("OAuth token exchange failed (missing access_token in response)")
             response = web.json_response(
                 {
                     "error": "TokenExchangeFailed",
@@ -324,6 +327,7 @@ class DashboardServer:
         # 4. Fetch authenticated user profile
         user_data = await self.oauth_client.fetch_user_profile(access_token)
         if not user_data or "id" not in user_data:
+            logger.error("OAuth profile fetch failed after token exchange")
             response = web.json_response(
                 {"error": "ProfileFetchFailed", "message": "Failed to retrieve Discord user profile"},
                 status=502,
@@ -346,6 +350,7 @@ class DashboardServer:
             refresh_token=refresh_token,
             token_expires_in=expires_in,
         )
+        logger.info("OAuth login success (user_id=%s, username=%s)", session.user_id, session.username)
 
         redirect_target = self._build_frontend_redirect(request, state_data.redirect_after or "/dashboard")
         # Cross-site cookie fallback: issue a one-time handoff code (preferred) and also include
@@ -365,7 +370,8 @@ class DashboardServer:
         session: Optional[Session] = request.get(SESSION_KEY)
         session_id = session.session_id if session else request.cookies.get(SESSION_COOKIE_NAME)
         if session_id:
-            self.session_manager.destroy_session(session_id)
+            destroyed = self.session_manager.destroy_session(session_id)
+            logger.info("Dashboard logout (user_id=%s, session_destroyed=%s)", getattr(session, "user_id", None), bool(destroyed))
 
         response = web.json_response({"success": True, "message": "Logged out successfully"})
         self._clear_session_cookie(response)
@@ -382,10 +388,13 @@ class DashboardServer:
             return web.json_response({"error": "BadRequest", "message": "Missing exchange code"}, status=400)
         handoff = self.session_manager.consume_handoff_code(code)
         if not handoff:
+            logger.warning("Session handoff exchange failed: invalid/expired/used code")
             return web.json_response({"error": "InvalidCode", "message": "Exchange code is invalid, expired, or already used"}, status=401)
         sess = self.session_manager.get_session(handoff.session_id)
         if not sess:
+            logger.warning("Session handoff exchange failed: session missing/expired (handoff consumed)")
             return web.json_response({"error": "InvalidSession", "message": "Session no longer valid"}, status=401)
+        logger.info("Session handoff exchange success (user_id=%s)", sess.user_id)
         response = web.json_response({"session_token": sess.session_id, "expires_in": max(0, int(sess.max_age_seconds - (time.time() - sess.created_at)))})
         # Also set cookie (helps when cookies work but redirect fragment fallback was used).
         self._set_session_cookie(response, sess.session_id)
@@ -436,6 +445,8 @@ class DashboardServer:
                 }
             )
 
+        owner_count = sum(1 for g in annotated_guilds if g.get("owner"))
+        logger.info("Dashboard guilds listed (user_id=%s, total=%d, owner=%d)", session.user_id, len(annotated_guilds), owner_count)
         return web.json_response({"guilds": annotated_guilds})
 
     @require_auth
@@ -490,6 +501,7 @@ class DashboardServer:
             return None, web.json_response({"error": "DiscordAPIError", "message": "Unable to verify permissions"}, status=502)
         matched = next((g for g in guilds if int(g["id"]) == guild_id), None)
         if not matched or not bool(matched.get("owner", False)):
+            logger.warning("Dashboard owner check denied (user_id=%s, guild_id=%s, matched=%s)", session.user_id, guild_id, bool(matched))
             return None, web.json_response(
                 {
                     "error": "Forbidden",
@@ -556,6 +568,9 @@ class DashboardServer:
                     return web.json_response({"error": "BadRequest", "message": f"Invalid {key}"}, status=400)
         if updates:
             await repo.update_settings(guild_id, **updates)
+            logger.info("Security settings updated (guild_id=%s, user_id=%s, keys=%s)", guild_id, request.get(USER_ID_KEY), ",".join(sorted(updates.keys())))
+        else:
+            logger.info("Security settings update ignored (no valid keys) (guild_id=%s, user_id=%s)", guild_id, request.get(USER_ID_KEY))
         return web.json_response({"status": "updated", "guild_id": str(guild_id), "updates": updates})
 
     @require_auth
@@ -580,7 +595,9 @@ class DashboardServer:
         note = payload.get("note")
         ok = await repo.update_incident_status(guild_id, inc_id, status_val, int(session.user_id), note=note)
         if not ok:
+            logger.warning("Incident status update failed (not found) (guild_id=%s, incident_id=%s, user_id=%s)", guild_id, inc_id, session.user_id)
             return web.json_response({"error": "NotFound", "message": "Incident not found"}, status=404)
+        logger.info("Incident status updated (guild_id=%s, incident_id=%s, status=%s, user_id=%s)", guild_id, inc_id, status_val, session.user_id)
         return web.json_response({"status": "updated", "incident_id": inc_id, "new_status": status_val})
 
     @require_auth
@@ -630,6 +647,7 @@ class DashboardServer:
             "INSERT INTO guild_structure_snapshots (guild_id, created_by, snapshot_json, sha256) VALUES (?, ?, ?, ?)",
             (guild_id, int(session.user_id), _json.dumps(snap), snap["sha256"]),
         )
+        logger.info("Guild snapshot created (guild_id=%s, user_id=%s, roles=%d, channels=%d)", guild_id, session.user_id, len(snap["roles"]), len(snap["channels"]))
         return web.json_response({"status": "created", "sha256": snap["sha256"], "roles": len(snap["roles"]), "channels": len(snap["channels"])})
 
     @require_auth
@@ -653,6 +671,7 @@ class DashboardServer:
             cnt, failed = await safe_unlockdown_guild(guild, db, reason="KROVEX Web Dashboard Owner Unlockdown")
         else:
             cnt, failed = await safe_lockdown_guild(guild, db, reason="KROVEX Web Dashboard Owner Lockdown")
+        logger.warning("Guild lockdown action executed (guild_id=%s, user_id=%s, action=%s, channels_updated=%d, failed=%d)", guild_id, request.get(USER_ID_KEY), action, cnt, failed)
         return web.json_response({"status": "ok", "action": action, "channels_updated": cnt, "failed": failed})
 
     @require_auth
@@ -709,6 +728,7 @@ class DashboardServer:
         am_svc = self.bot.get_cog("AutoModService") if hasattr(self.bot, "get_cog") else None
         if am_svc and hasattr(am_svc, "invalidate_guild_cache"):
             am_svc.invalidate_guild_cache(guild_id)
+        logger.info("Phishing allowlist updated (guild_id=%s, user_id=%s, action=%s, domain=%s, count=%d)", guild_id, request.get(USER_ID_KEY), action, domain, len(allowlist))
         return web.json_response({"status": "updated", "allowlist": allowlist})
 
     @require_auth
@@ -785,6 +805,7 @@ class DashboardServer:
             await repo.update_settings(guild_id, log_channel_id=cid)
         else:
             return web.json_response({"error": "BadRequest", "message": "Unsupported action"}, status=400)
+        logger.info("Whitelist/settings updated (guild_id=%s, user_id=%s, action=%s)", guild_id, session.user_id, action)
         return web.json_response({"status": "updated"})
 
     @require_auth
@@ -836,6 +857,7 @@ class DashboardServer:
                     restored_channels += 1
                 except Exception:
                     pass
+        logger.warning("Guild snapshot restore executed (guild_id=%s, user_id=%s, restored_roles=%d, restored_channels=%d)", guild_id, request.get(USER_ID_KEY), restored_roles, restored_channels)
         return web.json_response({
             "status": "restored",
             "restored_roles": restored_roles,
