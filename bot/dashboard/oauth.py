@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import secrets
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
@@ -91,7 +92,16 @@ class DiscordOAuth2Client:
     ) -> Optional[Dict[str, Any]]:
         """Exchange authorization code for access and refresh tokens."""
         if not self.client_id or not self.client_secret or not self.redirect_uri:
-            logger.error("Cannot exchange code: client credentials or redirect_uri not set.")
+            missing = [
+                name
+                for name, value in (
+                    ("DISCORD_CLIENT_ID", self.client_id),
+                    ("DISCORD_CLIENT_SECRET", self.client_secret),
+                    ("DASHBOARD_REDIRECT_URI", self.redirect_uri),
+                )
+                if not value
+            ]
+            logger.error("Cannot exchange code: missing OAuth configuration: %s", ", ".join(missing))
             return None
 
         payload: Dict[str, str] = {
@@ -113,7 +123,7 @@ class DiscordOAuth2Client:
                 ) as resp:
                     if resp.status == 200:
                         return await resp.json()
-                    logger.warning("Token exchange failed with HTTP %d", resp.status)
+                    await self._log_token_exchange_failure(resp)
                     return None
             else:
                 async with aiohttp.ClientSession() as session:
@@ -122,11 +132,27 @@ class DiscordOAuth2Client:
                     ) as resp:
                         if resp.status == 200:
                             return await resp.json()
-                        logger.warning("Token exchange failed with HTTP %d", resp.status)
+                        await self._log_token_exchange_failure(resp)
                         return None
         except Exception as err:
             logger.error("Exception during token exchange: %s", err)
             return None
+
+    @staticmethod
+    async def _log_token_exchange_failure(response: aiohttp.ClientResponse) -> None:
+        """Log Discord's OAuth error fields without logging credentials or authorization codes."""
+        try:
+            body = await response.json(content_type=None)
+        except (aiohttp.ContentTypeError, json.JSONDecodeError):
+            body = {}
+        error = body.get("error") if isinstance(body, dict) else None
+        description = body.get("error_description") if isinstance(body, dict) else None
+        logger.warning(
+            "Discord OAuth token exchange failed (HTTP %d, error=%r, description=%r)",
+            response.status,
+            error,
+            description,
+        )
 
     async def fetch_user_profile(self, access_token: str) -> Optional[Dict[str, Any]]:
         """Fetch current authenticated user profile from Discord."""
