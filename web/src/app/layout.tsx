@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import Script from "next/script";
 import { MotionProvider } from "@/components/MotionProvider";
 import "./globals.css";
 
@@ -30,6 +31,7 @@ export default function RootLayout({
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body className="min-h-screen bg-[#F5F7FB] text-[#172033] font-sans antialiased selection:bg-[#6D5CE7]/20 selection:text-[#172033]">
         <MotionProvider>{children}</MotionProvider>
+        <Script src="/toggle.js" strategy="afterInteractive" />
       </body>
     </html>
   );

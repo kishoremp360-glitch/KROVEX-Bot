@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -323,7 +323,7 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-          <div className="mt-10 border-t border-slate-200 pt-6 text-xs text-slate-500">© 2026 KROVEX Security. All rights reserved.</div>
+                    <div className="mt-10 border-t border-slate-200 pt-6 text-xs text-slate-500">© 2026 KROVEX Security. All rights reserved.</div>
         </div>
       </footer>
     </div>
