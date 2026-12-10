@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { RefreshCw, ShieldAlert, ShieldCheck, Activity, Lock, Unlock, Radio, SlidersHorizontal } from "lucide-react";
-import { AuthUser, SecurityDashboardData, apiFetch } from "@/lib/api";
+import { AuthUser, SecurityDashboardData, apiFetch, captureSessionTokenFromUrl } from "@/lib/api";
 import { DashboardShell } from "@/components/DashboardShell";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { DashboardSkeleton } from "@/components/DashboardSkeleton";
@@ -67,12 +67,15 @@ export default function GuildSecurityDashboardPage() {
   }, [guildId]);
 
   useEffect(() => {
+    captureSessionTokenFromUrl();
     apiFetch<AuthUser>("/api/auth/me").then((r) => {
       if (r.ok && r.data?.csrf_token) setCsrfToken(r.data.csrf_token);
     });
     loadData();
+    const onReady = () => { void loadData(); };
+    window.addEventListener("krovex:session-ready", onReady);
     const timer = setInterval(loadData, 10000);
-    return () => clearInterval(timer);
+    return () => { clearInterval(timer); window.removeEventListener("krovex:session-ready", onReady); };
   }, [loadData]);
 
   async function updateSetting(patch: Record<string, any>) {

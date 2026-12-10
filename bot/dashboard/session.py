@@ -20,6 +20,15 @@ class OAuthStateData:
 
 
 @dataclass
+class HandoffCode:
+    """One-time code used to securely hand a session to a cross-site frontend."""
+    code: str
+    session_id: str
+    created_at: float = field(default_factory=time.time)
+    expires_at: float = field(default_factory=lambda: time.time() + 120.0)  # 2 minutes
+
+
+@dataclass
 class Session:
     """Authenticated user session stored exclusively on the server."""
 
@@ -60,6 +69,7 @@ class SessionManager:
         self.default_ttl = default_ttl_seconds
         self._sessions: Dict[str, Session] = {}
         self._oauth_states: Dict[str, OAuthStateData] = {}
+        self._handoff_codes: Dict[str, HandoffCode] = {}
 
     # =========================================================================
     # OAUTH2 STATE MANAGEMENT (CSRF & REPLAY PROTECTION)
@@ -91,6 +101,28 @@ class SessionManager:
         if time.time() > state_data.expires_at:
             return None
         return state_data
+
+    # =========================================================================
+    # ONE-TIME SESSION HANDOFF (CROSS-SITE COOKIE FALLBACK)
+    # =========================================================================
+
+    def create_handoff_code(self, session_id: str) -> HandoffCode:
+        self.purge_expired()
+        code = secrets.token_urlsafe(32)
+        item = HandoffCode(code=code, session_id=session_id, created_at=time.time(), expires_at=time.time() + 120.0)
+        self._handoff_codes[code] = item
+        return item
+
+    def consume_handoff_code(self, code: Optional[str]) -> Optional[HandoffCode]:
+        if not code:
+            return None
+        self.purge_expired()
+        item = self._handoff_codes.pop(code, None)
+        if not item:
+            return None
+        if time.time() > item.expires_at:
+            return None
+        return item
 
     # =========================================================================
     # SESSION MANAGEMENT
@@ -178,6 +210,11 @@ class SessionManager:
         expired_states = [st for st, data in self._oauth_states.items() if now > data.expires_at]
         for st in expired_states:
             self._oauth_states.pop(st, None)
+
+        # Purge one-time handoff codes
+        expired_handoffs = [c for c, h in self._handoff_codes.items() if now > h.expires_at]
+        for c in expired_handoffs:
+            self._handoff_codes.pop(c, None)
 
     @property
     def active_session_count(self) -> int:

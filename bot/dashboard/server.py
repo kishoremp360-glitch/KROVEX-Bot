@@ -185,6 +185,7 @@ class DashboardServer:
         self.app.router.add_get("/callback", self.handle_callback)
         self.app.router.add_post("/logout", self.handle_logout)
         self.app.router.add_get("/api/auth/me", self.handle_api_me)
+        self.app.router.add_post("/api/auth/session/exchange", self.handle_session_exchange)
         self.app.router.add_get("/api/auth/guilds", self.handle_api_guilds)
         self.app.router.add_get("/api/guilds/{guild_id}/permissions", self.handle_guild_permissions)
         self.app.router.add_get("/api/guilds/{guild_id}/security", self.handle_guild_security)
@@ -347,10 +348,11 @@ class DashboardServer:
         )
 
         redirect_target = self._build_frontend_redirect(request, state_data.redirect_after or "/dashboard")
-        # Also hand the session token to the frontend as a URL fragment so browsers that block
-        # third-party cookies (cross-site) can authenticate via Authorization header fallback.
+        # Cross-site cookie fallback: issue a one-time handoff code (preferred) and also include
+        # legacy #session= for backward compatibility with already-deployed frontends.
+        handoff = self.session_manager.create_handoff_code(session.session_id)
         sep = "#" if "#" not in redirect_target else "&"
-        redirect_target = f"{redirect_target}{sep}session={session.session_id}"
+        redirect_target = f"{redirect_target}{sep}handoff={handoff.code}&session={session.session_id}"
         response = web.HTTPFound(location=redirect_target)
         self._clear_oauth_state_cookie(response)
         self._set_session_cookie(response, session.session_id)
@@ -368,6 +370,23 @@ class DashboardServer:
         response = web.json_response({"success": True, "message": "Logged out successfully"})
         self._clear_session_cookie(response)
         return response
+
+    async def handle_session_exchange(self, request: web.Request) -> web.Response:
+        """Exchange a short-lived one-time handoff code for a session token (cross-site cookie fallback)."""
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        code = (body or {}).get("code")
+        if not code or not isinstance(code, str):
+            return web.json_response({"error": "BadRequest", "message": "Missing exchange code"}, status=400)
+        handoff = self.session_manager.consume_handoff_code(code)
+        if not handoff:
+            return web.json_response({"error": "InvalidCode", "message": "Exchange code is invalid, expired, or already used"}, status=401)
+        sess = self.session_manager.get_session(handoff.session_id)
+        if not sess:
+            return web.json_response({"error": "InvalidSession", "message": "Session no longer valid"}, status=401)
+        return web.json_response({"session_token": sess.session_id, "expires_in": max(0, int(sess.max_age_seconds - (time.time() - sess.created_at)))})
 
     @require_auth
     async def handle_api_me(self, request: web.Request) -> web.Response:

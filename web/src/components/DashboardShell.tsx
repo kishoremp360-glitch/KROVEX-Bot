@@ -33,7 +33,12 @@ export function DashboardShell({
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  useEffect(() => { captureSessionTokenFromUrl(); }, []);
+  useEffect(() => {
+    captureSessionTokenFromUrl();
+    const onReady = () => { window.location.reload(); };
+    window.addEventListener("krovex:session-ready", onReady);
+    return () => window.removeEventListener("krovex:session-ready", onReady);
+  }, []);
 
   async function handleLogout() {
     const me = await apiFetch<AuthUser>("/api/auth/me");

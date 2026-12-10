@@ -16,12 +16,13 @@ import {
   Shield,
   ShieldCheck,
 } from "lucide-react";
-import { API_BASE, AuthUser, GuildSummary, apiFetch, captureSessionTokenFromUrl } from "@/lib/api";
+import { API_BASE, INVITE_URL, AuthUser, GuildSummary, apiFetch, captureSessionTokenFromUrl, setSessionToken } from "@/lib/api";
 import { KrovexEmblemReveal } from "@/components/KrovexEmblemReveal";
 
 export default function DashboardGuildSelectorPage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [guilds, setGuilds] = useState<GuildSummary[]>([]);
+  const [allGuildCount, setAllGuildCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,7 +44,9 @@ export default function DashboardGuildSelectorPage() {
       setError(result.error || "Could not load servers you own.");
       setGuilds([]);
     } else {
-      setGuilds((result.data.guilds || []).filter((guild) => guild.owner === true));
+      const all = result.data.guilds || [];
+      setAllGuildCount(all.length);
+      setGuilds(all.filter((guild) => guild.owner === true));
     }
     setLoading(false);
   }, []);
@@ -51,6 +54,9 @@ export default function DashboardGuildSelectorPage() {
   useEffect(() => {
     captureSessionTokenFromUrl();
     void loadDashboard();
+    const onReady = () => { void loadDashboard(); };
+    window.addEventListener("krovex:session-ready", onReady);
+    return () => window.removeEventListener("krovex:session-ready", onReady);
   }, [loadDashboard]);
 
   return (
@@ -172,12 +178,10 @@ export default function DashboardGuildSelectorPage() {
                     )}
 
                     {error && (
-                      <p
-                        role="alert"
-                        className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-xs leading-5 text-rose-800"
-                      >
-                        {error}
-                      </p>
+                      <div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-xs leading-5 text-rose-800">
+                        <p>{error}</p>
+                        <p className="mt-2 text-rose-700/90">Tip: try a fresh tab/hard refresh. If you signed in but got sent back, your browser may have blocked the session cookie (we now use a secure fallback automatically).</p>
+                      </div>
                     )}
 
                     <a
@@ -192,6 +196,14 @@ export default function DashboardGuildSelectorPage() {
                       Discord handles sign-in. KROVEX only uses it to confirm which
                       servers you own.
                     </p>
+                    <details className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-left">
+                      <summary className="cursor-pointer text-xs font-semibold text-[#172033]">Trouble signing in?</summary>
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-5 text-[#5B6475]">
+                        <li>Use a fresh tab and complete Discord sign-in once.</li>
+                        <li>If it loops back to login, disable strict cross-site tracking for this site or try Chrome/Edge.</li>
+                        <li>Dashboard access is owner-only (server ownership required).</li>
+                      </ul>
+                    </details>
                   </div>
                 ) : (
                   <div>
@@ -207,10 +219,13 @@ export default function DashboardGuildSelectorPage() {
                           Choose an owned server to open its controls.
                         </p>
                       </div>
-                      <span className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-[#F8F9FC] px-3 py-1.5 text-xs text-[#5B6475]">
-                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                        {user.username}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-[#F8F9FC] px-3 py-1.5 text-xs text-[#5B6475]">
+                          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                          {user.username}
+                        </span>
+                        <button onClick={async () => { const me = await apiFetch<AuthUser>("/api/auth/me"); await apiFetch("/logout", { method: "POST", headers: me.data?.csrf_token ? { "X-CSRF-Token": me.data.csrf_token } : {} }); setSessionToken(null); setUser(null); setGuilds([]); }} className="text-xs font-medium text-[#5B6475] hover:text-[#172033] underline underline-offset-4">Sign out</button>
+                      </div>
                     </div>
 
                     {error && (
@@ -234,19 +249,29 @@ export default function DashboardGuildSelectorPage() {
                         Loading your servers
                       </div>
                     ) : guilds.length === 0 ? (
-                      <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-[#F8F9FC] px-6 py-10 text-center">
+                      <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-[#F8F9FC] px-6 py-8 text-center">
                         <Server className="mx-auto h-8 w-8 text-violet-700" />
                         <h3 className="mt-4 font-bold">No owned servers to show</h3>
                         <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#5B6475]">
-                          This account has no eligible servers available here.
-                          Access is limited to the Discord server owner.
+                          You&apos;re signed in, but no server where you are the <strong>Discord Server Owner</strong> was found.
                         </p>
-                        <button
-                          onClick={() => void loadDashboard()}
-                          className="mt-5 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-[#172033] transition hover:border-violet-400"
-                        >
-                          Check again <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
+                        {allGuildCount > 0 && (
+                          <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-[#64748B]">We detected {allGuildCount} server{allGuildCount === 1 ? "" : "s"} on your Discord account, but you are not the owner of them (owner-only access).</p>
+                        )}
+                        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                          <a href={INVITE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-[#172033] hover:border-violet-300">Add KROVEX to a server <ArrowRight className="h-3.5 w-3.5" /></a>
+                          <button onClick={() => void loadDashboard()} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-[#172033] hover:border-violet-300">Check again</button>
+                          <Link href="/docs" className="inline-flex items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-semibold text-violet-800 hover:border-violet-300">Setup help</Link>
+                        </div>
+                        <details className="mx-auto mt-5 max-w-md rounded-xl border border-slate-200 bg-white p-4 text-left">
+                          <summary className="cursor-pointer text-sm font-semibold text-[#172033]">Why no servers?</summary>
+                          <div className="mt-3 space-y-2 text-xs leading-5 text-[#5B6475]">
+                            <p><strong>Owner-only access:</strong> this dashboard is limited to the verified Discord Server Owner (admin/mod roles don&apos;t grant access).</p>
+                            <p><strong>Bot not installed:</strong> invite KROVEX to the server you own, then refresh.</p>
+                            <p><strong>Wrong Discord account:</strong> sign in with the account that owns the server.</p>
+                            <p><strong>Just transferred ownership?</strong> refresh after Discord ownership updates.</p>
+                          </div>
+                        </details>
                       </div>
                     ) : (
                       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">

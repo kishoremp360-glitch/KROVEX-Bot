@@ -41,17 +41,56 @@ export function setSessionToken(token: string | null): void {
 export function captureSessionTokenFromUrl(): string | null {
   if (typeof window === "undefined") return null;
   const hash = window.location.hash || "";
-  const m = hash.match(/(?:^#|[&#])session=([^&]+)/);
-  if (!m) return null;
-  const token = decodeURIComponent(m[1]);
+  const handoff = hash.match(/(?:^#|[&#])handoff=([^&]+)/);
+  const legacy = hash.match(/(?:^#|[&#])session=([^&]+)/);
+
+  // Clean sensitive params from URL immediately.
+  if (handoff || legacy) {
+    const clean = hash
+      .replace(/(?:^#|&)?handoff=[^&]*/g, "")
+      .replace(/(?:^#|&)?session=[^&]*/g, "")
+      .replace(/^&/, "#")
+      .replace(/^#$/, "");
+    const url = window.location.pathname + window.location.search + clean;
+    window.history.replaceState(null, "", url);
+  }
+
+  // Preferred: one-time handoff code exchange (does not keep reusable token in URL).
+  if (handoff) {
+    const code = decodeURIComponent(handoff[1]);
+    if (code) {
+      // Fire-and-forget exchange; callers that need auth should retry after.
+      void fetch(`${API_BASE}/api/auth/session/exchange`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      })
+        .then(async (res) => {
+          const data = await res.json().catch(() => null);
+          if (res.ok && data?.session_token) {
+            setSessionToken(String(data.session_token));
+            // Reload-less refresh: trigger a soft re-check by dispatching an event.
+            window.dispatchEvent(new Event("krovex:session-ready"));
+          } else if (legacy) {
+            // Fallback to legacy token if exchange failed.
+            const token = decodeURIComponent(legacy[1]);
+            if (token) setSessionToken(token);
+          }
+        })
+        .catch(() => {
+          if (legacy) {
+            const token = decodeURIComponent(legacy[1]);
+            if (token) setSessionToken(token);
+          }
+        });
+      return "pending";
+    }
+  }
+
+  if (!legacy) return null;
+  const token = decodeURIComponent(legacy[1]);
   if (token) setSessionToken(token);
-  // Remove token from URL so it isn't left in history/logs.
-  const clean = hash
-    .replace(/(?:^#|&)?session=[^&]*/g, "")
-    .replace(/^&/, "#")
-    .replace(/^#$/, "");
-  const url = window.location.pathname + window.location.search + clean;
-  window.history.replaceState(null, "", url);
   return token;
 }
 
