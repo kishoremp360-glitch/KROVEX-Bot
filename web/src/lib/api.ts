@@ -14,6 +14,13 @@ const SESSION_TOKEN_KEY = "krovex_session_token";
 
 export function getSessionToken(): string | null {
   if (typeof window === "undefined") return null;
+  // Opportunistically capture token from OAuth redirect fragment before any API call.
+  try {
+    const hash = window.location.hash || "";
+    if (hash.includes("session=")) captureSessionTokenFromUrl();
+  } catch {
+    /* ignore */
+  }
   try {
     return window.localStorage.getItem(SESSION_TOKEN_KEY);
   } catch {
