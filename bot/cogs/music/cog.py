@@ -340,7 +340,7 @@ class Music(commands.Cog, name="Music System"):
             embed = EmbedBuilder.base(
                 title="🎵 Track Enqueued",
                 description=f"Added **[{track.title}]({track.uri})** to the queue at position `#{pos}`.",
-                color=0x9D4EDD,
+                color=0x2B2D31,
             )
             embed.add_field(name="Duration", value=f"`{track.source_info.formatted_duration}`", inline=True)
             embed.add_field(name="Requested By", value=track.requester_name, inline=True)
@@ -473,7 +473,7 @@ class Music(commands.Cog, name="Music System"):
         embed = EmbedBuilder.base(
             title=f"🔍 Search Results for: {query[:50]}",
             description="Select a song from the dropdown menu below to begin playback:",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         for idx, item in enumerate(candidates[:5], 1):
             embed.add_field(
@@ -1068,7 +1068,7 @@ class Music(commands.Cog, name="Music System"):
         embed = EmbedBuilder.base(
             title=f"📜 Lyrics • {resolved_title[:50]}",
             description=display_text,
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         if resolved_artist:
             embed.set_footer(text=f"Artist: {resolved_artist} • Source: lrclib.net")
@@ -1238,7 +1238,7 @@ class Music(commands.Cog, name="Music System"):
         embed = EmbedBuilder.base(
             title=f"📂 Saved Playlists • {ctx.author.display_name}",
             description="Your custom saved playlists in this server:",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         for pl in playlists:
             track_count = len(pl.get("tracks", []))
@@ -1414,7 +1414,7 @@ class Music(commands.Cog, name="Music System"):
         embed = EmbedBuilder.base(
             title="🎵 Music Engine Architecture & Status",
             description="Diagnostic overview of Death Bot's premium audio subsystem capabilities.",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         embed.add_field(
             name="Voice Native Libraries (PyNaCl / Opus)",
@@ -1472,7 +1472,7 @@ class Music(commands.Cog, name="Music System"):
     async def musicstatus_prefix(self, ctx: commands.Context) -> None:
         await self._execute_musicstatus(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="status", description="Display music engine status and audio subsystem diagnostics.")
+    @music.command(name="musicstatus", description="Display music engine status and audio subsystem diagnostics.")
     async def musicstatus_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_musicstatus(UnifiedContext.from_interaction(interaction))
 
@@ -1551,7 +1551,7 @@ class Music(commands.Cog, name="Music System"):
         embed = EmbedBuilder.base(
             title="📻 Live Internet Radio",
             description="Select a live station below to start streaming in voice chat:",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         msg = await ctx.reply(embed=embed, view=view)
         await view.wait()
@@ -1616,7 +1616,7 @@ class Music(commands.Cog, name="Music System"):
         embed = EmbedBuilder.base(
             title=f"🎶 Music Settings • {ctx.guild.name}",
             description="Persistent audio preferences configured for this guild.",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         embed.add_field(name="Default Volume", value=f"`{default_vol}%`", inline=True)
         embed.add_field(name="Queue Capacity", value=f"`{max_q}`", inline=True)
@@ -1630,7 +1630,7 @@ class Music(commands.Cog, name="Music System"):
     async def musicsettings_prefix(self, ctx: commands.Context) -> None:
         await self._execute_musicsettings(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="settings", description="View server music configuration settings.")
+    @music.command(name="musicsettings", description="View server music configuration settings.")
     async def musicsettings_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_musicsettings(UnifiedContext.from_interaction(interaction))
 

@@ -118,7 +118,7 @@ def test_vc_embed_builder(mock_channel):
     """Test VC control panel embed building."""
     embed = build_vc_embed(mock_channel)
     assert "VC Control Panel" in embed.title
-    assert embed.color.value == 0x9D4EDD
+    assert embed.color.value == 0x2B2D31
     field_names = [f.name for f in embed.fields]
     assert "📊 Status" in field_names
     assert "👥 Members" in field_names

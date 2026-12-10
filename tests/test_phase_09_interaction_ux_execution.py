@@ -111,7 +111,7 @@ def test_p9_tc01_help_navigation_and_category_select(mock_author):
 
         assert "KROVEX" in home_embed.title
         assert "Premium Command Library" in home_embed.title
-        assert home_embed.color.value == 0x9D4EDD
+        assert home_embed.color.value == 0x2B2D31
 
         # Verify category selection exists
         assert hasattr(view, "select_menu")

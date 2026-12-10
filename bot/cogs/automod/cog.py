@@ -143,7 +143,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
     async def automod_prefix(self, ctx: commands.Context) -> None:
         await self._execute_automod(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="status", description="Show full automod status embed.")
+    @app_commands.command(name="automod", description="Show full automod status embed.")
     @app_commands.default_permissions(administrator=True)
     async def automod_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_automod(UnifiedContext.from_interaction(interaction))
@@ -190,7 +190,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
     async def automodrules_prefix(self, ctx: commands.Context, page: int = 1) -> None:
         await self._execute_automodrules(UnifiedContext.from_prefix(ctx), page)
 
-    @app_commands.command(name="rules", description="List all custom automod rules.")
+    @app_commands.command(name="automodrules", description="List all custom automod rules.")
     @app_commands.describe(page="Page number (default 1)")
     @app_commands.default_permissions(administrator=True)
     async def automodrules_slash(self, interaction: discord.Interaction, page: int = 1) -> None:
@@ -257,7 +257,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
     async def automodstats_prefix(self, ctx: commands.Context) -> None:
         await self._execute_automodstats(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="stats", description="Show automod violation statistics.")
+    @app_commands.command(name="automodstats", description="Show automod violation statistics.")
     @app_commands.default_permissions(administrator=True)
     async def automodstats_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_automodstats(UnifiedContext.from_interaction(interaction))
@@ -757,7 +757,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
                                      pattern: str, action: str = "delete") -> None:
         await self._execute_automodruleadd(UnifiedContext.from_prefix(ctx), name, rule_type, pattern, action)
 
-    @app_commands.command(name="ruleadd", description="Add a custom automod rule.")
+    @app_commands.command(name="automodruleadd", description="Add a custom automod rule.")
     @app_commands.describe(
         name="Rule name", rule_type="Type: regex, word, domain",
         pattern="Pattern to match", action="Action: delete, warn, timeout"
@@ -789,7 +789,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
     async def automodruleremove_prefix(self, ctx: commands.Context, rule_id: int) -> None:
         await self._execute_automodruleremove(UnifiedContext.from_prefix(ctx), rule_id)
 
-    @app_commands.command(name="ruleremove", description="Remove a custom automod rule by ID.")
+    @app_commands.command(name="automodruleremove", description="Remove a custom automod rule by ID.")
     @app_commands.describe(rule_id="Rule ID to remove")
     @app_commands.default_permissions(administrator=True)
     async def automodruleremove_slash(self, interaction: discord.Interaction, rule_id: int) -> None:
@@ -842,7 +842,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
     async def automodruleedit_prefix(self, ctx: commands.Context, rule_id: int, field: str, *, value: str) -> None:
         await self._execute_automodruleedit(UnifiedContext.from_prefix(ctx), rule_id, field, value)
 
-    @app_commands.command(name="ruleedit", description="Edit a custom rule field.")
+    @app_commands.command(name="automodruleedit", description="Edit a custom rule field.")
     @app_commands.describe(rule_id="Rule ID", field="Field: pattern, action, enabled", value="New value")
     @app_commands.default_permissions(administrator=True)
     async def automodruleedit_slash(self, interaction: discord.Interaction,
@@ -940,7 +940,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
     async def automodexempt_prefix(self, ctx: commands.Context, operation: str, *, target: str) -> None:
         await self._execute_automodexempt(UnifiedContext.from_prefix(ctx), operation, target)
 
-    @app_commands.command(name="exempt", description="Add/remove a role or channel from automod exemptions.")
+    @app_commands.command(name="automodexempt", description="Add/remove a role or channel from automod exemptions.")
     @app_commands.describe(operation="add or remove", target="Role or channel (name, ID, or mention)")
     @app_commands.default_permissions(administrator=True)
     async def automodexempt_slash(self, interaction: discord.Interaction,
@@ -984,7 +984,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
     async def automodlogs_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
         await self._execute_automodlogs(UnifiedContext.from_prefix(ctx), limit)
 
-    @app_commands.command(name="logs", description="Show last N automod violations (default 10, max 25).")
+    @app_commands.command(name="automodlogs", description="Show last N automod violations (default 10, max 25).")
     @app_commands.describe(limit="Number of recent violations to show (1-25)")
     @app_commands.default_permissions(administrator=True)
     async def automodlogs_slash(self, interaction: discord.Interaction, limit: int = 10) -> None:

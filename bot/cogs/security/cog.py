@@ -220,7 +220,7 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
     async def securitystatus_prefix(self, ctx: commands.Context) -> None:
         await self._execute_securitystatus(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="status", description="Show all security module states.")
+    @app_commands.command(name="securitystatus", description="Show all security module states.")
     @app_commands.default_permissions(administrator=True)
     async def securitystatus_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_securitystatus(UnifiedContext.from_interaction(interaction))
@@ -580,7 +580,7 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
     async def securitywindow_prefix(self, ctx: commands.Context, seconds: int) -> None:
         await self._execute_securitywindow(UnifiedContext.from_prefix(ctx), seconds)
 
-    @app_commands.command(name="window", description="Set the detection time window in seconds (5-120).")
+    @app_commands.command(name="securitywindow", description="Set the detection time window in seconds (5-120).")
     @app_commands.describe(seconds="Window duration between 5 and 120 seconds")
     @app_commands.default_permissions(administrator=True)
     async def securitywindow_slash(self, interaction: discord.Interaction, seconds: int) -> None:
@@ -661,7 +661,7 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
     async def securitypunish_prefix(self, ctx: commands.Context, action: str, event: Optional[str] = None) -> None:
         await self._execute_securitypunish(UnifiedContext.from_prefix(ctx), action, event)
 
-    @app_commands.command(name="punish", description="Configure punishment policy for security violations.")
+    @app_commands.command(name="securitypunish", description="Configure punishment policy for security violations.")
     @app_commands.describe(
         action="not_configured, log_only, warn, timeout, quarantine, kick, or ban",
         event="Optional: specific security event to configure independently",
@@ -700,7 +700,7 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
     ) -> None:
         await self._execute_securitylogchannel(UnifiedContext.from_prefix(ctx), channel)
 
-    @app_commands.command(name="logchannel", description="Set or clear the security log channel.")
+    @app_commands.command(name="securitylogchannel", description="Set or clear the security log channel.")
     @app_commands.describe(channel="Text channel for security logs (omit to clear)")
     @app_commands.default_permissions(administrator=True)
     async def securitylogchannel_slash(
@@ -1008,7 +1008,7 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
     async def securityreset_prefix(self, ctx: commands.Context) -> None:
         await self._execute_securityreset(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="reset", description="Reset all security settings to defaults. Owner only.")
+    @app_commands.command(name="securityreset", description="Reset all security settings to defaults. Owner only.")
     async def securityreset_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_securityreset(UnifiedContext.from_interaction(interaction))
 
@@ -1079,7 +1079,7 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
     async def securitylogs_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
         await self._execute_securitylogs(UnifiedContext.from_prefix(ctx), limit)
 
-    @app_commands.command(name="logs", description="Show last N security incidents (default 10, max 25).")
+    @app_commands.command(name="securitylogs", description="Show last N security incidents (default 10, max 25).")
     @app_commands.describe(limit="Number of incidents to show (1-25)")
     @app_commands.default_permissions(administrator=True)
     async def securitylogs_slash(self, interaction: discord.Interaction, limit: int = 10) -> None:
@@ -1158,7 +1158,7 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
     async def securityaudit_prefix(self, ctx: commands.Context) -> None:
         await self._execute_securityaudit(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="audit", description="Run a quick security audit of bot permissions and role hierarchy.")
+    @app_commands.command(name="securityaudit", description="Run a quick security audit of bot permissions and role hierarchy.")
     @app_commands.default_permissions(administrator=True)
     async def securityaudit_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_securityaudit(UnifiedContext.from_interaction(interaction))
@@ -1200,7 +1200,7 @@ class Security(commands.GroupCog, group_name="security", group_description="Adva
     async def securitywhitelist_prefix(self, ctx: commands.Context) -> None:
         await self._execute_securitywhitelist(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="whitelist", description="List whitelisted users and roles.")
+    @app_commands.command(name="securitywhitelist", description="List whitelisted users and roles.")
     @app_commands.default_permissions(administrator=True)
     async def securitywhitelist_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_securitywhitelist(UnifiedContext.from_interaction(interaction))

@@ -450,7 +450,7 @@ class Soul(commands.Cog, name="Soul"):
                 f"• **Allowed Channels:** `All Channels`\n\n"
                 f"*To use, mention KROVEX (e.g. `@KROVEX play Believer`) or talk naturally while active.*"
             ),
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         if isinstance(ctx_or_interaction, discord.Interaction):
             await ctx_or_interaction.response.send_message(embed=embed, ephemeral=True)
@@ -502,7 +502,7 @@ class Soul(commands.Cog, name="Soul"):
                 f"• **Max Conversation Turns:** `{settings.max_history_turns if settings else 12}`\n"
                 f"• **Allowed Channels:** `{'All Channels' if not (settings and settings.allowed_channels) else len(settings.allowed_channels)}`"
             ),
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         if isinstance(ctx_or_interaction, discord.Interaction):
             await ctx_or_interaction.response.send_message(embed=embed, ephemeral=True)
@@ -541,7 +541,7 @@ class Soul(commands.Cog, name="Soul"):
         embed = EmbedBuilder.base(
             title="📜 KROVEX SOUL — Recent Memory",
             description="\n".join(desc_lines),
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         if isinstance(ctx_or_interaction, discord.Interaction):
             await ctx_or_interaction.response.send_message(embed=embed, ephemeral=True)
@@ -562,7 +562,7 @@ class Soul(commands.Cog, name="Soul"):
                 f"• **Safety Guards:** Role hierarchy, explicit confirmation, owner sovereignty\n"
                 f"• **Status:** Operational 100%"
             ),
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         if isinstance(ctx_or_interaction, discord.Interaction):
             await ctx_or_interaction.response.send_message(embed=embed, ephemeral=True)

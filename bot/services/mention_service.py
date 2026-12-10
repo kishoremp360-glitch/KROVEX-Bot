@@ -71,7 +71,7 @@ class MentionService(commands.Cog, name="Mention Notifications"):
         """Construct the compact, premium KROVEX Mention Alert embed.
 
         Features:
-        - Black / deep purple theme with neon purple accent (0x9D4EDD).
+        - Discord graphite theme with screenshot-matched dark panel styling.
         - NEW MENTION header indicator.
         - Message author avatar used as embed thumbnail (never message attachments).
         - Author display name and handle.

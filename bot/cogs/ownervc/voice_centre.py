@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 logger = get_logger("death_bot.ownervc.voice_centre")
 
 # Visual Theme Configuration (Deep charcoal / neon purple / magenta)
-COLOR_NEON_PURPLE = 0x9D4EDD
+COLOR_NEON_PURPLE = 0x2B2D31
 COLOR_MAGENTA = 0xD946EF
 COLOR_CHARCOAL = 0x2B2D31
 COLOR_SUCCESS = 0x57F287

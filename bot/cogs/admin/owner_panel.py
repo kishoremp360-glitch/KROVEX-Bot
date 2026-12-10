@@ -134,98 +134,98 @@ class OwnerCategorySelect(discord.ui.Select):
             discord.SelectOption(
                 label="Server Overview & Telemetry",
                 value="overview",
-                emoji="📊",
+                emoji=KrovexEmoji.ANIMATED_OVERVIEW.partial,
                 description="Live guild metrics, member stats & gateway health",
                 default=(current_category == "overview"),
             ),
             discord.SelectOption(
                 label="Voice Control Centre",
                 value="voice_control",
-                emoji="🎛️",
+                emoji=KrovexEmoji.ANIMATED_VOICE.partial,
                 description="Mass controls, scope isolation, presets, audit logs & member management",
                 default=(current_category == "voice_control"),
             ),
             discord.SelectOption(
                 label="VC Moderation Dashboard",
                 value="voice_moderation",
-                emoji="🎙️",
+                emoji=KrovexEmoji.ANIMATED_MODERATION.partial,
                 description="Thor Apex in-VC moderation controls, room privacy & message tools",
                 default=(current_category == "voice_moderation"),
             ),
             discord.SelectOption(
                 label="VC Staff Role Directory",
                 value="vc_staff",
-                emoji="🛡️",
+                emoji=KrovexEmoji.ANIMATED_SECURITY.partial,
                 description="Manage roles authorized to operate the VC Control Panel",
                 default=(current_category == "vc_staff"),
             ),
             discord.SelectOption(
                 label="Security & Anti-Nuke",
                 value="security",
-                emoji="🔒",
+                emoji=KrovexEmoji.ANIMATED_SECURITY.partial,
                 description="Anti-raid, anti-nuke thresholds & lockdown governance",
                 default=(current_category == "security"),
             ),
             discord.SelectOption(
                 label="AutoMod & Content Filters",
                 value="automod",
-                emoji="⚡",
+                emoji=KrovexEmoji.ANIMATED_AUTOMOD.partial,
                 description="Invite links, spam, caps, and bad word filters",
                 default=(current_category == "automod"),
             ),
             discord.SelectOption(
                 label="Logging & Audit Matrix",
                 value="logging",
-                emoji="📜",
+                emoji=KrovexEmoji.ANIMATED_LOGGING.partial,
                 description="Message edits, voice logs, member join/leave tracking",
                 default=(current_category == "logging"),
             ),
             discord.SelectOption(
                 label="Tickets & Support Desk",
                 value="tickets",
-                emoji="🎫",
+                emoji=KrovexEmoji.ANIMATED_TICKET.partial,
                 description="Panel deployment, claim policies & HTML transcripts",
                 default=(current_category == "tickets"),
             ),
             discord.SelectOption(
                 label="Economy & Leveling",
                 value="economy_levels",
-                emoji="🪙",
+                emoji=KrovexEmoji.ANIMATED_ECONOMY.partial,
                 description="Virtual currency, daily rewards, rank progression",
                 default=(current_category == "economy_levels"),
             ),
             discord.SelectOption(
                 label="Music Audio Engine",
                 value="music",
-                emoji="🎵",
+                emoji=KrovexEmoji.ANIMATED_MUSIC.partial,
                 description="Lavalink/yt-dlp engine, audio filters & DJ policies",
                 default=(current_category == "music"),
             ),
             discord.SelectOption(
                 label="SOUL AI Engine",
                 value="soul",
-                emoji="✨",
+                emoji=KrovexEmoji.ANIMATED_SOUL.partial,
                 description="Conversational companion status, session memory & scopes",
                 default=(current_category == "soul"),
             ),
             discord.SelectOption(
                 label="Core Bot Configuration",
                 value="config",
-                emoji="⚙️",
+                emoji=KrovexEmoji.ANIMATED_SETTINGS.partial,
                 description="Server prefix, administrator roles & system channels",
                 default=(current_category == "config"),
             ),
             discord.SelectOption(
                 label="Subsystem Diagnostics",
                 value="diagnostics",
-                emoji="🩺",
+                emoji=KrovexEmoji.ANIMATED_DIAGNOSTICS.partial,
                 description="Live audit of Music, SOUL, OwnerVC, Database & Vault DR",
                 default=(current_category == "diagnostics"),
             ),
             discord.SelectOption(
                 label="Tasks & Host Telemetry",
                 value="system_tasks",
-                emoji="📈",
+                emoji=KrovexEmoji.ANIMATED_TASKS.partial,
                 description="Host RAM/CPU, asyncio task queue, WAL size & backup health",
                 default=(current_category == "system_tasks"),
             ),
@@ -270,7 +270,7 @@ class OwnerDashboardView(discord.ui.View):
             add_btn = discord.ui.Button(
                 label="Add Staff Role",
                 style=discord.ButtonStyle.success,
-                emoji="➕",
+                emoji=KrovexEmoji.ANIMATED_ADD.partial,
                 custom_id="owner:staff_add_btn",
                 row=1,
             )
@@ -280,7 +280,7 @@ class OwnerDashboardView(discord.ui.View):
             remove_btn = discord.ui.Button(
                 label="Revoke Staff Role",
                 style=discord.ButtonStyle.danger,
-                emoji="➖",
+                emoji=KrovexEmoji.ANIMATED_REMOVE.partial,
                 custom_id="owner:staff_remove_btn",
                 row=1,
             )
@@ -290,7 +290,7 @@ class OwnerDashboardView(discord.ui.View):
             bulk_btn = discord.ui.Button(
                 label=f"Bulk Actions: [{'ON' if self.bulk_allowed else 'OFF'}]",
                 style=discord.ButtonStyle.danger if self.bulk_allowed else discord.ButtonStyle.secondary,
-                emoji="⚠️" if self.bulk_allowed else "🛡️",
+                emoji=(KrovexEmoji.ANIMATED_AUTOMOD if self.bulk_allowed else KrovexEmoji.ANIMATED_SECURITY).partial,
                 custom_id="owner:toggle_staff_bulk",
                 row=1,
             )
@@ -301,7 +301,7 @@ class OwnerDashboardView(discord.ui.View):
             open_vc_btn = discord.ui.Button(
                 label="Open Voice Control Centre",
                 style=discord.ButtonStyle.primary,
-                emoji="🎛️",
+                emoji=KrovexEmoji.ANIMATED_VOICE_CONTROL.partial,
                 custom_id="owner:open_vc_centre",
                 row=1,
             )
@@ -311,7 +311,7 @@ class OwnerDashboardView(discord.ui.View):
             mod_btn = discord.ui.Button(
                 label="VC Moderation Controls",
                 style=discord.ButtonStyle.secondary,
-                emoji="🎙️",
+                emoji=KrovexEmoji.ANIMATED_VOICE.partial,
                 custom_id="owner:goto_vc_mod_from_vc",
                 row=1,
             )
@@ -322,7 +322,7 @@ class OwnerDashboardView(discord.ui.View):
             launch_mod_btn = discord.ui.Button(
                 label="Launch VC Moderation Dashboard",
                 style=discord.ButtonStyle.primary,
-                emoji="🎙️",
+                emoji=KrovexEmoji.ANIMATED_VOICE.partial,
                 custom_id="owner:launch_vc_mod",
                 row=1,
             )
@@ -332,7 +332,7 @@ class OwnerDashboardView(discord.ui.View):
             open_vc_btn = discord.ui.Button(
                 label="Voice Control Centre",
                 style=discord.ButtonStyle.secondary,
-                emoji="🎛️",
+                emoji=KrovexEmoji.ANIMATED_VOICE_CONTROL.partial,
                 custom_id="owner:open_vc_centre_from_mod",
                 row=1,
             )
@@ -343,7 +343,7 @@ class OwnerDashboardView(discord.ui.View):
             vc_mod_btn = discord.ui.Button(
                 label="Voice Moderation",
                 style=discord.ButtonStyle.secondary,
-                emoji="🎙️",
+                emoji=KrovexEmoji.ANIMATED_VOICE.partial,
                 custom_id="owner:sec_goto_vc_mod",
                 row=1,
             )
@@ -354,7 +354,7 @@ class OwnerDashboardView(discord.ui.View):
             vc_btn = discord.ui.Button(
                 label="Voice Control Centre",
                 style=discord.ButtonStyle.primary,
-                emoji="🎛️",
+                emoji=KrovexEmoji.ANIMATED_VOICE_CONTROL.partial,
                 custom_id="owner:goto_vc_centre",
                 row=1,
             )
@@ -364,7 +364,7 @@ class OwnerDashboardView(discord.ui.View):
             stats_btn = discord.ui.Button(
                 label="View Detailed Stats",
                 style=discord.ButtonStyle.secondary,
-                emoji="📈",
+                emoji=KrovexEmoji.ANIMATED_TASKS.partial,
                 custom_id="owner:stats_btn",
                 row=1,
             )
@@ -375,7 +375,7 @@ class OwnerDashboardView(discord.ui.View):
         refresh_btn = discord.ui.Button(
             label="Refresh",
             style=discord.ButtonStyle.primary,
-            emoji="🔄",
+            emoji=KrovexEmoji.ANIMATED_REFRESH.partial,
             custom_id="owner:refresh_btn",
             row=3,
         )
@@ -385,7 +385,7 @@ class OwnerDashboardView(discord.ui.View):
         close_btn = discord.ui.Button(
             label="Close Panel",
             style=discord.ButtonStyle.secondary,
-            emoji="🛑",
+            emoji=KrovexEmoji.ANIMATED_CLOSE.partial,
             custom_id="owner:close_btn",
             row=3,
         )

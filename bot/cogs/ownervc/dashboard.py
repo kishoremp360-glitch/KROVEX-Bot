@@ -2017,7 +2017,7 @@ class OwnerVCControlView(discord.ui.View):
         embed = discord.Embed(
             title=f"🔁 Active VC Loops • #{self.channel.name}",
             description=desc,
-            color=0x8B5CF6,
+            color=COLOR_DARK,
         )
         embed.set_footer(text="Users can opt out at any time using .vcloop optout")
         if not interaction.response.is_done():

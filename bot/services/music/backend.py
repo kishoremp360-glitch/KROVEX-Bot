@@ -250,7 +250,7 @@ class LavalinkPlaybackAdapter:
     def build_nowplaying_embed(self) -> discord.Embed:
         track = getattr(self.wl_player, "current", None)
         if not track:
-            return EmbedBuilder.base(title="🎵 Nothing Playing", description="No track is active.", color=0x9D4EDD)
+            return EmbedBuilder.base(title="🎵 Nothing Playing", description="No track is active.", color=0x2B2D31)
         title = getattr(track, "title", "Unknown")
         uri = getattr(track, "uri", None) or ""
         author = getattr(track, "author", "Unknown")
@@ -261,7 +261,7 @@ class LavalinkPlaybackAdapter:
         embed = EmbedBuilder.base(
             title="🎶 Now Playing (Lavalink)",
             description=f"**[{title}]({uri})**\nby `{author}`" if uri else f"**{title}**\nby `{author}`",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         embed.add_field(name="Progress", value=f"`{pos_s // 60}:{pos_s % 60:02d} / {dur_s // 60}:{dur_s % 60:02d}`", inline=True)
         embed.add_field(name="Volume", value=f"`{self.get_volume()}%`", inline=True)
@@ -283,5 +283,5 @@ class LavalinkPlaybackAdapter:
         return EmbedBuilder.base(
             title=f"📜 Lavalink Queue ({len(items)} tracks)",
             description="\n".join(lines),
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )

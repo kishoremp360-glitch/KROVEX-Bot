@@ -136,7 +136,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrcreate_prefix(self, ctx: commands.Context, channel: discord.TextChannel, message_id: int, emoji: str, role: discord.Role) -> None:
         await self._execute_rrcreate(UnifiedContext.from_prefix(ctx), channel, message_id, emoji, role)
 
-    @app_commands.command(name="create", description="Create a classic reaction role on an existing message.")
+    @app_commands.command(name="rrcreate", description="Create a classic reaction role on an existing message.")
     @app_commands.describe(channel="Target channel", message_id="Message ID", emoji="Emoji to react with", role="Role to assign")
     @app_commands.default_permissions(manage_roles=True)
     async def rrcreate_slash(self, interaction: discord.Interaction, channel: discord.TextChannel, message_id: str, emoji: str, role: discord.Role) -> None:
@@ -171,7 +171,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrremove_prefix(self, ctx: commands.Context, channel: discord.TextChannel, message_id: int, emoji: str) -> None:
         await self._execute_rrremove(UnifiedContext.from_prefix(ctx), channel, message_id, emoji)
 
-    @app_commands.command(name="remove", description="Remove a reaction role mapping.")
+    @app_commands.command(name="rrremove", description="Remove a reaction role mapping.")
     @app_commands.describe(channel="Channel", message_id="Message ID", emoji="Emoji")
     @app_commands.default_permissions(manage_roles=True)
     async def rrremove_slash(self, interaction: discord.Interaction, channel: discord.TextChannel, message_id: str, emoji: str) -> None:
@@ -210,7 +210,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrbuttonpanel_prefix(self, ctx: commands.Context, channel: discord.TextChannel, title: str, *, description: str) -> None:
         await self._execute_rrbuttonpanel(UnifiedContext.from_prefix(ctx), channel, title, description)
 
-    @app_commands.command(name="buttonpanel", description="Create a new button-based role panel.")
+    @app_commands.command(name="rrbuttonpanel", description="Create a new button-based role panel.")
     @app_commands.describe(channel="Target channel", title="Panel title", description="Panel instructions")
     @app_commands.default_permissions(manage_roles=True)
     async def rrbuttonpanel_slash(self, interaction: discord.Interaction, channel: discord.TextChannel, title: str, description: str) -> None:
@@ -287,7 +287,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrbuttonadd_prefix(self, ctx: commands.Context, message_id: int, label: str, role: discord.Role, emoji: Optional[str] = None, style: str = "primary") -> None:
         await self._execute_rrbuttonadd(UnifiedContext.from_prefix(ctx), message_id, label, role, emoji, style)
 
-    @app_commands.command(name="buttonadd", description="Add a button to an existing button panel.")
+    @app_commands.command(name="rrbuttonadd", description="Add a button to an existing button panel.")
     @app_commands.describe(message_id="Panel message ID", label="Button text", role="Role to give", emoji="Optional emoji", style="primary, secondary, success, danger")
     @app_commands.default_permissions(manage_roles=True)
     async def rrbuttonadd_slash(self, interaction: discord.Interaction, message_id: str, label: str, role: discord.Role, emoji: Optional[str] = None, style: str = "primary") -> None:
@@ -321,7 +321,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrbuttonremove_prefix(self, ctx: commands.Context, message_id: int, role: discord.Role) -> None:
         await self._execute_rrbuttonremove(UnifiedContext.from_prefix(ctx), message_id, role)
 
-    @app_commands.command(name="buttonremove", description="Remove a button from a panel.")
+    @app_commands.command(name="rrbuttonremove", description="Remove a button from a panel.")
     @app_commands.describe(message_id="Panel message ID", role="Role to remove")
     @app_commands.default_permissions(manage_roles=True)
     async def rrbuttonremove_slash(self, interaction: discord.Interaction, message_id: str, role: discord.Role) -> None:
@@ -360,7 +360,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrmenucreate_prefix(self, ctx: commands.Context, channel: discord.TextChannel, title: str, *, description: str) -> None:
         await self._execute_rrmenucreate(UnifiedContext.from_prefix(ctx), channel, title, description)
 
-    @app_commands.command(name="menucreate", description="Create a dropdown menu role panel.")
+    @app_commands.command(name="rrmenucreate", description="Create a dropdown menu role panel.")
     @app_commands.describe(channel="Target channel", title="Menu title", description="Menu instructions")
     @app_commands.default_permissions(manage_roles=True)
     async def rrmenucreate_slash(self, interaction: discord.Interaction, channel: discord.TextChannel, title: str, description: str) -> None:
@@ -393,7 +393,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrmenuadd_prefix(self, ctx: commands.Context, message_id: int, label: str, role: discord.Role, description: Optional[str] = None, emoji: Optional[str] = None) -> None:
         await self._execute_rrmenuadd(UnifiedContext.from_prefix(ctx), message_id, label, role, description, emoji)
 
-    @app_commands.command(name="menuadd", description="Add an option to a dropdown role menu.")
+    @app_commands.command(name="rrmenuadd", description="Add an option to a dropdown role menu.")
     @app_commands.describe(message_id="Panel message ID", label="Option label", role="Role to assign", description="Short explanation", emoji="Optional emoji")
     @app_commands.default_permissions(manage_roles=True)
     async def rrmenuadd_slash(self, interaction: discord.Interaction, message_id: str, label: str, role: discord.Role, description: Optional[str] = None, emoji: Optional[str] = None) -> None:
@@ -414,7 +414,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrmenuremove_prefix(self, ctx: commands.Context, message_id: int, role: discord.Role) -> None:
         await self._execute_rrmenuremove(UnifiedContext.from_prefix(ctx), message_id, role)
 
-    @app_commands.command(name="menuremove", description="Remove an option from a dropdown role menu.")
+    @app_commands.command(name="rrmenuremove", description="Remove an option from a dropdown role menu.")
     @app_commands.describe(message_id="Panel message ID", role="Role to remove")
     @app_commands.default_permissions(manage_roles=True)
     async def rrmenuremove_slash(self, interaction: discord.Interaction, message_id: str, role: discord.Role) -> None:
@@ -455,7 +455,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrlist_prefix(self, ctx: commands.Context) -> None:
         await self._execute_rrlist(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="list", description="List all reaction and button role panels.")
+    @app_commands.command(name="rrlist", description="List all reaction and button role panels.")
     async def rrlist_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_rrlist(UnifiedContext.from_interaction(interaction))
 
@@ -476,7 +476,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrdelete_prefix(self, ctx: commands.Context, message_id: int) -> None:
         await self._execute_rrdelete(UnifiedContext.from_prefix(ctx), message_id)
 
-    @app_commands.command(name="delete", description="Delete a role panel.")
+    @app_commands.command(name="rrdelete", description="Delete a role panel.")
     @app_commands.describe(message_id="Panel message ID to delete")
     @app_commands.default_permissions(manage_roles=True)
     async def rrdelete_slash(self, interaction: discord.Interaction, message_id: str) -> None:
@@ -512,7 +512,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rredit_prefix(self, ctx: commands.Context, message_id: int, field: str, *, value: str) -> None:
         await self._execute_rredit(UnifiedContext.from_prefix(ctx), message_id, field, value)
 
-    @app_commands.command(name="edit", description="Edit panel title or description.")
+    @app_commands.command(name="rredit", description="Edit panel title or description.")
     @app_commands.describe(message_id="Panel message ID", field="Field to edit (title, description)", value="New text value")
     @app_commands.default_permissions(manage_roles=True)
     async def rredit_slash(self, interaction: discord.Interaction, message_id: str, field: str, value: str) -> None:
@@ -542,7 +542,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrlimit_prefix(self, ctx: commands.Context, message_id: int, max_roles: int) -> None:
         await self._execute_rrlimit(UnifiedContext.from_prefix(ctx), message_id, max_roles)
 
-    @app_commands.command(name="limit", description="Set maximum roles per user on a panel.")
+    @app_commands.command(name="rrlimit", description="Set maximum roles per user on a panel.")
     @app_commands.describe(message_id="Panel message ID", max_roles="Max roles (0 for unlimited)")
     @app_commands.default_permissions(manage_roles=True)
     async def rrlimit_slash(self, interaction: discord.Interaction, message_id: str, max_roles: int) -> None:
@@ -569,7 +569,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrexclusive_prefix(self, ctx: commands.Context, message_id: int, toggle: str) -> None:
         await self._execute_rrexclusive(UnifiedContext.from_prefix(ctx), message_id, toggle)
 
-    @app_commands.command(name="exclusive", description="Toggle mutually-exclusive mode on a panel.")
+    @app_commands.command(name="rrexclusive", description="Toggle mutually-exclusive mode on a panel.")
     @app_commands.describe(message_id="Panel message ID", toggle="enable or disable")
     @app_commands.default_permissions(manage_roles=True)
     async def rrexclusive_slash(self, interaction: discord.Interaction, message_id: str, toggle: str) -> None:
@@ -596,7 +596,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrrequiredrole_prefix(self, ctx: commands.Context, message_id: int, role: Optional[discord.Role] = None) -> None:
         await self._execute_rrrequiredrole(UnifiedContext.from_prefix(ctx), message_id, role)
 
-    @app_commands.command(name="requiredrole", description="Set prerequisite role required to use a panel.")
+    @app_commands.command(name="rrrequiredrole", description="Set prerequisite role required to use a panel.")
     @app_commands.describe(message_id="Panel message ID", role="Prerequisite role (empty to remove)")
     @app_commands.default_permissions(manage_roles=True)
     async def rrrequiredrole_slash(self, interaction: discord.Interaction, message_id: str, role: Optional[discord.Role] = None) -> None:
@@ -625,7 +625,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrrefresh_prefix(self, ctx: commands.Context, message_id: int) -> None:
         await self._execute_rrrefresh(UnifiedContext.from_prefix(ctx), message_id)
 
-    @app_commands.command(name="refresh", description="Force refresh a role panel.")
+    @app_commands.command(name="rrrefresh", description="Force refresh a role panel.")
     @app_commands.describe(message_id="Panel message ID")
     @app_commands.default_permissions(manage_roles=True)
     async def rrrefresh_slash(self, interaction: discord.Interaction, message_id: str) -> None:
@@ -663,7 +663,7 @@ class ReactionRoles(commands.GroupCog, group_name="rr", group_description="React
     async def rrlogs_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
         await self._execute_rrlogs(UnifiedContext.from_prefix(ctx), limit)
 
-    @app_commands.command(name="logs", description="View recent reaction role logs.")
+    @app_commands.command(name="rrlogs", description="View recent reaction role logs.")
     @app_commands.describe(limit="Number of entries to fetch (max 25)")
     @app_commands.default_permissions(manage_roles=True)
     async def rrlogs_slash(self, interaction: discord.Interaction, limit: int = 10) -> None:

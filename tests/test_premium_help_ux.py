@@ -96,7 +96,7 @@ async def test_main_help_dashboard_and_dynamic_counts(mock_author):
     # Brand Title and Styling
     assert "**KROVEX**" in embed.title
     assert "Premium Command Library" in embed.title
-    assert embed.color.value == 0x9D4EDD
+    assert embed.color.value == 0x2B2D31
     assert "<@111111>" in embed.description
 
     # Dynamic Counts Field

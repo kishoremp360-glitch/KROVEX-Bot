@@ -132,7 +132,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logstatus_prefix(self, ctx: commands.Context) -> None:
         await self._execute_logstatus(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="status", description="Show all configured log channels and event toggles.")
+    @app_commands.command(name="logstatus", description="Show all configured log channels and event toggles.")
     @app_commands.default_permissions(administrator=True)
     async def logstatus_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_logstatus(UnifiedContext.from_interaction(interaction))
@@ -432,7 +432,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logtoggle_prefix(self, ctx: commands.Context, event_name: str, toggle: str) -> None:
         await self._execute_logtoggle(UnifiedContext.from_prefix(ctx), event_name, toggle)
 
-    @app_commands.command(name="toggle", description="Toggle a specific logging event.")
+    @app_commands.command(name="logtoggle", description="Toggle a specific logging event.")
     @app_commands.describe(event_name="Event name (e.g. msg_delete, member_join, voice_join, status_change)", toggle="enable or disable")
     @app_commands.default_permissions(administrator=True)
     async def logtoggle_slash(self, interaction: discord.Interaction, event_name: str, toggle: str) -> None:
@@ -457,7 +457,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logignorechannel_prefix(self, ctx: commands.Context, action: str, channel: discord.TextChannel) -> None:
         await self._execute_logignorechannel(UnifiedContext.from_prefix(ctx), action, channel)
 
-    @app_commands.command(name="ignorechannel", description="Add or remove a channel from message logging.")
+    @app_commands.command(name="logignorechannel", description="Add or remove a channel from message logging.")
     @app_commands.describe(action="add or remove", channel="Channel to filter")
     @app_commands.default_permissions(administrator=True)
     async def logignorechannel_slash(self, interaction: discord.Interaction, action: str, channel: discord.TextChannel) -> None:
@@ -480,7 +480,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logignorerole_prefix(self, ctx: commands.Context, action: str, role: discord.Role) -> None:
         await self._execute_logignorerole(UnifiedContext.from_prefix(ctx), action, role)
 
-    @app_commands.command(name="ignorerole", description="Add or remove a role from being logged.")
+    @app_commands.command(name="logignorerole", description="Add or remove a role from being logged.")
     @app_commands.describe(action="add or remove", role="Role to filter")
     @app_commands.default_permissions(administrator=True)
     async def logignorerole_slash(self, interaction: discord.Interaction, action: str, role: discord.Role) -> None:
@@ -505,7 +505,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logfilter_prefix(self, ctx: commands.Context, action: str, *, keyword: str) -> None:
         await self._execute_logfilter(UnifiedContext.from_prefix(ctx), action, keyword)
 
-    @app_commands.command(name="filter", description="Add or remove keyword filter.")
+    @app_commands.command(name="logfilter", description="Add or remove keyword filter.")
     @app_commands.describe(action="add or remove", keyword="Keyword string")
     @app_commands.default_permissions(administrator=True)
     async def logfilter_slash(self, interaction: discord.Interaction, action: str, keyword: str) -> None:
@@ -536,7 +536,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def loghistory_prefix(self, ctx: commands.Context, limit: int = 15, event_type: Optional[str] = None) -> None:
         await self._execute_loghistory(UnifiedContext.from_prefix(ctx), limit, event_type)
 
-    @app_commands.command(name="history", description="Query stored audit log entries.")
+    @app_commands.command(name="loghistory", description="Query stored audit log entries.")
     @app_commands.describe(limit="Number of entries (max 25)", event_type="Optional filter (e.g. msg_delete)")
     @app_commands.default_permissions(administrator=True)
     async def loghistory_slash(self, interaction: discord.Interaction, limit: int = 15, event_type: Optional[str] = None) -> None:
@@ -554,7 +554,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logclear_prefix(self, ctx: commands.Context, event_type: Optional[str] = None) -> None:
         await self._execute_logclear(UnifiedContext.from_prefix(ctx), event_type)
 
-    @app_commands.command(name="clear", description="Clear historical audit logs.")
+    @app_commands.command(name="logclear", description="Clear historical audit logs.")
     @app_commands.describe(event_type="Optional event type to clear")
     @app_commands.default_permissions(administrator=True)
     async def logclear_slash(self, interaction: discord.Interaction, event_type: Optional[str] = None) -> None:
@@ -574,7 +574,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logmsgdelete_prefix(self, ctx: commands.Context, toggle: str) -> None:
         await self._quick_toggle(UnifiedContext.from_prefix(ctx), "msg_delete", "Message Deletions", toggle)
 
-    @app_commands.command(name="msgdelete", description="Quick toggle for message deletion logging.")
+    @app_commands.command(name="logmsgdelete", description="Quick toggle for message deletion logging.")
     @app_commands.describe(toggle="enable or disable")
     @app_commands.default_permissions(administrator=True)
     async def logmsgdelete_slash(self, interaction: discord.Interaction, toggle: str) -> None:
@@ -585,7 +585,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logmsgedit_prefix(self, ctx: commands.Context, toggle: str) -> None:
         await self._quick_toggle(UnifiedContext.from_prefix(ctx), "msg_edit", "Message Edits", toggle)
 
-    @app_commands.command(name="msgedit", description="Quick toggle for message edit logging.")
+    @app_commands.command(name="logmsgedit", description="Quick toggle for message edit logging.")
     @app_commands.describe(toggle="enable or disable")
     @app_commands.default_permissions(administrator=True)
     async def logmsgedit_slash(self, interaction: discord.Interaction, toggle: str) -> None:
@@ -596,7 +596,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logbulkdelete_prefix(self, ctx: commands.Context, toggle: str) -> None:
         await self._quick_toggle(UnifiedContext.from_prefix(ctx), "bulk_delete", "Bulk Purge", toggle)
 
-    @app_commands.command(name="bulkdelete", description="Quick toggle for bulk purge logging.")
+    @app_commands.command(name="logbulkdelete", description="Quick toggle for bulk purge logging.")
     @app_commands.describe(toggle="enable or disable")
     @app_commands.default_permissions(administrator=True)
     async def logbulkdelete_slash(self, interaction: discord.Interaction, toggle: str) -> None:
@@ -607,7 +607,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logmemberjoin_prefix(self, ctx: commands.Context, toggle: str) -> None:
         await self._quick_toggle(UnifiedContext.from_prefix(ctx), "member_join", "Member Join", toggle)
 
-    @app_commands.command(name="memberjoin", description="Quick toggle for member join logging.")
+    @app_commands.command(name="logmemberjoin", description="Quick toggle for member join logging.")
     @app_commands.describe(toggle="enable or disable")
     @app_commands.default_permissions(administrator=True)
     async def logmemberjoin_slash(self, interaction: discord.Interaction, toggle: str) -> None:
@@ -618,7 +618,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logmemberleave_prefix(self, ctx: commands.Context, toggle: str) -> None:
         await self._quick_toggle(UnifiedContext.from_prefix(ctx), "member_leave", "Member Leave", toggle)
 
-    @app_commands.command(name="memberleave", description="Quick toggle for member leave logging.")
+    @app_commands.command(name="logmemberleave", description="Quick toggle for member leave logging.")
     @app_commands.describe(toggle="enable or disable")
     @app_commands.default_permissions(administrator=True)
     async def logmemberleave_slash(self, interaction: discord.Interaction, toggle: str) -> None:
@@ -629,7 +629,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logvoice_prefix(self, ctx: commands.Context, toggle: str) -> None:
         await self._quick_toggle(UnifiedContext.from_prefix(ctx), "voice_join", "Voice Activity", toggle)
 
-    @app_commands.command(name="voice", description="Quick toggle for voice activity logging.")
+    @app_commands.command(name="logvoice", description="Quick toggle for voice activity logging.")
     @app_commands.describe(toggle="enable or disable")
     @app_commands.default_permissions(administrator=True)
     async def logvoice_slash(self, interaction: discord.Interaction, toggle: str) -> None:
@@ -640,7 +640,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logroles_prefix(self, ctx: commands.Context, toggle: str) -> None:
         await self._quick_toggle(UnifiedContext.from_prefix(ctx), "role_change", "Role Change", toggle)
 
-    @app_commands.command(name="roles", description="Quick toggle for role change logging.")
+    @app_commands.command(name="logroles", description="Quick toggle for role change logging.")
     @app_commands.describe(toggle="enable or disable")
     @app_commands.default_permissions(administrator=True)
     async def logroles_slash(self, interaction: discord.Interaction, toggle: str) -> None:
@@ -651,7 +651,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logchannels_prefix(self, ctx: commands.Context, toggle: str) -> None:
         await self._quick_toggle(UnifiedContext.from_prefix(ctx), "channel_create", "Channel Events", toggle)
 
-    @app_commands.command(name="channels", description="Quick toggle for channel event logging.")
+    @app_commands.command(name="logchannels", description="Quick toggle for channel event logging.")
     @app_commands.describe(toggle="enable or disable")
     @app_commands.default_permissions(administrator=True)
     async def logchannels_slash(self, interaction: discord.Interaction, toggle: str) -> None:
@@ -662,7 +662,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logserver_prefix(self, ctx: commands.Context, toggle: str) -> None:
         await self._quick_toggle(UnifiedContext.from_prefix(ctx), "server_update", "Server Update", toggle)
 
-    @app_commands.command(name="server", description="Quick toggle for server update logging.")
+    @app_commands.command(name="logserver", description="Quick toggle for server update logging.")
     @app_commands.describe(toggle="enable or disable")
     @app_commands.default_permissions(administrator=True)
     async def logserver_slash(self, interaction: discord.Interaction, toggle: str) -> None:
@@ -716,7 +716,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def logtest_prefix(self, ctx: commands.Context, category: str = "server") -> None:
         await self._execute_logtest(UnifiedContext.from_prefix(ctx), category)
 
-    @app_commands.command(name="test", description="Dispatch a test audit card.")
+    @app_commands.command(name="logtest", description="Dispatch a test audit card.")
     @app_commands.describe(category="Category: mod, messages, members, server, voice, status, invites")
     @app_commands.default_permissions(administrator=True)
     async def logtest_slash(self, interaction: discord.Interaction, category: str = "server") -> None:

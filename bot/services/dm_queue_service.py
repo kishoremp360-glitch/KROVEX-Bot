@@ -41,7 +41,7 @@ logger = get_logger("death_bot.services.dm_queue")
 
 WINDOW_SECONDS: float = 60.0
 MAX_SENDS_PER_WINDOW: int = 2
-BRAND_COLOR: int = 0x9D4EDD
+BRAND_COLOR: int = 0x2B2D31
 
 
 class DMQueueService(commands.Cog, name="DMQueueService"):

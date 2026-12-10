@@ -102,6 +102,28 @@ def test_semantic_aliases():
     assert KrovexEmoji.SPEED is KrovexEmoji.ROCKET
 
 
+def test_owner_animated_emoji_aliases():
+    """Verify owner-panel animated emoji aliases all resolve to animated application emojis."""
+    aliases = [
+        KrovexEmoji.ANIMATED_OVERVIEW,
+        KrovexEmoji.ANIMATED_TELEMETRY,
+        KrovexEmoji.ANIMATED_VOICE,
+        KrovexEmoji.ANIMATED_MODERATION,
+        KrovexEmoji.ANIMATED_SECURITY,
+        KrovexEmoji.ANIMATED_AUTOMOD,
+        KrovexEmoji.ANIMATED_LOGGING,
+        KrovexEmoji.ANIMATED_TICKET,
+        KrovexEmoji.ANIMATED_ECONOMY,
+        KrovexEmoji.ANIMATED_MUSIC,
+        KrovexEmoji.ANIMATED_SOUL,
+        KrovexEmoji.ANIMATED_SETTINGS,
+        KrovexEmoji.ANIMATED_DIAGNOSTICS,
+        KrovexEmoji.ANIMATED_TASKS,
+    ]
+    assert aliases
+    assert all(alias.animated for alias in aliases)
+
+
 def test_discord_formatting():
     """Verify standard Discord animated custom message formatting <a:name:id>."""
     assert KrovexEmoji.BATS.discord_format == "<a:828216bats:1571037209098850428>"

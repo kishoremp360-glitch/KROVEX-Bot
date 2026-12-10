@@ -79,7 +79,7 @@ class WelcomeService:
                             embed = EmbedBuilder.base(
                                 title=f"👋 Welcome to {guild.name}!",
                                 description=formatted_msg,
-                                color=0x9D4EDD,
+                                color=0x2B2D31,
                                 thumbnail=member.display_avatar.url,
                                 footer_text=f"Member #{guild.member_count}",
                             )
@@ -96,7 +96,7 @@ class WelcomeService:
                     dm_embed = EmbedBuilder.base(
                         title=f"Welcome to {guild.name}!",
                         description=dm_text,
-                        color=0x9D4EDD,
+                        color=0x2B2D31,
                         thumbnail=guild.icon.url if guild.icon else None,
                     )
                     queue_service = getattr(self.bot, "dm_queue_service", None)

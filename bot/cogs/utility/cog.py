@@ -42,7 +42,7 @@ class Utility(commands.Cog, name="Utility"):
         embed = EmbedBuilder.base(
             title="🏓 Pong!",
             description="Diagnostic latency measurements to Discord Gateway and API.",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         embed.add_field(name="🌐 WebSocket Gateway", value=f"`{ws_latency:.2f} ms`", inline=True)
         embed.add_field(name=f"{KrovexEmoji.LIGHTNING} REST API Latency", value=f"`{rest_latency:.2f} ms`", inline=True)
@@ -82,7 +82,7 @@ class Utility(commands.Cog, name="Utility"):
         embed = EmbedBuilder.base(
             title="⏱️ Process Uptime",
             description=f"Death Bot has been running continuously for:\n`{formatted}`",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         embed.add_field(
             name=f"{KrovexEmoji.ROCKET} Started At",
@@ -118,7 +118,7 @@ class Utility(commands.Cog, name="Utility"):
         embed = EmbedBuilder.base(
             title="🔮 Death Bot • System Specifications",
             description="Next-Generation Discord Automation & Entertainment Engine.",
-            color=0x9D4EDD,
+            color=0x2B2D31,
             thumbnail=self.bot.user.display_avatar.url if self.bot.user else None,
         )
         embed.add_field(
@@ -177,7 +177,7 @@ class Utility(commands.Cog, name="Utility"):
         embed = EmbedBuilder.base(
             title=f"{KrovexEmoji.SHIELD_CROWN} Server Information • {guild.name}",
             description=guild.description or "No server description provided.",
-            color=0x9D4EDD,
+            color=0x2B2D31,
             thumbnail=guild.icon.url if guild.icon else None,
         )
         embed.add_field(name=f"{KrovexEmoji.WHITE_CROWN} Server Owner", value=f"<@{guild.owner_id}>", inline=True)
@@ -227,7 +227,7 @@ class Utility(commands.Cog, name="Utility"):
 
         embed = EmbedBuilder.base(
             title=f"👤 User Profile • {user.name}",
-            color=user.color.value if is_member and user.color.value else 0x9D4EDD,
+            color=user.color.value if is_member and user.color.value else 0x2B2D31,
             thumbnail=user.display_avatar.url,
         )
         embed.add_field(name="Tag / Mention", value=f"{user.mention} (`{user}`)", inline=True)
@@ -267,7 +267,7 @@ class Utility(commands.Cog, name="Utility"):
         embed = EmbedBuilder.base(
             title=f"🖼️ Avatar • {user.name}",
             description=f"[Click here for Full Resolution]({avatar_url})",
-            color=0x9D4EDD,
+            color=0x2B2D31,
             image=avatar_url,
         )
         await ctx.reply(embed=embed)
@@ -296,7 +296,7 @@ class Utility(commands.Cog, name="Utility"):
         embed = EmbedBuilder.base(
             title=f"🎨 Profile Banner • {target_user.name}",
             description=f"[Click here for Full Resolution]({fetched.banner.url})",
-            color=0x9D4EDD,
+            color=0x2B2D31,
             image=fetched.banner.url,
         )
         await ctx.reply(embed=embed)
@@ -327,7 +327,7 @@ class Utility(commands.Cog, name="Utility"):
         embed = EmbedBuilder.base(
             title="🔗 Invite KROVEX",
             description=f"Empower your Discord server with advanced Music, Security, and Voice systems.\n\n[**Click here to invite KROVEX**]({url})",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         embed.add_field(
             name="Security & Permissions",
@@ -358,7 +358,7 @@ class Utility(commands.Cog, name="Utility"):
         embed = EmbedBuilder.base(
             title=f"{KrovexEmoji.MAKE_TICKET} KROVEX Technical Support",
             description="Need assistance configuring KROVEX or setting up Anti-Nuke, Music, and Voice features?\n\nJoin our official support network and visit our official website.",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         embed.add_field(name="🌐 Official Website", value=f"[KROVEX Portal]({website_url})", inline=True)
         embed.add_field(name="💬 Discord Community", value=f"[Official Support Server]({support_url})", inline=True)
@@ -388,7 +388,7 @@ class Utility(commands.Cog, name="Utility"):
 
         embed = EmbedBuilder.base(
             title=f"👥 Member Count • {guild.name}",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         embed.add_field(name="Total Members", value=f"**{total:,}**", inline=True)
         embed.add_field(name="Humans", value=f"**{humans:,}**", inline=True)
@@ -415,7 +415,7 @@ class Utility(commands.Cog, name="Utility"):
 
         embed = EmbedBuilder.base(
             title=f"🎭 Role Information • {role.name}",
-            color=role.color.value if role.color.value else 0x9D4EDD,
+            color=role.color.value if role.color.value else 0x2B2D31,
         )
         embed.add_field(name="Role Mention", value=role.mention, inline=True)
         embed.add_field(name="🆔 Role ID", value=f"`{role.id}`", inline=True)
@@ -450,7 +450,7 @@ class Utility(commands.Cog, name="Utility"):
 
         embed = EmbedBuilder.base(
             title=f"📁 Channel Information • #{target_chan.name}",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         embed.add_field(name="Channel Mention", value=target_chan.mention, inline=True)
         embed.add_field(name="🆔 Channel ID", value=f"`{target_chan.id}`", inline=True)
@@ -486,7 +486,7 @@ class Utility(commands.Cog, name="Utility"):
         """Display custom server emoji details."""
         embed = EmbedBuilder.base(
             title=f"😃 Emoji Information • {emoji.name}",
-            color=0x9D4EDD,
+            color=0x2B2D31,
             thumbnail=emoji.url,
         )
         embed.add_field(name="Name", value=f"`{emoji.name}`", inline=True)
@@ -562,7 +562,7 @@ class Utility(commands.Cog, name="Utility"):
 
         embed = EmbedBuilder.base(
             title=f"🛡️ Key Permissions • {target_member.display_name}",
-            color=0x9D4EDD,
+            color=0x2B2D31,
             thumbnail=target_member.display_avatar.url,
         )
         embed.add_field(name="Granted Privileges", value="\n".join(allowed) or "None", inline=True)

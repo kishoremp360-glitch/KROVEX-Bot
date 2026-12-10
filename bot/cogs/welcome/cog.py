@@ -67,7 +67,7 @@ class Welcome(commands.GroupCog, group_name="welcome", group_description="Welcom
     async def welcomestatus_prefix(self, ctx: commands.Context) -> None:
         await self._execute_welcomestatus(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="status", description="View current server welcome system settings.")
+    @app_commands.command(name="welcomestatus", description="View current server welcome system settings.")
     async def welcomestatus_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_welcomestatus(UnifiedContext.from_interaction(interaction))
 
@@ -109,7 +109,7 @@ class Welcome(commands.GroupCog, group_name="welcome", group_description="Welcom
     async def welcometest_prefix(self, ctx: commands.Context) -> None:
         await self._execute_welcometest(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="test", description="Simulate a welcome greeting preview to test formatting.")
+    @app_commands.command(name="welcometest", description="Simulate a welcome greeting preview to test formatting.")
     @app_commands.default_permissions(manage_guild=True)
     async def welcometest_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_welcometest(UnifiedContext.from_interaction(interaction))
@@ -131,7 +131,7 @@ class Welcome(commands.GroupCog, group_name="welcome", group_description="Welcom
     async def welcomesetup_prefix(self, ctx: commands.Context, channel: discord.TextChannel) -> None:
         await self._execute_welcomesetup(UnifiedContext.from_prefix(ctx), channel)
 
-    @app_commands.command(name="setup", description="Configure welcome announcement channel.")
+    @app_commands.command(name="welcomesetup", description="Configure welcome announcement channel.")
     @app_commands.describe(channel="Text channel for welcome cards")
     @app_commands.default_permissions(manage_guild=True)
     async def welcomesetup_slash(self, interaction: discord.Interaction, channel: discord.TextChannel) -> None:
@@ -154,7 +154,7 @@ class Welcome(commands.GroupCog, group_name="welcome", group_description="Welcom
     async def welcomemessage_prefix(self, ctx: commands.Context, *, template: str) -> None:
         await self._execute_welcomemessage(UnifiedContext.from_prefix(ctx), template)
 
-    @app_commands.command(name="message", description="Set custom message template for welcomes.")
+    @app_commands.command(name="welcomemessage", description="Set custom message template for welcomes.")
     @app_commands.describe(template="Template text with placeholders {user}, {server}, {member_count}")
     @app_commands.default_permissions(manage_guild=True)
     async def welcomemessage_slash(self, interaction: discord.Interaction, template: str) -> None:
@@ -179,7 +179,7 @@ class Welcome(commands.GroupCog, group_name="welcome", group_description="Welcom
     async def welcomeembed_prefix(self, ctx: commands.Context, toggle: str) -> None:
         await self._execute_welcomeembed(UnifiedContext.from_prefix(ctx), toggle)
 
-    @app_commands.command(name="embed", description="Toggle embed styling for welcome greetings.")
+    @app_commands.command(name="welcomeembed", description="Toggle embed styling for welcome greetings.")
     @app_commands.describe(toggle="enable or disable")
     @app_commands.default_permissions(manage_guild=True)
     async def welcomeembed_slash(self, interaction: discord.Interaction, toggle: str) -> None:
@@ -208,7 +208,7 @@ class Welcome(commands.GroupCog, group_name="welcome", group_description="Welcom
     async def welcomecolor_prefix(self, ctx: commands.Context, hex_color: str) -> None:
         await self._execute_welcomecolor(UnifiedContext.from_prefix(ctx), hex_color)
 
-    @app_commands.command(name="color", description="Set accent color for welcome embeds.")
+    @app_commands.command(name="welcomecolor", description="Set accent color for welcome embeds.")
     @app_commands.describe(hex_color="Hex code (e.g. #9D4EDD)")
     @app_commands.default_permissions(manage_guild=True)
     async def welcomecolor_slash(self, interaction: discord.Interaction, hex_color: str) -> None:
@@ -235,7 +235,7 @@ class Welcome(commands.GroupCog, group_name="welcome", group_description="Welcom
     async def welcomeimage_prefix(self, ctx: commands.Context, url: Optional[str] = None) -> None:
         await self._execute_welcomeimage(UnifiedContext.from_prefix(ctx), url)
 
-    @app_commands.command(name="image", description="Set or remove custom welcome banner image.")
+    @app_commands.command(name="welcomeimage", description="Set or remove custom welcome banner image.")
     @app_commands.describe(url="Image URL (or 'none' to remove)")
     @app_commands.default_permissions(manage_guild=True)
     async def welcomeimage_slash(self, interaction: discord.Interaction, url: Optional[str] = None) -> None:
@@ -267,7 +267,7 @@ class Welcome(commands.GroupCog, group_name="welcome", group_description="Welcom
     async def welcomedm_prefix(self, ctx: commands.Context, toggle: str, *, template: Optional[str] = None) -> None:
         await self._execute_welcomedm(UnifiedContext.from_prefix(ctx), toggle, template)
 
-    @app_commands.command(name="dm", description="Configure direct message greeting.")
+    @app_commands.command(name="welcomedm", description="Configure direct message greeting.")
     @app_commands.describe(toggle="enable or disable", template="Optional custom DM text")
     @app_commands.default_permissions(manage_guild=True)
     async def welcomedm_slash(self, interaction: discord.Interaction, toggle: str, template: Optional[str] = None) -> None:
@@ -315,7 +315,7 @@ class Welcome(commands.GroupCog, group_name="welcome", group_description="Welcom
     async def welcomeautorole_prefix(self, ctx: commands.Context, action: str, role: discord.Role) -> None:
         await self._execute_welcomeautorole(UnifiedContext.from_prefix(ctx), action, role)
 
-    @app_commands.command(name="autorole", description="Add or remove automatic onboarding role.")
+    @app_commands.command(name="welcomeautorole", description="Add or remove automatic onboarding role.")
     @app_commands.describe(action="add or remove", role="Target role")
     @app_commands.default_permissions(manage_roles=True)
     async def welcomeautorole_slash(self, interaction: discord.Interaction, action: str, role: discord.Role) -> None:
@@ -439,7 +439,7 @@ class Welcome(commands.GroupCog, group_name="welcome", group_description="Welcom
     async def welcomereset_prefix(self, ctx: commands.Context) -> None:
         await self._execute_welcomereset(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="reset", description="Reset all welcome and goodbye settings.")
+    @app_commands.command(name="welcomereset", description="Reset all welcome and goodbye settings.")
     @app_commands.default_permissions(manage_guild=True)
     async def welcomereset_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_welcomereset(UnifiedContext.from_interaction(interaction))

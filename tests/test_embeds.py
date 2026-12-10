@@ -12,6 +12,7 @@ from bot.utils.embeds import (
     EMOJI_SUCCESS,
     EMOJI_WARNING,
     EmbedBuilder,
+    animate_text,
 )
 from bot.utils.emojis import KrovexEmoji
 
@@ -78,4 +79,12 @@ def test_music_embed():
     assert (EMOJI_MUSIC in embed.title) or (KrovexEmoji.MUSIC.discord_format in embed.title)
     assert embed.color.value == COLOR_PRIMARY
     assert embed.thumbnail.url == "https://example.com/cover.png"
+
+
+def test_automatic_animated_text_icons():
+    """Unicode status glyphs are converted to registered animated application emojis."""
+    animated = animate_text("✅ Success  ⚠️ Warning  ❌ Failed")
+    assert KrovexEmoji.CORRECT.discord_format in animated
+    assert KrovexEmoji.WARNING.discord_format in animated
+    assert KrovexEmoji.FAILED.discord_format in animated
 

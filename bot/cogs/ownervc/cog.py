@@ -208,7 +208,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
         uctx = UnifiedContext.from_prefix(ctx)
         await self._execute_vckick(uctx, member, reason)
 
-    @app_commands.command(name="kick", description="Kick a member from their voice channel.")
+    @app_commands.command(name="vckick", description="Kick a member from their voice channel.")
     @app_commands.describe(member="The member to kick", reason="Reason for the kick")
     async def vckick_slash(self, interaction: discord.Interaction, member: discord.Member, reason: str = "No reason provided") -> None:
         uctx = UnifiedContext.from_interaction(interaction)
@@ -257,7 +257,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcban_prefix(self, ctx: commands.Context, member: discord.Member, *, reason: str = "No reason provided") -> None:
         await self._execute_vcban(UnifiedContext.from_prefix(ctx), member, reason)
 
-    @app_commands.command(name="ban", description="Ban a member from their current voice channel.")
+    @app_commands.command(name="vcban", description="Ban a member from their current voice channel.")
     @app_commands.describe(member="Member to ban", reason="Reason")
     async def vcban_slash(self, interaction: discord.Interaction, member: discord.Member, reason: str = "No reason provided") -> None:
         await self._execute_vcban(UnifiedContext.from_interaction(interaction), member, reason)
@@ -324,7 +324,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcunban_prefix(self, ctx: commands.Context, member: discord.Member, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcunban(UnifiedContext.from_prefix(ctx), member, channel)
 
-    @app_commands.command(name="unban", description="Remove a voice channel ban from a member.")
+    @app_commands.command(name="vcunban", description="Remove a voice channel ban from a member.")
     @app_commands.describe(member="Member to unban", channel="Specific VC (or leave blank for all)")
     async def vcunban_slash(self, interaction: discord.Interaction, member: discord.Member, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcunban(UnifiedContext.from_interaction(interaction), member, channel)
@@ -369,7 +369,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vckickall_prefix(self, ctx: commands.Context, *, reason: str = "No reason provided") -> None:
         await self._execute_vckickall(UnifiedContext.from_prefix(ctx), reason)
 
-    @app_commands.command(name="kickall", description="Kick all members from your current voice channel.")
+    @app_commands.command(name="vckickall", description="Kick all members from your current voice channel.")
     @app_commands.describe(reason="Reason for the mass kick")
     async def vckickall_slash(self, interaction: discord.Interaction, reason: str = "No reason provided") -> None:
         await self._execute_vckickall(UnifiedContext.from_interaction(interaction), reason)
@@ -416,7 +416,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcbanall_prefix(self, ctx: commands.Context, *, reason: str = "No reason provided") -> None:
         await self._execute_vcbanall(UnifiedContext.from_prefix(ctx), reason)
 
-    @app_commands.command(name="banall", description="Ban all current members in your voice channel.")
+    @app_commands.command(name="vcbanall", description="Ban all current members in your voice channel.")
     @app_commands.describe(reason="Reason for the mass ban")
     async def vcbanall_slash(self, interaction: discord.Interaction, reason: str = "No reason provided") -> None:
         await self._execute_vcbanall(UnifiedContext.from_interaction(interaction), reason)
@@ -455,7 +455,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcunbanall_prefix(self, ctx: commands.Context, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcunbanall(UnifiedContext.from_prefix(ctx), channel)
 
-    @app_commands.command(name="unbanall", description="Remove all VC bans from a voice channel.")
+    @app_commands.command(name="vcunbanall", description="Remove all VC bans from a voice channel.")
     @app_commands.describe(channel="Voice channel to clear bans from (defaults to yours)")
     async def vcunbanall_slash(self, interaction: discord.Interaction, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcunbanall(UnifiedContext.from_interaction(interaction), channel)
@@ -493,7 +493,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcmute_prefix(self, ctx: commands.Context, member: discord.Member, *, reason: str = "No reason provided") -> None:
         await self._execute_vcmute(UnifiedContext.from_prefix(ctx), member, reason)
 
-    @app_commands.command(name="mute", description="Server-mute a member in voice.")
+    @app_commands.command(name="vcmute", description="Server-mute a member in voice.")
     @app_commands.describe(member="Member to mute", reason="Reason")
     async def vcmute_slash(self, interaction: discord.Interaction, member: discord.Member, reason: str = "No reason provided") -> None:
         await self._execute_vcmute(UnifiedContext.from_interaction(interaction), member, reason)
@@ -527,7 +527,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcunmute_prefix(self, ctx: commands.Context, member: discord.Member) -> None:
         await self._execute_vcunmute(UnifiedContext.from_prefix(ctx), member)
 
-    @app_commands.command(name="unmute", description="Remove server-mute from a voice member.")
+    @app_commands.command(name="vcunmute", description="Remove server-mute from a voice member.")
     @app_commands.describe(member="Member to unmute")
     async def vcunmute_slash(self, interaction: discord.Interaction, member: discord.Member) -> None:
         await self._execute_vcunmute(UnifiedContext.from_interaction(interaction), member)
@@ -571,7 +571,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcmuteall_prefix(self, ctx: commands.Context) -> None:
         await self._execute_vcmuteall(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="muteall", description="Server-mute all members in your voice channel.")
+    @app_commands.command(name="vcmuteall", description="Server-mute all members in your voice channel.")
     async def vcmuteall_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_vcmuteall(UnifiedContext.from_interaction(interaction))
 
@@ -607,7 +607,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcunmuteall_prefix(self, ctx: commands.Context) -> None:
         await self._execute_vcunmuteall(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="unmuteall", description="Unmute all members in your voice channel.")
+    @app_commands.command(name="vcunmuteall", description="Unmute all members in your voice channel.")
     async def vcunmuteall_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_vcunmuteall(UnifiedContext.from_interaction(interaction))
 
@@ -644,7 +644,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcdeafen_prefix(self, ctx: commands.Context, member: discord.Member, *, reason: str = "No reason provided") -> None:
         await self._execute_vcdeafen(UnifiedContext.from_prefix(ctx), member, reason)
 
-    @app_commands.command(name="deafen", description="Server-deafen a member in voice.")
+    @app_commands.command(name="vcdeafen", description="Server-deafen a member in voice.")
     @app_commands.describe(member="Member to deafen", reason="Reason")
     async def vcdeafen_slash(self, interaction: discord.Interaction, member: discord.Member, reason: str = "No reason provided") -> None:
         await self._execute_vcdeafen(UnifiedContext.from_interaction(interaction), member, reason)
@@ -678,7 +678,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcundeafen_prefix(self, ctx: commands.Context, member: discord.Member) -> None:
         await self._execute_vcundeafen(UnifiedContext.from_prefix(ctx), member)
 
-    @app_commands.command(name="undeafen", description="Remove server-deafen from a voice member.")
+    @app_commands.command(name="vcundeafen", description="Remove server-deafen from a voice member.")
     @app_commands.describe(member="Member to undeafen")
     async def vcundeafen_slash(self, interaction: discord.Interaction, member: discord.Member) -> None:
         await self._execute_vcundeafen(UnifiedContext.from_interaction(interaction), member)
@@ -718,7 +718,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcdeafenall_prefix(self, ctx: commands.Context) -> None:
         await self._execute_vcdeafenall(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="deafenall", description="Server-deafen all members in your voice channel.")
+    @app_commands.command(name="vcdeafenall", description="Server-deafen all members in your voice channel.")
     async def vcdeafenall_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_vcdeafenall(UnifiedContext.from_interaction(interaction))
 
@@ -754,7 +754,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcundeafenall_prefix(self, ctx: commands.Context) -> None:
         await self._execute_vcundeafenall(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="undeafenall", description="Undeafen all members in your voice channel.")
+    @app_commands.command(name="vcundeafenall", description="Undeafen all members in your voice channel.")
     async def vcundeafenall_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_vcundeafenall(UnifiedContext.from_interaction(interaction))
 
@@ -788,7 +788,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vclock_prefix(self, ctx: commands.Context, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vclock(UnifiedContext.from_prefix(ctx), channel)
 
-    @app_commands.command(name="lock", description="Lock a voice channel (deny @everyone connect).")
+    @app_commands.command(name="vclock", description="Lock a voice channel (deny @everyone connect).")
     @app_commands.describe(channel="Voice channel to lock (defaults to yours)")
     async def vclock_slash(self, interaction: discord.Interaction, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vclock(UnifiedContext.from_interaction(interaction), channel)
@@ -829,7 +829,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcunlock_prefix(self, ctx: commands.Context, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcunlock(UnifiedContext.from_prefix(ctx), channel)
 
-    @app_commands.command(name="unlock", description="Unlock a voice channel.")
+    @app_commands.command(name="vcunlock", description="Unlock a voice channel.")
     @app_commands.describe(channel="Voice channel to unlock (defaults to yours)")
     async def vcunlock_slash(self, interaction: discord.Interaction, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcunlock(UnifiedContext.from_interaction(interaction), channel)
@@ -864,7 +864,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vchide_prefix(self, ctx: commands.Context, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vchide(UnifiedContext.from_prefix(ctx), channel)
 
-    @app_commands.command(name="hide", description="Hide a voice channel from @everyone.")
+    @app_commands.command(name="vchide", description="Hide a voice channel from @everyone.")
     @app_commands.describe(channel="Voice channel to hide (defaults to yours)")
     async def vchide_slash(self, interaction: discord.Interaction, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vchide(UnifiedContext.from_interaction(interaction), channel)
@@ -905,7 +905,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcshow_prefix(self, ctx: commands.Context, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcshow(UnifiedContext.from_prefix(ctx), channel)
 
-    @app_commands.command(name="show", description="Make a hidden voice channel visible to @everyone.")
+    @app_commands.command(name="vcshow", description="Make a hidden voice channel visible to @everyone.")
     @app_commands.describe(channel="Voice channel to show (defaults to yours)")
     async def vcshow_slash(self, interaction: discord.Interaction, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcshow(UnifiedContext.from_interaction(interaction), channel)
@@ -943,7 +943,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vclimit_prefix(self, ctx: commands.Context, limit: int, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vclimit(UnifiedContext.from_prefix(ctx), limit, channel)
 
-    @app_commands.command(name="limit", description="Set the user limit for a voice channel.")
+    @app_commands.command(name="vclimit", description="Set the user limit for a voice channel.")
     @app_commands.describe(limit="0 = unlimited, 1-99 for a cap", channel="Target VC (defaults to yours)")
     async def vclimit_slash(self, interaction: discord.Interaction, limit: int, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vclimit(UnifiedContext.from_interaction(interaction), limit, channel)
@@ -980,7 +980,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcbitrate_prefix(self, ctx: commands.Context, bitrate: int, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcbitrate(UnifiedContext.from_prefix(ctx), bitrate, channel)
 
-    @app_commands.command(name="bitrate", description="Set voice channel bitrate in kbps.")
+    @app_commands.command(name="vcbitrate", description="Set voice channel bitrate in kbps.")
     @app_commands.describe(bitrate="Bitrate in kbps (8-384, server boost tier limits apply)", channel="Target VC (defaults to yours)")
     async def vcbitrate_slash(self, interaction: discord.Interaction, bitrate: int, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcbitrate(UnifiedContext.from_interaction(interaction), bitrate, channel)
@@ -1041,7 +1041,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcregion_prefix(self, ctx: commands.Context, region: Optional[str] = None, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcregion(UnifiedContext.from_prefix(ctx), region, channel)
 
-    @app_commands.command(name="region", description="Set or view the RTC region for a voice channel.")
+    @app_commands.command(name="vcregion", description="Set or view the RTC region for a voice channel.")
     @app_commands.describe(region="Region name (or 'automatic'), omit to view current", channel="Target VC (defaults to yours)")
     async def vcregion_slash(self, interaction: discord.Interaction, region: Optional[str] = None, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcregion(UnifiedContext.from_interaction(interaction), region, channel)
@@ -1087,7 +1087,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcdrag_prefix(self, ctx: commands.Context, member: discord.Member, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcdrag(UnifiedContext.from_prefix(ctx), member, channel)
 
-    @app_commands.command(name="drag", description="Move a member into your voice channel (or a specified one).")
+    @app_commands.command(name="vcdrag", description="Move a member into your voice channel (or a specified one).")
     @app_commands.describe(member="Member to drag", channel="Destination VC (defaults to yours)")
     async def vcdrag_slash(self, interaction: discord.Interaction, member: discord.Member, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcdrag(UnifiedContext.from_interaction(interaction), member, channel)
@@ -1127,7 +1127,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcmoveall_prefix(self, ctx: commands.Context, destination: discord.VoiceChannel) -> None:
         await self._execute_vcmoveall(UnifiedContext.from_prefix(ctx), destination)
 
-    @app_commands.command(name="moveall", description="Move all members from your VC to a destination channel.")
+    @app_commands.command(name="vcmoveall", description="Move all members from your VC to a destination channel.")
     @app_commands.describe(destination="Destination voice channel")
     async def vcmoveall_slash(self, interaction: discord.Interaction, destination: discord.VoiceChannel) -> None:
         await self._execute_vcmoveall(UnifiedContext.from_interaction(interaction), destination)
@@ -1193,7 +1193,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcinfo_prefix(self, ctx: commands.Context, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcinfo(UnifiedContext.from_prefix(ctx), channel)
 
-    @app_commands.command(name="info", description="Show detailed info about a voice channel.")
+    @app_commands.command(name="vcinfo", description="Show detailed info about a voice channel.")
     @app_commands.describe(channel="Voice channel to inspect (defaults to yours)")
     async def vcinfo_slash(self, interaction: discord.Interaction, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_vcinfo(UnifiedContext.from_interaction(interaction), channel)
@@ -1265,7 +1265,7 @@ class OwnerVC(commands.GroupCog, group_name="vc", group_description="Voice chann
     async def vcstats_prefix(self, ctx: commands.Context, member: Optional[discord.Member] = None) -> None:
         await self._execute_vcstats(UnifiedContext.from_prefix(ctx), member)
 
-    @app_commands.command(name="stats", description="View voice channel stats for a member (or yourself).")
+    @app_commands.command(name="vcstats", description="View voice channel stats for a member (or yourself).")
     @app_commands.describe(member="Member to check (defaults to yourself)")
     async def vcstats_slash(self, interaction: discord.Interaction, member: Optional[discord.Member] = None) -> None:
         await self._execute_vcstats(UnifiedContext.from_interaction(interaction), member)

@@ -37,7 +37,7 @@ class Voice(commands.Cog, name="Voice System"):
         embed = EmbedBuilder.base(
             title=f"🎙️ Voice Activity • {ctx.guild.name}",
             description=f"Total Connected Members: **{total_connected}**",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
 
         if channels_summary:
@@ -82,7 +82,7 @@ class Voice(commands.Cog, name="Voice System"):
         embed = EmbedBuilder.base(
             title=f"⏱️ Voice Time Tracker",
             description=f"Recorded voice activity for **{member.display_name}** in **{ctx.guild.name}**:",
-            color=0x9D4EDD,
+            color=0x2B2D31,
             thumbnail=member.display_avatar.url,
         )
         embed.add_field(
@@ -207,7 +207,7 @@ class Voice(commands.Cog, name="Voice System"):
         embed = EmbedBuilder.base(
             title="👑 Channel Ownership Directory",
             description=f"The current registered owner of {vc.mention} is {owner_name}.",
-            color=0x9D4EDD,
+            color=0x2B2D31,
         )
         await ctx.reply(embed=embed)
 

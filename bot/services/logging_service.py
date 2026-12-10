@@ -629,7 +629,7 @@ class LoggingService(commands.Cog):
         embed = discord.Embed(
             title="Role updated",
             description=f"**Role:** {after.mention}\n" + "\n".join(changes),
-            color=0x5865F2,
+            color=0x2B2D31,
             timestamp=datetime.now(timezone.utc),
         )
         embed.set_footer(text=f"Role ID: {after.id}")

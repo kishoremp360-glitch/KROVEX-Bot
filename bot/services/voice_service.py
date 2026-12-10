@@ -359,7 +359,7 @@ class VoiceService:
         embed = EmbedBuilder.base(
             title=f"🎙️ Live Voice Status • {guild.name}",
             description=f"Currently **{total_voice_members}** member(s) connected to voice channels.",
-            color=0x9D4EDD,
+            color=0x2B2D31,
             footer_text="Death Bot Voice Tracker • Auto-refreshed",
         )
 

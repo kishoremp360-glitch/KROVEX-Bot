@@ -145,7 +145,7 @@ async def test_all_88_new_slash_paths_registered():
         assert hasattr(group, "commands"), f"/{group_name} is not a Group"
 
         sub_map = {s.name: s for s in group.commands}
-        for new_name, old_name in pairs:
+        for old_name, new_name in pairs:
             assert new_name in sub_map, f"New path /{group_name} {new_name} is missing from /{group_name}"
             # Check description is non-empty
             cmd = sub_map[new_name]
@@ -164,7 +164,7 @@ async def test_all_88_old_redundant_paths_absent():
     for group_name, pairs in RENAMED_MAPPINGS.items():
         group = root_map[group_name]
         sub_map = {s.name: s for s in group.commands}
-        for new_name, old_name in pairs:
+        for old_name, new_name in pairs:
             # Skip cases where new_name equals old_name (none in this list)
             if new_name != old_name:
                 assert old_name not in sub_map, f"Old redundant path /{group_name} {old_name} is still present!"
@@ -200,19 +200,19 @@ async def test_permission_preservation_on_renamed_commands():
 
     # /security whitelist requires administrator
     sec_group = root_map["security"]
-    sec_whitelist = next(c for c in sec_group.commands if c.name == "whitelist")
+    sec_whitelist = next(c for c in sec_group.commands if c.name == "securitywhitelist")
     assert sec_whitelist.default_permissions is not None
     assert sec_whitelist.default_permissions.administrator is True
 
     # /welcome test requires manage_guild
     welcome_group = root_map["welcome"]
-    welcome_test = next(c for c in welcome_group.commands if c.name == "test")
+    welcome_test = next(c for c in welcome_group.commands if c.name == "welcometest")
     assert welcome_test.default_permissions is not None
     assert welcome_test.default_permissions.manage_guild is True
 
     # /rr create requires manage_roles
     rr_group = root_map["rr"]
-    rr_create = next(c for c in rr_group.commands if c.name == "create")
+    rr_create = next(c for c in rr_group.commands if c.name == "rrcreate")
     assert rr_create.default_permissions is not None
     assert rr_create.default_permissions.manage_roles is True
 

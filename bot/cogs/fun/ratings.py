@@ -384,6 +384,7 @@ def _register_rate_subcommands() -> None:
 
     for mtype, desc in meter_actions:
         metric_key = action_to_metric.get(mtype, mtype)
+        slash_name = "simprate" if mtype == "simp" else "brainrate" if mtype == "brain" else mtype
 
         def make_cmd(cmd_name: str, description: str, key: str):
             @app_commands.command(name=cmd_name, description=description)
@@ -393,7 +394,7 @@ def _register_rate_subcommands() -> None:
                 await cog._execute_meter(UnifiedContext.from_interaction(interaction), key, member)
             return cmd
 
-        rate_group.add_command(make_cmd(mtype, desc, metric_key))
+        rate_group.add_command(make_cmd(slash_name, desc, metric_key))
 
     # Add iq subcommand
     @app_commands.command(name="iq", description="Calculate playful Big Brain / IQ score (fictional)")

@@ -93,6 +93,33 @@ EMOJI_YAE_HEART = KrovexEmoji.YAE_HEART.discord_format
 EMOJI_RAINBOW_STAR = KrovexEmoji.RAINBOW_STAR.discord_format
 
 
+def animate_text(text: Optional[str]) -> Optional[str]:
+    """Replace common Unicode glyphs with registered animated application emojis."""
+    if text is None:
+        return None
+    replacements = {
+        "✅": EMOJI_SUCCESS,
+        "❌": EMOJI_ERROR,
+        "⚠️": EMOJI_WARNING,
+        "⚡": EMOJI_LIGHTNING,
+        "✨": EMOJI_SPARKLES,
+        "💎": EMOJI_CRYSTALS,
+        "🎉": EMOJI_TADA,
+        "🛡️": KrovexEmoji.SECURITY.discord_format,
+        "🔊": KrovexEmoji.BLUE.discord_format,
+        "🎙️": KrovexEmoji.BLUE_BUTTERFLIES.discord_format,
+        "🎵": KrovexEmoji.BLUE.discord_format,
+        "📊": KrovexEmoji.BLUE.discord_format,
+        "📈": EMOJI_PINK_STARS,
+        "🛑": EMOJI_ANIMATED_CROSS,
+        "🔄": EMOJI_LIGHTNING,
+    }
+    stylized = text
+    for unicode_glyph, animated_glyph in replacements.items():
+        stylized = stylized.replace(unicode_glyph, animated_glyph)
+    return stylized
+
+
 class EmbedBuilder:
     """Builder class for constructing standard, visually consistent embeds."""
 
@@ -104,12 +131,12 @@ class EmbedBuilder:
     ) -> discord.Embed:
         """Build the Discord-native graphite dashboard style shown in the reference."""
         embed = discord.Embed(
-            title=title,
-            description=description,
+            title=animate_text(title),
+            description=animate_text(description),
             color=COLOR_DARK,
         )
         if footer_text:
-            embed.set_footer(text=footer_text)
+            embed.set_footer(text=animate_text(footer_text) or "")
         return embed
 
     @staticmethod
@@ -131,14 +158,14 @@ class EmbedBuilder:
         should_show_timestamp = timestamp and EMBED_TIMESTAMP
 
         embed = discord.Embed(
-            title=title,
-            description=description,
+            title=animate_text(title),
+            description=animate_text(description),
             color=color,
             timestamp=datetime.now(timezone.utc) if should_show_timestamp else None,
         )
 
         if author_name:
-            embed.set_author(name=author_name, icon_url=author_icon_url)
+            embed.set_author(name=animate_text(author_name) or author_name, icon_url=author_icon_url)
 
         if thumbnail:
             embed.set_thumbnail(url=thumbnail)
@@ -147,7 +174,7 @@ class EmbedBuilder:
             embed.set_image(url=image)
 
         if should_show_footer:
-            embed.set_footer(text=actual_footer, icon_url=footer_icon_url)
+            embed.set_footer(text=animate_text(actual_footer) or actual_footer, icon_url=footer_icon_url)
 
         return embed
 

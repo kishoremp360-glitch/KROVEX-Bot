@@ -166,7 +166,7 @@ async def test_voice_centre_view_initialization_and_eight_sections():
     assert view.active_channel == guild.voice_channels[0]
 
     embed, _ = await view.render()
-    assert embed.color.value == 0x9D4EDD  # Neon purple
+    assert embed.color.value == 0x2B2D31
     assert "Voice Control" in embed.title
 
     # Check master select dropdown has all 8 sections

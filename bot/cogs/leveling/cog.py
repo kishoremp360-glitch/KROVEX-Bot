@@ -11,7 +11,7 @@ from discord.ext import commands, tasks
 
 from bot.cogs.leveling.card import render_rank_card
 from bot.core.context import UnifiedContext
-from bot.utils.embeds import EmbedBuilder
+from bot.utils.embeds import COLOR_DARK, EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
 
@@ -269,7 +269,7 @@ class LevelingCog(commands.GroupCog, group_name="level"):
         rows = await self.bot.level_repo.get_voice_leaderboard(ctx.guild.id, limit=10)
         embed = EmbedBuilder.base(
             title=f"🎙️ Voice Activity Leaderboard • {ctx.guild.name}",
-            color=0x5865F2,
+            color=COLOR_DARK,
         )
         if not rows:
             embed.description = "*No members have logged voice channel time in this server yet.*"

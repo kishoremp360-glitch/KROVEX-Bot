@@ -52,7 +52,7 @@ if TYPE_CHECKING:
 logger = get_logger("death_bot.cogs.vault")
 
 # Visual Identity - Black + Purple Sovereign Theme
-COLOR_VAULT = 0x9D4EDD
+COLOR_VAULT = 0x2B2D31
 COLOR_SUCCESS = 0x00F5A0
 COLOR_ERROR = 0xFF3366
 COLOR_SECURITY = 0x7B2CBF

@@ -692,7 +692,7 @@ class GuildAudioPlayer:
 
         embed = EmbedBuilder.base(
             title=f"{state_badge} • {track.title}",
-            color=0x9D4EDD,
+            color=0x2B2D31,
             thumbnail=track.thumbnail,
             footer_text=f"Requested by {track.requester_name} • KROVEX Engine",
         )
@@ -731,7 +731,7 @@ class GuildAudioPlayer:
         embed = EmbedBuilder.base(
             title=f"📜 Playback Queue • {total_tracks} Tracks",
             description=f"Currently Playing: **{self.current_track.title if self.current_track else 'None'}**",
-            color=0x9D4EDD,
+            color=0x2B2D31,
             footer_text=f"Page {current_page} of {total_pages} • KROVEX Music",
         )
 
