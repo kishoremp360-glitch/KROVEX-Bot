@@ -27,6 +27,7 @@ from __future__ import annotations
 import socket
 import time
 from unittest.mock import AsyncMock, MagicMock
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from aiohttp import web
@@ -40,6 +41,7 @@ from bot.dashboard.oauth import (
     has_manage_guild_permission,
 )
 from bot.dashboard.server import (
+    OAUTH_STATE_COOKIE_NAME,
     SESSION_COOKIE_NAME,
     DashboardServer,
     require_auth,
@@ -143,38 +145,54 @@ def test_04_replayed_state_rejection():
     assert second_attempt is None
 
 
+def test_oauth_state_cookie_rejects_tampering_and_mismatched_state(mock_bot):
+    server = DashboardServer(bot=mock_bot, host="127.0.0.1", port=0)
+    state_cookie = server._encode_oauth_state(
+        "expected-state", "pkce-verifier", "/dashboard"
+    )
+
+    assert server._decode_oauth_state(state_cookie, "different-state") is None
+    tampered_cookie = state_cookie[:-1] + ("A" if state_cookie[-1] != "A" else "B")
+    assert server._decode_oauth_state(tampered_cookie, "expected-state") is None
+
+
 # =============================================================================
 # 5. AUTHORIZATION CALLBACK
 # =============================================================================
 
 @pytest.mark.asyncio
 async def test_05_authorization_callback(mock_bot):
-    """Test 5: Verify authorization callback exchanges code and issues session redirect."""
+    """OAuth state remains valid when callback reaches another server instance."""
     server = DashboardServer(bot=mock_bot, host="127.0.0.1", port=0)
-    app = server.app
-
-    state = server.session_manager.create_oauth_state(
-        code_verifier="test_pkce_verifier", redirect_after="/dashboard"
-    )
-    server.oauth_client.exchange_code = AsyncMock(
+    callback_server = DashboardServer(bot=mock_bot, host="127.0.0.1", port=0)
+    callback_server.oauth_client.exchange_code = AsyncMock(
         return_value={"access_token": "valid_token_xyz", "expires_in": 3600}
     )
-    server.oauth_client.fetch_user_profile = AsyncMock(
+    callback_server.oauth_client.fetch_user_profile = AsyncMock(
         return_value={"id": "555666777", "username": "DiscordMaster", "avatar": "hash_123"}
     )
 
-    client = TestClient(TestServer(app))
-    await client.start_server()
+    login_client = TestClient(TestServer(server.app))
+    callback_client = TestClient(TestServer(callback_server.app))
+    await login_client.start_server()
+    await callback_client.start_server()
     try:
-        resp = await client.get(
+        login_resp = await login_client.get("/login", allow_redirects=False)
+        assert login_resp.status == 302
+        state = parse_qs(urlsplit(login_resp.headers["Location"]).query)["state"][0]
+        state_cookie = login_resp.cookies[OAUTH_STATE_COOKIE_NAME].value
+        resp = await callback_client.get(
             f"/callback?code=mock_discord_code&state={state}",
+            headers={"Cookie": f"{OAUTH_STATE_COOKIE_NAME}={state_cookie}"},
             allow_redirects=False,
         )
         assert resp.status == 302
         assert resp.headers["Location"] == "/dashboard"
         assert SESSION_COOKIE_NAME in resp.cookies
+        assert OAUTH_STATE_COOKIE_NAME in resp.cookies
     finally:
-        await client.close()
+        await login_client.close()
+        await callback_client.close()
 
 
 # =============================================================================
@@ -187,19 +205,18 @@ async def test_06_invalid_authorization_code_handling(mock_bot):
     server = DashboardServer(bot=mock_bot, host="127.0.0.1", port=0)
     app = server.app
 
-    state = server.session_manager.create_oauth_state(code_verifier="verifier")
     server.oauth_client.exchange_code = AsyncMock(return_value=None)  # Discord rejected code
 
     client = TestClient(TestServer(app))
     await client.start_server()
     try:
-        resp = await client.get(
-            f"/callback?code=bad_code&state={state}",
-            allow_redirects=False,
-        )
+        login_resp = await client.get("/login", allow_redirects=False)
+        state = parse_qs(urlsplit(login_resp.headers["Location"]).query)["state"][0]
+        resp = await client.get(f"/callback?code=bad_code&state={state}", allow_redirects=False)
         assert resp.status == 400
         data = await resp.json()
         assert data["error"] == "TokenExchangeFailed"
+        assert "DASHBOARD_REDIRECT_URI" in data["message"]
     finally:
         await client.close()
 
@@ -355,7 +372,6 @@ async def test_10_cookie_security_attributes(mock_bot):
     server = DashboardServer(bot=mock_bot, host="127.0.0.1", port=0)
     app = server.app
 
-    state = server.session_manager.create_oauth_state(code_verifier="test_verifier")
     server.oauth_client.exchange_code = AsyncMock(
         return_value={"access_token": "tok", "expires_in": 3600}
     )
@@ -366,6 +382,8 @@ async def test_10_cookie_security_attributes(mock_bot):
     client = TestClient(TestServer(app))
     await client.start_server()
     try:
+        login_resp = await client.get("/login", allow_redirects=False)
+        state = parse_qs(urlsplit(login_resp.headers["Location"]).query)["state"][0]
         resp = await client.get(f"/callback?code=code123&state={state}", allow_redirects=False)
         assert SESSION_COOKIE_NAME in resp.cookies
         cookie = resp.cookies[SESSION_COOKIE_NAME]

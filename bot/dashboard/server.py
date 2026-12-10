@@ -1,18 +1,24 @@
 """Asynchronous web server engine, routes, middleware, and lifecycle manager for KROVEX."""
 from __future__ import annotations
 
+import base64
 import functools
+import hashlib
+import json
 import os
+import secrets
+import time
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from aiohttp import web
+from cryptography.fernet import Fernet, InvalidToken
 
 from bot.dashboard.oauth import (
     DiscordOAuth2Client,
     generate_pkce_pair,
     has_manage_guild_permission,
 )
-from bot.dashboard.session import Session, SessionManager
+from bot.dashboard.session import OAuthStateData, Session, SessionManager
 from bot.utils.logger import get_logger
 
 if TYPE_CHECKING:
@@ -20,6 +26,7 @@ if TYPE_CHECKING:
 
 logger = get_logger("death_bot.dashboard.server")
 SESSION_COOKIE_NAME = "krovex_session"
+OAUTH_STATE_COOKIE_NAME = "krovex_oauth_state"
 
 # App and Request Keys for clean typed storage without warnings
 DASHBOARD_SERVER_KEY = web.AppKey("dashboard_server", Any)
@@ -205,18 +212,23 @@ class DashboardServer:
         return web.json_response({"status": "ok"})
 
     async def handle_login(self, request: web.Request) -> web.Response:
-        """Initiate OAuth2 handshake: generate PKCE pair and secure state, redirect to Discord."""
+        """Initiate OAuth2 handshake with encrypted state that survives instance changes."""
         code_verifier, code_challenge = generate_pkce_pair()
         redirect_after = request.query.get("redirect", "/dashboard")
-        state = self.session_manager.create_oauth_state(
-            code_verifier=code_verifier, redirect_after=redirect_after
-        )
+        if not redirect_after.startswith("/") or redirect_after.startswith("//"):
+            redirect_after = "/dashboard"
+        state = secrets.token_urlsafe(32)
 
         try:
             auth_url = self.oauth_client.get_authorization_url(
                 state=state, code_challenge=code_challenge
             )
-            raise web.HTTPFound(location=auth_url)
+            response = web.HTTPFound(location=auth_url)
+            self._set_oauth_state_cookie(
+                response,
+                self._encode_oauth_state(state, code_verifier, redirect_after),
+            )
+            raise response
         except web.HTTPException:
             raise
         except Exception as err:
@@ -233,33 +245,48 @@ class DashboardServer:
         if error:
             error_desc = request.query.get("error_description", "Authorization cancelled")
             logger.warning("OAuth2 callback received error: %s (%s)", error, error_desc)
-            raise web.HTTPFound(location=f"/?auth_error={error}")
+            response = web.HTTPFound(location=f"/?auth_error={error}")
+            self._clear_oauth_state_cookie(response)
+            raise response
 
         code = request.query.get("code")
         state = request.query.get("state")
         if not code or not state:
-            return web.json_response(
+            response = web.json_response(
                 {"error": "BadRequest", "message": "Missing authorization code or state"},
                 status=400,
             )
+            self._clear_oauth_state_cookie(response)
+            return response
 
-        # 2. Validate and atomically consume state (single-use, prevents replay attacks)
-        state_data = self.session_manager.validate_and_consume_state(state)
+        # 2. Validate state against the browser-bound cookie; clearing it makes the flow single-use.
+        state_data = self._decode_oauth_state(request.cookies.get(OAUTH_STATE_COOKIE_NAME), state)
         if not state_data:
-            return web.json_response(
+            response = web.json_response(
                 {"error": "InvalidState", "message": "Invalid, expired, or replayed state token"},
                 status=400,
             )
+            self._clear_oauth_state_cookie(response)
+            return response
 
         # 3. Exchange code for access token using stored PKCE code_verifier
         token_data = await self.oauth_client.exchange_code(
             code=code, code_verifier=state_data.code_verifier
         )
         if not token_data or "access_token" not in token_data:
-            return web.json_response(
-                {"error": "TokenExchangeFailed", "message": "Failed to exchange authorization code"},
+            response = web.json_response(
+                {
+                    "error": "TokenExchangeFailed",
+                    "message": (
+                        "Discord rejected the OAuth token exchange. Check that DISCORD_CLIENT_ID and "
+                        "DISCORD_CLIENT_SECRET belong to the same application, and that "
+                        "DASHBOARD_REDIRECT_URI exactly matches the URL registered in Discord Developer Portal."
+                    ),
+                },
                 status=400,
             )
+            self._clear_oauth_state_cookie(response)
+            return response
 
         access_token = token_data["access_token"]
         refresh_token = token_data.get("refresh_token")
@@ -268,10 +295,12 @@ class DashboardServer:
         # 4. Fetch authenticated user profile
         user_data = await self.oauth_client.fetch_user_profile(access_token)
         if not user_data or "id" not in user_data:
-            return web.json_response(
+            response = web.json_response(
                 {"error": "ProfileFetchFailed", "message": "Failed to retrieve Discord user profile"},
                 status=502,
             )
+            self._clear_oauth_state_cookie(response)
+            return response
 
         # 5. Destroy any pre-existing session associated with the request cookie to prevent fixation
         existing_session_id = request.cookies.get(SESSION_COOKIE_NAME)
@@ -291,6 +320,7 @@ class DashboardServer:
 
         redirect_target = state_data.redirect_after or "/dashboard"
         response = web.HTTPFound(location=redirect_target)
+        self._clear_oauth_state_cookie(response)
         self._set_session_cookie(response, session.session_id)
         raise response
 
@@ -853,6 +883,73 @@ setInterval(loadSec, 10000);
             secure=secure_cookie,
             path="/",
         )
+
+    def _oauth_state_cipher(self) -> Fernet:
+        """Derive a stable encryption key from the Discord client secret."""
+        secret = self.oauth_client.client_secret
+        if not secret:
+            raise ValueError("Discord OAuth client secret is not configured.")
+        key_material = hashlib.sha256(
+            b"krovex-oauth-state:" + secret.encode("utf-8")
+        ).digest()
+        return Fernet(base64.urlsafe_b64encode(key_material))
+
+    def _encode_oauth_state(self, state: str, verifier: str, redirect_after: str) -> str:
+        payload = json.dumps(
+            {
+                "state": state,
+                "verifier": verifier,
+                "redirect_after": redirect_after,
+                "expires_at": time.time() + 600,
+            },
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return self._oauth_state_cipher().encrypt(payload).decode("ascii")
+
+    def _decode_oauth_state(
+        self, cookie_value: Optional[str], state: str
+    ) -> Optional[OAuthStateData]:
+        if not cookie_value:
+            return None
+        try:
+            payload = self._oauth_state_cipher().decrypt(cookie_value.encode("ascii"), ttl=600)
+            data = json.loads(payload)
+            if (
+                not isinstance(data, dict)
+                or not secrets.compare_digest(str(data.get("state", "")), state)
+                or float(data.get("expires_at", 0)) < time.time()
+                or not isinstance(data.get("verifier"), str)
+                or not isinstance(data.get("redirect_after"), str)
+            ):
+                return None
+            return OAuthStateData(
+                state=state,
+                code_verifier=data["verifier"],
+                redirect_after=data["redirect_after"],
+                expires_at=float(data["expires_at"]),
+            )
+        except (InvalidToken, UnicodeDecodeError, ValueError, TypeError, json.JSONDecodeError):
+            return None
+
+    def _set_oauth_state_cookie(self, response: web.StreamResponse, value: str) -> None:
+        secure_cookie = (
+            self.bot.config.is_production
+            if hasattr(self.bot, "config") and hasattr(self.bot.config, "is_production")
+            else False
+        )
+        response.set_cookie(
+            name=OAUTH_STATE_COOKIE_NAME,
+            value=value,
+            max_age=600,
+            httponly=True,
+            samesite="Lax",
+            secure=secure_cookie,
+            path="/callback",
+        )
+
+    @staticmethod
+    def _clear_oauth_state_cookie(response: web.StreamResponse) -> None:
+        response.del_cookie(name=OAUTH_STATE_COOKIE_NAME, path="/callback")
 
     def _clear_session_cookie(self, response: web.StreamResponse) -> None:
         """Explicitly expire session cookie."""
