@@ -76,12 +76,18 @@ export function captureSessionTokenFromUrl(): string | null {
             // Fallback to legacy token if exchange failed.
             const token = decodeURIComponent(legacy[1]);
             if (token) setSessionToken(token);
+            window.dispatchEvent(new Event("krovex:session-ready"));
+          } else {
+            window.dispatchEvent(new CustomEvent("krovex:session-error", { detail: { message: data?.message || "Sign-in could not be completed. Please try again." } }));
           }
         })
         .catch(() => {
           if (legacy) {
             const token = decodeURIComponent(legacy[1]);
             if (token) setSessionToken(token);
+            window.dispatchEvent(new Event("krovex:session-ready"));
+          } else {
+            window.dispatchEvent(new CustomEvent("krovex:session-error", { detail: { message: "Sign-in could not be completed. Please try again." } }));
           }
         });
       return "pending";

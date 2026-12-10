@@ -1,6 +1,7 @@
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { SpotlightCard } from "@/components/SpotlightCard";
+import { LiquidButton } from "@/components/LiquidButton";
 
 export default function DocsPage() {
   return (
@@ -49,6 +50,22 @@ export default function DocsPage() {
               Dashboard enforces strict <strong className="text-[#172033]">Discord Server Owner</strong>{" "}
               verification (<code className="text-[#4F46E5]">guild.owner == true</code>).
             </p>
+          </SpotlightCard>
+        </ScrollReveal>
+
+        <ScrollReveal delay={0.15}>
+          <SpotlightCard className="p-6 space-y-4">
+            <h2 className="text-lg font-bold text-[#172033]">4. Dashboard Login / “No servers” Troubleshooting</h2>
+            <ul className="text-sm text-[#5B6475] space-y-2 list-disc pl-5">
+              <li><strong className="text-[#172033]">Login loops back:</strong> retry in a fresh tab/hard refresh. KROVEX uses a secure session fallback for browsers that block cross-site cookies.</li>
+              <li><strong className="text-[#172033]">No servers shown:</strong> the dashboard only lists servers where you are the verified Discord <strong className="text-[#172033]">Server Owner</strong> (admin/mod is not enough).</li>
+              <li><strong className="text-[#172033]">Bot not added:</strong> invite KROVEX to the server you own, then click “Check again”.</li>
+              <li><strong className="text-[#172033]">Wrong account:</strong> sign out and log in with the Discord account that owns the server.</li>
+            </ul>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <LiquidButton href="/dashboard" size="sm">Open Dashboard</LiquidButton>
+              <LiquidButton href="/support" variant="secondary" size="sm">Get Support</LiquidButton>
+            </div>
           </SpotlightCard>
         </ScrollReveal>
       </main>

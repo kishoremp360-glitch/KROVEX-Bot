@@ -20,12 +20,20 @@ import { API_BASE, INVITE_URL, AuthUser, GuildSummary, apiFetch, captureSessionT
 import { KrovexEmblemReveal } from "@/components/KrovexEmblemReveal";
 import { LiquidButton } from "@/components/LiquidButton";
 
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  access_denied: "Discord sign-in was cancelled. You can try again when you're ready.",
+  InvalidState: "Your sign-in session expired or was already used. Please try signing in again.",
+  TokenExchangeFailed: "Discord couldn't complete sign-in. Please try again. If this keeps happening, contact support.",
+  ProfileFetchFailed: "Signed in to Discord, but your profile couldn't be loaded. Please try again.",
+};
+
 export default function DashboardGuildSelectorPage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [guilds, setGuilds] = useState<GuildSummary[]>([]);
   const [allGuildCount, setAllGuildCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -54,10 +62,31 @@ export default function DashboardGuildSelectorPage() {
 
   useEffect(() => {
     captureSessionTokenFromUrl();
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const authError = params.get("auth_error");
+      if (authError) {
+        setAuthNotice(AUTH_ERROR_MESSAGES[authError] || "Sign-in couldn't be completed. Please try again.");
+        params.delete("auth_error");
+        const clean = window.location.pathname + (params.toString() ? `?${params.toString()}` : "") + window.location.hash;
+        window.history.replaceState(null, "", clean);
+      }
+    } catch {
+      /* ignore */
+    }
     void loadDashboard();
     const onReady = () => { void loadDashboard(); };
+    const onErr = (e: Event) => {
+      const msg = (e as CustomEvent<{ message?: string }>)?.detail?.message;
+      setAuthNotice(msg || "Sign-in could not be completed. Please try again.");
+      setLoading(false);
+    };
     window.addEventListener("krovex:session-ready", onReady);
-    return () => window.removeEventListener("krovex:session-ready", onReady);
+    window.addEventListener("krovex:session-error", onErr as EventListener);
+    return () => {
+      window.removeEventListener("krovex:session-ready", onReady);
+      window.removeEventListener("krovex:session-error", onErr as EventListener);
+    };
   }, [loadDashboard]);
 
   return (
@@ -178,6 +207,13 @@ export default function DashboardGuildSelectorPage() {
                       </p>
                     )}
 
+                    {authNotice && (
+                      <div role="alert" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-xs leading-5 text-amber-900">
+                        <p className="font-semibold">Sign-in issue</p>
+                        <p className="mt-1">{authNotice}</p>
+                      </div>
+                    )}
+
                     {error && (
                       <div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-xs leading-5 text-rose-800">
                         <p>{error}</p>
@@ -224,7 +260,26 @@ export default function DashboardGuildSelectorPage() {
                           <span className="h-2 w-2 rounded-full bg-emerald-500" />
                           {user.username}
                         </span>
-                        <button onClick={async () => { const me = await apiFetch<AuthUser>("/api/auth/me"); await apiFetch("/logout", { method: "POST", headers: me.data?.csrf_token ? { "X-CSRF-Token": me.data.csrf_token } : {} }); setSessionToken(null); setUser(null); setGuilds([]); }} className="text-xs font-medium text-[#5B6475] hover:text-[#172033] underline underline-offset-4">Sign out</button>
+                        <button
+                          onClick={async () => {
+                            if (!window.confirm("Sign out of KROVEX dashboard?")) return;
+                            const me = await apiFetch<AuthUser>("/api/auth/me");
+                            const res = await apiFetch<{ success: boolean }>("/logout", {
+                              method: "POST",
+                              headers: me.data?.csrf_token ? { "X-CSRF-Token": me.data.csrf_token } : {},
+                            });
+                            setSessionToken(null);
+                            setUser(null);
+                            setGuilds([]);
+                            setAllGuildCount(0);
+                            if (!res.ok && res.status !== 401) {
+                              setError("Signed out locally, but the server session could not be confirmed. If this was a shared device, sign in and sign out again.");
+                            }
+                          }}
+                          className="text-xs font-medium text-[#5B6475] hover:text-[#172033] underline underline-offset-4"
+                        >
+                          Sign out
+                        </button>
                       </div>
                     </div>
 

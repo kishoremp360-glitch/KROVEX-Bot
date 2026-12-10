@@ -17,6 +17,7 @@ import {
 import { API_BASE, AuthUser, BOT_OWNER_ID, DISCORD_CLIENT_ID, apiFetch } from "@/lib/api";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { LiquidButton } from "@/components/LiquidButton";
 
 const BOT_OWNER_CHECKS = [
   {
@@ -129,12 +130,9 @@ export default function BotOwnerPortalPage() {
                 <p className="text-xs text-[#5B6475]">
                   Signed in as {user.username}, which is not the configured Bot Owner ID.
                 </p>
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center gap-1 text-xs text-[#4F46E5] hover:underline pt-1"
-                >
+                <LiquidButton href="/dashboard" variant="secondary" size="sm" className="mt-2">
                   Go to Server Owner Dashboard <ArrowRight className="w-3 h-3" />
-                </Link>
+                </LiquidButton>
               </div>
             )}
           </div>

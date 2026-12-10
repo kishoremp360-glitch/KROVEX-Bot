@@ -41,13 +41,18 @@ export function DashboardShell({
   }, []);
 
   async function handleLogout() {
+    if (!window.confirm("Sign out of KROVEX dashboard?")) return;
     const me = await apiFetch<AuthUser>("/api/auth/me");
     const csrf = me.data?.csrf_token;
-    await apiFetch("/logout", {
+    const res = await apiFetch("/logout", {
       method: "POST",
       headers: csrf ? { "X-CSRF-Token": csrf } : {},
     });
     setSessionToken(null);
+    if (!res.ok && res.status !== 401) {
+      // Local session is cleared; still leave the protected page.
+      console.warn("Logout request did not confirm server-side:", res.error);
+    }
     router.push("/");
   }
 

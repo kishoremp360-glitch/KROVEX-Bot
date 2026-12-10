@@ -2,6 +2,7 @@ import { PublicNavbar } from "@/components/PublicNavbar";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { SpotlightCard } from "@/components/SpotlightCard";
 import { INVITE_URL } from "@/lib/api";
+import { LiquidButton } from "@/components/LiquidButton";
 
 export default function SupportPage() {
   return (
@@ -51,6 +52,18 @@ export default function SupportPage() {
               >
                 Invite with Least-Privilege →
               </a>
+            </SpotlightCard>
+          </ScrollReveal>
+          <ScrollReveal delay={0.12}>
+            <SpotlightCard className="p-6 h-full md:col-span-2">
+              <h2 className="text-base font-bold text-[#172033] mb-2">Dashboard Login / No Servers</h2>
+              <p className="text-sm text-[#5B6475] mb-4">
+                If login loops back, retry in a fresh tab/hard refresh. If you see no servers, the dashboard only shows servers where you are the verified Discord <strong className="text-[#172033]">Server Owner</strong>. Make sure KROVEX is invited to that server.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <LiquidButton href="/dashboard" variant="secondary" size="sm">Open Dashboard</LiquidButton>
+                <LiquidButton href="/docs" variant="ghost" size="sm" className="border border-slate-200 bg-white">Read Setup Docs</LiquidButton>
+              </div>
             </SpotlightCard>
           </ScrollReveal>
         </div>

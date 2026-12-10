@@ -386,7 +386,10 @@ class DashboardServer:
         sess = self.session_manager.get_session(handoff.session_id)
         if not sess:
             return web.json_response({"error": "InvalidSession", "message": "Session no longer valid"}, status=401)
-        return web.json_response({"session_token": sess.session_id, "expires_in": max(0, int(sess.max_age_seconds - (time.time() - sess.created_at)))})
+        response = web.json_response({"session_token": sess.session_id, "expires_in": max(0, int(sess.max_age_seconds - (time.time() - sess.created_at)))})
+        # Also set cookie (helps when cookies work but redirect fragment fallback was used).
+        self._set_session_cookie(response, sess.session_id)
+        return response
 
     @require_auth
     async def handle_api_me(self, request: web.Request) -> web.Response:
