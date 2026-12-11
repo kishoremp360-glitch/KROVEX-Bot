@@ -80,6 +80,8 @@ class BotConfig:
 
     # KROVEX SOUL & AI Engine configuration (Phase 2)
     gemini_api_key: Optional[str] = None
+    groq_api_key: Optional[str] = None
+    groq_model: str = "llama-3.1-8b-instant" 
     soul_enabled: bool = False
     soul_model: str = "gemini-3.5-flash-lite"
     soul_timeout: float = 12.0
@@ -281,6 +283,8 @@ class BotConfig:
             session_secret_key=os.getenv("SESSION_SECRET_KEY", "").strip() or None,
             vault_encryption_key=os.getenv("VAULT_ENCRYPTION_KEY", "").strip() or None,
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip() or None,
+            groq_api_key=os.getenv("GROQ_API_KEY", "").strip() or None,
+            groq_model=os.getenv("GROQ_MODEL", "llama-3.1-8b-instant").strip() or "llama-3.1-8b-instant",
             soul_enabled=parse_bool("SOUL_ENABLED", False),
             soul_model=os.getenv("SOUL_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite",
             soul_timeout=float(os.getenv("SOUL_TIMEOUT", "12.0")),
@@ -392,6 +396,8 @@ class BotConfig:
             "dashboard_redirect_uri": self.dashboard_redirect_uri,
             "session_secret_key": "***REDACTED***" if self.session_secret_key else "NOT_SET",
             "gemini_api_key": "***REDACTED***" if self.gemini_api_key else "NOT_SET",
+            "groq_api_key": "***REDACTED***" if self.groq_api_key else "NOT_SET",
+            "groq_model": self.groq_model,
             "spotify_client_id": self.spotify_client_id or "NOT_SET",
             "spotify_client_secret": "***REDACTED***" if self.spotify_client_secret else "NOT_SET",
             "soul_enabled": self.soul_enabled,
