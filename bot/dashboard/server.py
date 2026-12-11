@@ -495,9 +495,11 @@ class DashboardServer:
 
     def _is_bot_owner(self, user_id: int) -> bool:
         owner_ids = set(getattr(getattr(self.bot, "config", None), "owner_ids", []) or [])
-        env_owner = os.getenv("BOT_OWNER_ID", "").strip()
-        if env_owner.isdigit():
-            owner_ids.add(int(env_owner))
+        for raw in (os.getenv("BOT_OWNER_ID", ""), os.getenv("OWNER_IDS", "")):
+            for item in str(raw).replace(";", ",").split(","):
+                cleaned = item.strip()
+                if cleaned.isdigit():
+                    owner_ids.add(int(cleaned))
         return int(user_id) in owner_ids
 
     async def _authorize_bot_owner_request(self, request: web.Request) -> Optional[web.Response]:

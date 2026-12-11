@@ -38,7 +38,8 @@ export default function OwnerPage() {
     })();
   }, []);
 
-  const isBotOwner = Boolean(user) && (!BOT_OWNER_ID || user?.id === BOT_OWNER_ID);
+  const ownerIds = BOT_OWNER_ID.split(",").map((s) => s.trim()).filter(Boolean);
+  const isBotOwner = Boolean(user) && (ownerIds.length === 0 || ownerIds.includes(String(user?.id)));
 
   const loadStatus = useCallback(async () => {
     setError(null);
