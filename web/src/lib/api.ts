@@ -141,6 +141,8 @@ export interface GuildSummary {
   icon?: string | null;
   owner: boolean;
   permissions: number;
+  has_bot?: boolean;
+  bot_owner_access?: boolean;
 }
 
 export interface SecurityDashboardData {

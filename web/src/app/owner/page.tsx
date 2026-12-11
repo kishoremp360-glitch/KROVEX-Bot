@@ -105,12 +105,9 @@ export default function BotOwnerPortalPage() {
                 Verifying Bot Owner session...
               </div>
             ) : !user ? (
-              <a
-                href={`${API_BASE}/login`}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-sm font-medium transition"
-              >
+              <LiquidButton href={`${API_BASE}/login?redirect=${encodeURIComponent("/owner")}`}>
                 <LogIn className="w-4 h-4" /> Sign in as Bot Owner
-              </a>
+              </LiquidButton>
             ) : isBotOwner ? (
               <div className="rounded-lg bg-[#FFFFFF] border border-[#22C55E]/40 p-4 space-y-1.5 min-w-[240px]">
                 <div className="flex items-center justify-between gap-2 text-xs">

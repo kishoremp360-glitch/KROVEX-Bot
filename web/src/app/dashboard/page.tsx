@@ -48,14 +48,15 @@ export default function DashboardGuildSelectorPage() {
     }
 
     setUser(me.data);
-    const result = await apiFetch<{ guilds: GuildSummary[] }>("/api/auth/guilds");
+    const result = await apiFetch<{ guilds: GuildSummary[]; bot_owner?: boolean }>("/api/auth/guilds");
     if (!result.ok || !result.data) {
       setError(result.error || "Could not load servers you own.");
       setGuilds([]);
     } else {
       const all = result.data.guilds || [];
       setAllGuildCount(all.length);
-      setGuilds(all.filter((guild) => guild.owner === true));
+      const accessible = all.filter((guild) => guild.owner === true || guild.bot_owner_access === true);
+      setGuilds(accessible);
     }
     setLoading(false);
   }, []);

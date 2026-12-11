@@ -427,6 +427,7 @@ class DashboardServer:
                 status=502,
             )
 
+        is_bot_owner = self._is_bot_owner(int(session.user_id))
         annotated_guilds: List[Dict[str, Any]] = []
         for g in guilds:
             g_id = int(g["id"])
@@ -442,12 +443,13 @@ class DashboardServer:
                     "owner": g.get("owner", False),
                     "can_manage": can_manage,
                     "has_bot": bot_present,
+                    "bot_owner_access": bool(is_bot_owner and bot_present),
                 }
             )
 
         owner_count = sum(1 for g in annotated_guilds if g.get("owner"))
-        logger.info("Dashboard guilds listed (user_id=%s, total=%d, owner=%d)", session.user_id, len(annotated_guilds), owner_count)
-        return web.json_response({"guilds": annotated_guilds})
+        logger.info("Dashboard guilds listed (user_id=%s, total=%d, owner=%d, bot_owner=%s)", session.user_id, len(annotated_guilds), owner_count, is_bot_owner)
+        return web.json_response({"guilds": annotated_guilds, "bot_owner": is_bot_owner})
 
     @require_auth
     async def handle_guild_permissions(self, request: web.Request) -> web.Response:
@@ -489,8 +491,15 @@ class DashboardServer:
             }
         )
 
+    def _is_bot_owner(self, user_id: int) -> bool:
+        owner_ids = set(getattr(getattr(self.bot, "config", None), "owner_ids", []) or [])
+        env_owner = os.getenv("BOT_OWNER_ID", "").strip()
+        if env_owner.isdigit():
+            owner_ids.add(int(env_owner))
+        return int(user_id) in owner_ids
+
     async def _authorize_guild_request(self, request: web.Request) -> tuple[Optional[int], Optional[web.Response]]:
-        """Validate session user is the verified Discord Server Owner for match_info guild_id."""
+        """Validate session user is the verified Discord Server Owner (or configured bot owner) for match_info guild_id."""
         session: Session = request[SESSION_KEY]  # type: ignore
         try:
             guild_id = int(request.match_info.get("guild_id"))  # type: ignore
@@ -500,15 +509,19 @@ class DashboardServer:
         if guilds is None:
             return None, web.json_response({"error": "DiscordAPIError", "message": "Unable to verify permissions"}, status=502)
         matched = next((g for g in guilds if int(g["id"]) == guild_id), None)
-        if not matched or not bool(matched.get("owner", False)):
+        is_server_owner = bool(matched and matched.get("owner", False))
+        is_bot_owner = self._is_bot_owner(int(session.user_id))
+        if not is_server_owner and not is_bot_owner:
             logger.warning("Dashboard owner check denied (user_id=%s, guild_id=%s, matched=%s)", session.user_id, guild_id, bool(matched))
             return None, web.json_response(
                 {
                     "error": "Forbidden",
-                    "message": "Owner-Only Access Required: Only the verified Discord Server Owner can access this dashboard.",
+                    "message": "Owner-Only Access Required: Only the verified Discord Server Owner (or configured bot owner) can access this dashboard.",
                 },
                 status=403,
             )
+        if is_bot_owner and not is_server_owner:
+            logger.info("Dashboard access granted via bot-owner exception (user_id=%s, guild_id=%s)", session.user_id, guild_id)
         return guild_id, None
 
     @require_auth
