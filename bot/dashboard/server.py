@@ -200,6 +200,8 @@ class DashboardServer:
         self.app.router.add_post("/api/guilds/{guild_id}/security/whitelist", self.handle_guild_whitelist_update)
         self.app.router.add_post("/api/guilds/{guild_id}/security/snapshots/restore", self.handle_guild_snapshot_restore)
         self.app.router.add_get("/api/guilds/{guild_id}/modules", self.handle_guild_modules)
+        self.app.router.add_get("/api/owner/status", self.handle_owner_status)
+        self.app.router.add_post("/api/owner/presence", self.handle_owner_presence)
         self.app.router.add_get("/dashboard", self.handle_dashboard_redirect)
         self.app.router.add_get("/dashboard/security", self.handle_security_dashboard_page)
 
@@ -497,6 +499,15 @@ class DashboardServer:
         if env_owner.isdigit():
             owner_ids.add(int(env_owner))
         return int(user_id) in owner_ids
+
+    async def _authorize_bot_owner_request(self, request: web.Request) -> Optional[web.Response]:
+        session: Session = request[SESSION_KEY]  # type: ignore
+        if not session or not self._is_bot_owner(int(session.user_id)):
+            return web.json_response(
+                {"error": "Forbidden", "message": "Bot owner access required."},
+                status=403,
+            )
+        return None
 
     async def _authorize_guild_request(self, request: web.Request) -> tuple[Optional[int], Optional[web.Response]]:
         """Validate session user is the verified Discord Server Owner (or configured bot owner) for match_info guild_id."""
@@ -913,6 +924,93 @@ class DashboardServer:
             "ownervc": ownervc,
             "logging": logging,
         })
+
+    @require_auth
+    async def handle_owner_status(self, request: web.Request) -> web.Response:
+        """Return bot runtime status for the configured bot owner."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        bot = self.bot
+        user = getattr(bot, "user", None)
+        activity = None
+        presence = getattr(bot, "activity", None)
+        if presence is not None:
+            activity = {
+                "type": getattr(presence, "type", None).name.lower() if getattr(presence, "type", None) else None,
+                "name": getattr(presence, "name", None),
+                "state": getattr(presence, "state", None),
+                "url": getattr(presence, "url", None),
+            }
+        status = "online"
+        try:
+            # discord.py stores status on guild.me or bot status; fallback to online.
+            if getattr(bot, "guilds", None):
+                me = bot.guilds[0].me  # type: ignore[attr-defined]
+                status = str(getattr(me, "status", "online"))
+        except Exception:
+            status = "online"
+        return web.json_response({
+            "bot": {
+                "id": str(user.id) if user else None,
+                "username": getattr(user, "name", None),
+                "discriminator": getattr(user, "discriminator", None),
+                "avatar": str(user.display_avatar.url) if user and getattr(user, "display_avatar", None) else None,
+                "ready": bool(getattr(bot, "is_ready", lambda: False)()),
+                "latency_ms": round(float(getattr(bot, "latency", 0.0)) * 1000),
+                "guild_count": len(getattr(bot, "guilds", []) or []),
+                "uptime_seconds": int(getattr(bot, "uptime_seconds", 0)),
+            },
+            "presence": {"status": status, "activity": activity},
+        })
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_presence(self, request: web.Request) -> web.Response:
+        """Update bot presence/activity (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        status_name = str((payload or {}).get("status", "online")).lower().strip()
+        activity_type = str((payload or {}).get("activity_type", "playing")).lower().strip()
+        activity_name = str((payload or {}).get("activity_name", "")).strip()
+        activity_url = str((payload or {}).get("url", "")).strip() or None
+
+        import discord
+        status_map = {
+            "online": discord.Status.online,
+            "idle": discord.Status.idle,
+            "dnd": discord.Status.dnd,
+            "invisible": discord.Status.invisible,
+        }
+        if status_name not in status_map:
+            return web.json_response({"error": "BadRequest", "message": "Invalid status"}, status=400)
+        if len(activity_name) > 128:
+            return web.json_response({"error": "BadRequest", "message": "Activity name too long (max 128)"}, status=400)
+
+        activity = None
+        if activity_name:
+            if activity_type == "playing":
+                activity = discord.Game(name=activity_name)
+            elif activity_type == "listening":
+                activity = discord.Activity(type=discord.ActivityType.listening, name=activity_name)
+            elif activity_type == "watching":
+                activity = discord.Activity(type=discord.ActivityType.watching, name=activity_name)
+            elif activity_type == "competing":
+                activity = discord.Activity(type=discord.ActivityType.competing, name=activity_name)
+            elif activity_type == "streaming":
+                activity = discord.Streaming(name=activity_name, url=activity_url or "https://twitch.tv/krovex")
+            else:
+                return web.json_response({"error": "BadRequest", "message": "Invalid activity type"}, status=400)
+
+        await self.bot.change_presence(status=status_map[status_name], activity=activity)
+        session: Session = request[SESSION_KEY]  # type: ignore
+        logger.info("Bot presence updated by owner (user_id=%s, status=%s, activity_type=%s)", session.user_id, status_name, activity_type)
+        return web.json_response({"status": "updated", "presence": {"status": status_name, "activity_type": activity_type, "activity_name": activity_name}})
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""
