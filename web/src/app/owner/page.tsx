@@ -31,11 +31,22 @@ export default function OwnerPage() {
   const [presence, setPresence] = useState({ status: "online", activity_type: "playing", activity_name: "", url: "" });
 
   useEffect(() => {
+    let mounted = true;
     (async () => {
-      const me = await apiFetch<AuthUser>("/api/auth/me");
-      setUser(me.ok && me.data ? me.data : null);
-      setLoading(false);
+      try {
+        const me = await apiFetch<AuthUser>("/api/auth/me");
+        if (mounted) {
+          setUser(me.ok && me.data ? me.data : null);
+          setLoading(false);
+        }
+      } catch {
+        if (mounted) {
+          setUser(null);
+          setLoading(false);
+        }
+      }
     })();
+    return () => { mounted = false; };
   }, []);
 
   const ownerIds = BOT_OWNER_ID.split(",").map((s) => s.trim()).filter(Boolean);
