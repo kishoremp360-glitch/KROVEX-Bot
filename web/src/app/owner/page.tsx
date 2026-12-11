@@ -3,15 +3,57 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Activity, ArrowRight, Bot, CheckCircle2, Clock3, Lock, LogIn, RefreshCw, Save, Server, ShieldAlert } from "lucide-react";
+import { Activity, ArrowRight, Bot, CheckCircle2, Clock3, Lock, LogIn, RefreshCw, Save, Server, ShieldAlert, TrendingUp, Database, Shield, Terminal, Users, Cpu, MemoryStick, HardDrive, Wrench, Bell, BarChart3, Settings, List, AlertTriangle, Zap, GitBranch, Eye, ExternalLink } from "lucide-react";
 import { API_BASE, AuthUser, BOT_OWNER_ID, DISCORD_CLIENT_ID, apiFetch } from "@/lib/api";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { LiquidButton } from "@/components/LiquidButton";
 
 type OwnerStatus = {
-  bot: { id: string | null; username: string | null; avatar: string | null; ready: boolean; latency_ms: number; guild_count: number; uptime_seconds: number };
+  bot: { id: string | null; username: string | null; avatar: string | null; ready: boolean; latency_ms: number; guild_count: number; uptime_seconds: number; commands_today?: number; errors_today?: number; shards?: number };
   presence: { status: string; activity: { type: string | null; name: string | null; state: string | null; url: string | null } | null };
+};
+
+type GuildInfo = {
+  id: string;
+  name: string;
+  icon?: string | null;
+  member_count: number;
+  owner_id: string;
+  bot_joined_at?: string;
+  features: string[];
+  security_level?: number;
+  bot_present: boolean;
+};
+
+type SystemHealth = {
+  cpu_usage: number;
+  memory_usage: number;
+  disk_usage: number;
+  event_loop_lag: number;
+  db_size_mb: number;
+  wal_size_mb: number;
+  backup_status: { last_backup: string | null; backup_count: number; healthy: boolean };
+  rate_limits: { active: number; blocked_today: number };
+  errors_last_hour: number;
+};
+
+type AuditLogEntry = {
+  id: number;
+  actor_discord_id: string;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  outcome: string;
+  metadata_json: string;
+  created_at: string;
+};
+
+type CommandStats = {
+  command: string;
+  count: number;
+  errors: number;
+  avg_latency_ms: number;
 };
 
 function fmtUptime(sec: number) {
@@ -21,14 +63,50 @@ function fmtUptime(sec: number) {
   return `${m}m`;
 }
 
+function fmtNumber(n: number) {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
+  if (n >= 1000) return (n / 1000).toFixed(1) + "K";
+  return n.toString();
+}
+
+function fmtBytes(bytes: number) {
+  const units = ["B", "KB", "MB", "GB"];
+  let i = 0;
+  while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++; }
+  return bytes.toFixed(1) + " " + units[i];
+}
+
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+}
+
+const TABS = [
+  { id: "overview", label: "Overview", icon: Activity },
+  { id: "guilds", label: "Guilds", icon: Server },
+  { id: "presence", label: "Presence", icon: Activity },
+  { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { id: "health", label: "System Health", icon: Activity },
+  { id: "audit", label: "Audit Log", icon: List },
+  { id: "config", label: "Configuration", icon: Settings },
+] as const;
+
 export default function OwnerPage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<typeof TABS[number]["id"]>("overview");
   const [status, setStatus] = useState<OwnerStatus | null>(null);
+  const [guilds, setGuilds] = useState<GuildInfo[]>([]);
+  const [health, setHealth] = useState<SystemHealth | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [commandStats, setCommandStats] = useState<CommandStats[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [guildsLoading, setGuildsLoading] = useState(false);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [auditLoading, setAuditLoading] = useState(false);
   const [presence, setPresence] = useState({ status: "online", activity_type: "playing", activity_name: "", url: "" });
+  const [auditFilters, setAuditFilters] = useState({ limit: 50, actor: "", action: "" });
 
   useEffect(() => {
     let mounted = true;
@@ -67,7 +145,48 @@ export default function OwnerPage() {
     }));
   }, []);
 
-  useEffect(() => { if (isBotOwner) void loadStatus(); }, [isBotOwner, loadStatus]);
+  const loadGuilds = useCallback(async () => {
+    setGuildsLoading(true);
+    const r = await apiFetch<{ guilds: GuildInfo[] }>("/api/owner/guilds");
+    if (!r.ok || !r.data) { setError(r.error || "Could not load guilds."); setGuildsLoading(false); return; }
+    setGuilds(r.data.guilds);
+    setGuildsLoading(false);
+  }, []);
+
+  const loadHealth = useCallback(async () => {
+    setHealthLoading(true);
+    const r = await apiFetch<SystemHealth>("/api/owner/health");
+    if (!r.ok || !r.data) { setError(r.error || "Could not load health."); setHealthLoading(false); return; }
+    setHealth(r.data);
+    setHealthLoading(false);
+  }, []);
+
+  const loadAudit = useCallback(async () => {
+    setAuditLoading(true);
+    const params = new URLSearchParams();
+    params.set("limit", auditFilters.limit.toString());
+    if (auditFilters.actor) params.set("actor", auditFilters.actor);
+    if (auditFilters.action) params.set("action", auditFilters.action);
+    const r = await apiFetch<{ audit: AuditLogEntry[] }>(`/api/owner/audit?${params}`);
+    if (!r.ok || !r.data) { setError(r.error || "Could not load audit logs."); setAuditLoading(false); return; }
+    setAuditLogs(r.data.audit);
+    setAuditLoading(false);
+  }, [auditFilters]);
+
+  const loadCommands = useCallback(async () => {
+    const r = await apiFetch<{ commands: CommandStats[] }>("/api/owner/commands");
+    if (r.ok && r.data) setCommandStats(r.data.commands);
+  }, []);
+
+  useEffect(() => {
+    if (isBotOwner) {
+      void loadStatus();
+      void loadGuilds();
+      void loadHealth();
+      void loadAudit();
+      void loadCommands();
+    }
+  }, [isBotOwner, loadStatus, loadGuilds, loadHealth, loadAudit, loadCommands]);
 
   async function savePresence() {
     setSaving(true); setNotice(null); setError(null);
@@ -78,17 +197,56 @@ export default function OwnerPage() {
     await loadStatus();
   }
 
+  async function leaveGuild(guildId: string) {
+    if (!confirm(`Leave guild ${guildId}? This cannot be undone.`)) return;
+    const r = await apiFetch(`/api/owner/guilds/${guildId}/leave`, { method: "POST" });
+    if (!r.ok) { setError(r.error || "Failed to leave guild."); return; }
+    setNotice("Left guild successfully.");
+    await loadGuilds();
+  }
+
+  async function restartBot() {
+    if (!confirm("Restart the bot? This will disconnect all voice connections and briefly interrupt service.")) return;
+    const r = await apiFetch("/api/owner/restart", { method: "POST" });
+    if (!r.ok) { setError(r.error || "Failed to restart bot."); return; }
+    setNotice("Bot restart initiated.");
+  }
+
+  async function triggerBackup() {
+    const r = await apiFetch("/api/owner/backup", { method: "POST" });
+    if (!r.ok) { setError(r.error || "Failed to trigger backup."); return; }
+    setNotice("Backup triggered successfully.");
+    await loadHealth();
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-[#172033] cyber-grid">
+        <PublicNavbar />
+        <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-12 space-y-8">
+          <div className="flex items-center justify-center h-64">
+            <div className="flex flex-col items-center gap-4">
+              <div className="w-12 h-12 border-4 border-violet-500 border-t-transparent rounded-full animate-spin" />
+              <p className="text-sm text-[#5B6475]">Loading Owner Portal...</p>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-[#172033] cyber-grid">
       <PublicNavbar />
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-12 space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-8 space-y-6">
+        {/* Header */}
         <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#6D5CE7]/15 border border-[#6D5CE7]/40 text-xs font-bold text-[#5144B5]"><Lock className="w-3.5 h-3.5" /> BOT OWNER PORTAL</div>
-            <h1 className="text-3xl font-semibold tracking-tight text-[#172033]">Bot Owner Control</h1>
-            <p className="text-sm text-[#5B6475] leading-relaxed">This page is for the configured bot owner (<span className="font-mono text-[#4F46E5]">{BOT_OWNER_ID || "BOT_OWNER_ID env"}</span>). It shows live bot status and lets you control presence.</p>
+            <h1 className="text-3xl font-semibold tracking-tight text-[#172033]">Bot Owner Command Center</h1>
+            <p className="text-sm text-[#5B6475] leading-relaxed">Centralized monitoring, management, and control for KROVEX.</p>
           </div>
-          <div className="shrink-0">
+          <div className="shrink-0 flex flex-wrap items-center gap-3">
             {loading ? <div className="px-4 py-2.5 rounded-lg bg-white border border-slate-200 text-sm text-[#5B6475]">Checking session...</div>
             : !user ? <LiquidButton href={`${API_BASE}/login?redirect=${encodeURIComponent("/owner")}`}><LogIn className="w-4 h-4" /> Sign in as Bot Owner</LiquidButton>
             : isBotOwner ? <div className="rounded-xl bg-white border border-[#22C55E]/40 p-4 space-y-1.5 min-w-[240px]"><div className="flex items-center justify-between gap-2 text-xs"><span className="text-[#5B6475]">Operator</span><span className="inline-flex items-center gap-1 text-[#15803D] font-medium"><CheckCircle2 className="w-3.5 h-3.5" /> Authenticated</span></div><div className="text-sm font-semibold text-[#172033]">{user.username}</div><div className="text-[11px] font-mono text-[#5B6475]">ID: {user.id}</div></div>
@@ -96,69 +254,565 @@ export default function OwnerPage() {
           </div>
         </motion.section>
 
-        {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
-        {notice && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
+        {error && <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /> {error} <button onClick={() => setError(null)} className="ml-auto text-rose-500 hover:text-rose-700">✕</button></motion.div>}
+        {notice && <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 flex items-center gap-2"><CheckCircle2 className="w-4 h-4 shrink-0" /> {notice} <button onClick={() => setNotice(null)} className="ml-auto text-emerald-500 hover:text-emerald-700">✕</button></motion.div>}
 
-        {isBotOwner && (
+        {!isBotOwner ? null : (
           <>
-            <ScrollReveal>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Bot</p><p className="mt-2 text-lg font-bold flex items-center gap-2"><Bot className="w-4 h-4 text-violet-600" />{status?.bot.username || "—"}</p><p className="text-xs text-[#64748B] mt-1">{status?.bot.ready ? "Online / Ready" : "Status unknown"}</p></div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Servers</p><p className="mt-2 text-2xl font-bold">{status?.bot.guild_count ?? "—"}</p><p className="text-xs text-[#64748B] mt-1">Guilds connected</p></div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Latency</p><p className="mt-2 text-2xl font-bold">{status ? `${status.bot.latency_ms}ms` : "—"}</p><p className="text-xs text-[#64748B] mt-1">Gateway latency</p></div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Uptime</p><p className="mt-2 text-2xl font-bold">{status ? fmtUptime(status.bot.uptime_seconds) : "—"}</p><p className="text-xs text-[#64748B] mt-1 inline-flex items-center gap-1"><Clock3 className="w-3 h-3" /> Since start</p></div>
+            {/* Tab Navigation */}
+            <motion.nav initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.1 }} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+              <div className="flex overflow-x-auto pb-1" role="tablist">
+                {TABS.map((tab) => (
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    aria-selected={activeTab === tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex items-center gap-2 px-5 py-3 text-sm font-medium transition-colors whitespace-nowrap relative ${
+                      activeTab === tab.id
+                        ? "text-[#6D5CE7] bg-[#F5F0FF]"
+                        : "text-[#5B6475] hover:text-[#172035] hover:bg-[#F8F9FC]"
+                    }`}
+                  >
+                    <tab.icon className="w-4 h-4" />
+                    {tab.label}
+                  </button>
+                ))}
               </div>
-            </ScrollReveal>
+              <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#6D5CE7] to-transparent opacity-20" />
+            </motion.nav>
 
-            <ScrollReveal>
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div><h2 className="text-lg font-semibold">Bot Presence Control</h2><p className="text-sm text-[#5B6475]">Update the bot&apos;s Discord status and activity (bot owner only).</p></div>
-                  <button onClick={loadStatus} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium hover:border-violet-300"><RefreshCw className="w-4 h-4" /> Refresh</button>
+            {/* Tab Panels */}
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.2 }} className="mt-4">
+
+              {/* OVERVIEW TAB */}
+              {activeTab === "overview" && (
+                <div className="space-y-6">
+                  {/* Status Cards */}
+                  <ScrollReveal>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <StatCard icon={<Bot className="w-5 h-5 text-violet-600" />} label="Bot Status" value={status?.bot.ready ? "Online" : "Offline"} trend={status?.bot.ready ? "up" : "down"} trendLabel={status?.bot.ready ? "Ready" : "Not Ready"} />
+                      <StatCard icon={<Server className="w-5 h-5 text-blue-600" />} label="Guilds" value={fmtNumber(status?.bot.guild_count ?? 0)} trend="up" trendLabel={`${status?.bot.guild_count ?? 0} servers`} />
+                      <StatCard icon={<Zap className="w-5 h-5 text-yellow-600" />} label="Latency" value={`${status?.bot.latency_ms ?? 0}ms`} trend={status && status.bot.latency_ms < 100 ? "up" : "down"} trendLabel={status && status.bot.latency_ms < 100 ? "Healthy" : "High"} />
+                      <StatCard icon={<Clock3 className="w-5 h-5 text-green-600" />} label="Uptime" value={status ? fmtUptime(status.bot.uptime_seconds) : "—"} trend="up" trendLabel="Since start" />
+                    </div>
+                  </ScrollReveal>
+
+                  {/* Secondary Metrics */}
+                  <ScrollReveal>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <StatCard icon={<Terminal className="w-5 h-5 text-purple-600" />} label="Commands Today" value={fmtNumber(status?.bot.commands_today ?? 0)} trend="up" trendLabel={`${status?.bot.commands_today ?? 0} executed`} />
+                      <StatCard icon={<AlertTriangle className="w-5 h-5 text-red-600" />} label="Errors Today" value={fmtNumber(status?.bot.errors_today ?? 0)} trend={status && (status.bot.errors_today ?? 0) === 0 ? "up" : "down"} trendLabel={status && (status.bot.errors_today ?? 0) === 0 ? "Clean" : "Has Errors"} />
+                      <StatCard icon={<GitBranch className="w-5 h-5 text-orange-600" />} label="Shards" value={String(status?.bot.shards ?? 1)} trend="neutral" trendLabel={`${status?.bot.shards ?? 1} active`} />
+                      <StatCard icon={<Users className="w-5 h-5 text-pink-600" />} label="Total Members" value={fmtNumber(guilds.reduce((sum, g) => sum + g.member_count, 0))} trend="up" trendLabel="Across all guilds" />
+                    </div>
+                  </ScrollReveal>
+
+                  {/* Quick Actions */}
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                      <h2 className="text-lg font-semibold mb-4 flex items-center gap-2"><Zap className="w-5 h-5 text-violet-600" /> Quick Actions</h2>
+                      <div className="flex flex-wrap gap-3">
+                        <button onClick={loadStatus} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors"><RefreshCw className="w-4 h-4" /> Refresh All</button>
+                        <button onClick={loadGuilds} disabled={guildsLoading} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors disabled:opacity-50"><Server className="w-4 h-4" /> Refresh Guilds</button>
+                        <button onClick={loadHealth} disabled={healthLoading} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors disabled:opacity-50"><Activity className="w-4 h-4" /> Refresh Health</button>
+                        <button onClick={triggerBackup} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors"><Database className="w-4 h-4" /> Trigger Backup</button>
+                        <button onClick={restartBot} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-rose-200 bg-rose-50 text-sm font-medium hover:border-rose-300 hover:bg-rose-100 transition-colors text-rose-700"><RefreshCw className="w-4 h-4" /> Restart Bot</button>
+                      </div>
+                    </div>
+                  </ScrollReveal>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <label className="text-sm"><span className="block text-[#5B6475] mb-1 font-medium">Status</span>
-                    <select value={presence.status} onChange={(e) => setPresence({ ...presence, status: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2.5 text-sm">
-                      <option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do Not Disturb</option><option value="invisible">Invisible</option>
-                    </select>
-                  </label>
-                  <label className="text-sm"><span className="block text-[#5B6475] mb-1 font-medium">Activity type</span>
-                    <select value={presence.activity_type} onChange={(e) => setPresence({ ...presence, activity_type: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2.5 text-sm">
-                      <option value="playing">Playing</option><option value="listening">Listening</option><option value="watching">Watching</option><option value="competing">Competing</option><option value="streaming">Streaming</option>
-                    </select>
-                  </label>
-                  <label className="text-sm md:col-span-2"><span className="block text-[#5B6475] mb-1 font-medium">Activity text</span>
-                    <input value={presence.activity_name} onChange={(e) => setPresence({ ...presence, activity_name: e.target.value })} maxLength={128} placeholder="e.g. Protecting servers" className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2.5 text-sm" />
-                  </label>
-                  {presence.activity_type === "streaming" && (
-                    <label className="text-sm md:col-span-2"><span className="block text-[#5B6475] mb-1 font-medium">Stream URL</span>
-                      <input value={presence.url} onChange={(e) => setPresence({ ...presence, url: e.target.value })} placeholder="https://twitch.tv/..." className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2.5 text-sm" />
-                    </label>
+              )}
+
+              {/* GUILDS TAB */}
+              {activeTab === "guilds" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                      <div>
+                        <h2 className="text-xl font-semibold">Guild Management</h2>
+                        <p className="text-sm text-[#5B6475] mt-1">View and manage all servers KROVEX is connected to.</p>
+                      </div>
+                      <button onClick={loadGuilds} disabled={guildsLoading} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors disabled:opacity-50"><RefreshCw className="w-4 h-4" /> Refresh</button>
+                    </div>
+                  </ScrollReveal>
+
+                  <ScrollReveal>
+                    {guildsLoading ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {[1,2,3,4,5,6].map(i => <GuildCardSkeleton key={i} />)}
+                      </div>
+                    ) : guilds.length === 0 ? (
+                      <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
+                        <Server className="w-12 h-12 mx-auto text-slate-300 mb-4" />
+                        <h3 className="text-lg font-semibold text-[#172033]">No Guilds Found</h3>
+                        <p className="text-sm text-[#5B6475] mt-2">KROVEX is not in any servers, or you don't have access.</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {guilds.map((guild) => (
+                          <GuildCard key={guild.id} guild={guild} onLeave={() => leaveGuild(guild.id)} />
+                        ))}
+                      </div>
+                    )}
+                  </ScrollReveal>
+                </div>
+              )}
+
+              {/* PRESENCE TAB */}
+              {activeTab === "presence" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div><h2 className="text-lg font-semibold">Bot Presence Control</h2><p className="text-sm text-[#5B6475]">Update the bot's Discord status and activity (bot owner only).</p></div>
+                        <button onClick={loadStatus} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium hover:border-violet-300"><RefreshCw className="w-4 h-4" /> Refresh</button>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <label className="text-sm"><span className="block text-[#5B6475] mb-1 font-medium">Status</span>
+                          <select value={presence.status} onChange={(e) => setPresence({ ...presence, status: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2.5 text-sm">
+                            <option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do Not Disturb</option><option value="invisible">Invisible</option>
+                          </select>
+                        </label>
+                        <label className="text-sm"><span className="block text-[#5B6475] mb-1 font-medium">Activity type</span>
+                          <select value={presence.activity_type} onChange={(e) => setPresence({ ...presence, activity_type: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2.5 text-sm">
+                            <option value="playing">Playing</option><option value="listening">Listening</option><option value="watching">Watching</option><option value="competing">Competing</option><option value="streaming">Streaming</option>
+                          </select>
+                        </label>
+                        <label className="text-sm md:col-span-2"><span className="block text-[#5B6475] mb-1 font-medium">Activity text</span>
+                          <input value={presence.activity_name} onChange={(e) => setPresence({ ...presence, activity_name: e.target.value })} maxLength={128} placeholder="e.g. Protecting servers" className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2.5 text-sm" />
+                        </label>
+                        {presence.activity_type === "streaming" && (
+                          <label className="text-sm md:col-span-2"><span className="block text-[#5B6475] mb-1 font-medium">Stream URL</span>
+                            <input value={presence.url} onChange={(e) => setPresence({ ...presence, url: e.target.value })} placeholder="https://twitch.tv/..." className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2.5 text-sm" />
+                          </label>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <button onClick={savePresence} disabled={saving} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-sm font-semibold disabled:opacity-60"><Save className="w-4 h-4" /> {saving ? "Saving..." : "Save presence"}</button>
+                        <span className="text-xs text-[#64748B]">Uses secure CSRF-protected API.</span>
+                      </div>
+                    </div>
+                  </ScrollReveal>
+
+                  {/* Presence Presets */}
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                      <h3 className="text-lg font-semibold mb-4">Presence Presets</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        {PRESETS.map(p => (
+                          <button key={p.name} onClick={() => setPresence({ status: p.status, activity_type: p.type, activity_name: p.name, url: p.url })} className="p-4 rounded-xl border border-slate-200 bg-white hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors text-left">
+                            <p className="font-semibold text-[#172033]">{p.name}</p>
+                            <p className="text-xs text-[#5B6475] mt-1">{p.type} • {p.status}</p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </ScrollReveal>
+                </div>
+              )}
+
+              {/* ANALYTICS TAB */}
+              {activeTab === "analytics" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <h2 className="text-xl font-semibold">Command Analytics</h2>
+                    <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                      <table className="w-full">
+                        <thead className="bg-[#F8F9FC] border-b border-slate-200">
+                          <tr className="text-left text-sm font-semibold text-[#5B6475]">
+                            <th className="p-4">Command</th>
+                            <th className="p-4 text-right">Usage</th>
+                            <th className="p-4 text-right">Errors</th>
+                            <th className="p-4 text-right">Avg Latency</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {commandStats.length === 0 ? (
+                            <tr><td className="p-4 text-center text-[#5B6475]" colSpan={4}>No command data available</td></tr>
+                          ) : (
+                            commandStats.slice(0, 20).map((cmd) => (
+                              <tr key={cmd.command} className="hover:bg-[#F8F9FC]">
+                                <td className="p-4 font-mono text-sm text-[#172033]">{cmd.command}</td>
+                                <td className="p-4 text-right text-sm">{fmtNumber(cmd.count)}</td>
+                                <td className="p-4 text-right text-sm text-rose-600">{cmd.errors}</td>
+                                <td className="p-4 text-right text-sm">{cmd.avg_latency_ms.toFixed(1)}ms</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </ScrollReveal>
+
+                  <ScrollReveal>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                        <h3 className="text-lg font-semibold mb-4">Top Guilds by Members</h3>
+                        <div className="space-y-3">
+                          {guilds.slice(0, 10).map((g) => (
+                            <div key={g.id} className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#F8FAFC]">
+                              <div className="flex items-center gap-3 min-w-0">
+                                {g.icon ? <img src={`https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png`} alt="" className="w-8 h-8 rounded" /> : <div className="w-8 h-8 rounded bg-violet-100 flex items-center justify-center"><Server className="w-4 h-4 text-violet-600" /></div>}
+                                <div className="min-w-0"><p className="font-medium text-[#172033] truncate">{g.name}</p><p className="text-xs text-[#5B6475]">{g.id}</p></div>
+                              </div>
+                              <span className="text-sm font-semibold text-[#5B6475] whitespace-nowrap">{fmtNumber(g.member_count)} members</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                        <h3 className="text-lg font-semibold mb-4">System Overview</h3>
+                        <div className="space-y-3">
+                          <MetricRow label="Total Guilds" value={fmtNumber(status?.bot.guild_count ?? 0)} />
+                          <MetricRow label="Total Members" value={fmtNumber(guilds.reduce((sum, g) => sum + g.member_count, 0))} />
+                          <MetricRow label="Commands Today" value={fmtNumber(status?.bot.commands_today ?? 0)} />
+                          <MetricRow label="Errors Today" value={fmtNumber(status?.bot.errors_today ?? 0)} />
+                          <MetricRow label="Avg Latency" value={`${status?.bot.latency_ms ?? 0}ms`} />
+                          <MetricRow label="Uptime" value={status ? fmtUptime(status.bot.uptime_seconds) : "—"} />
+                        </div>
+                      </div>
+                    </div>
+                  </ScrollReveal>
+                </div>
+              )}
+
+              {/* HEALTH TAB */}
+              {activeTab === "health" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <div className="flex items-center justify-between gap-4 mb-4">
+                      <div>
+                        <h2 className="text-xl font-semibold">System Health</h2>
+                        <p className="text-sm text-[#5B6475] mt-1">Real-time system metrics and resource utilization.</p>
+                      </div>
+                      <button onClick={loadHealth} disabled={healthLoading} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors disabled:opacity-50"><RefreshCw className="w-4 h-4" /> Refresh</button>
+                    </div>
+                  </ScrollReveal>
+
+                  {health && (
+                    <>
+                      <ScrollReveal>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                          <HealthCard icon={<Cpu className="w-5 h-5 text-orange-600" />} label="CPU Usage" value={`${health.cpu_usage.toFixed(1)}%`} status={health.cpu_usage > 80 ? "warning" : health.cpu_usage > 50 ? "caution" : "healthy"} />
+                          <HealthCard icon={<MemoryStick className="w-5 h-5 text-blue-600" />} label="Memory Usage" value={`${health.memory_usage.toFixed(1)}%`} status={health.memory_usage > 85 ? "warning" : health.memory_usage > 60 ? "caution" : "healthy"} />
+                          <HealthCard icon={<HardDrive className="w-5 h-5 text-green-600" />} label="Disk Usage" value={`${health.disk_usage.toFixed(1)}%`} status={health.disk_usage > 90 ? "warning" : health.disk_usage > 70 ? "caution" : "healthy"} />
+                          <HealthCard icon={<Zap className="w-5 h-5 text-purple-600" />} label="Event Loop Lag" value={`${health.event_loop_lag.toFixed(1)}ms`} status={health.event_loop_lag > 100 ? "warning" : health.event_loop_lag > 50 ? "caution" : "healthy"} />
+                        </div>
+                      </ScrollReveal>
+
+                      <ScrollReveal>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                          <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><Database className="w-5 h-5 text-violet-600" /> Database</h3>
+                            <div className="space-y-3">
+                              <MetricRow label="Database Size" value={fmtBytes(health.db_size_mb * 1024 * 1024)} />
+                              <MetricRow label="WAL Size" value={fmtBytes(health.wal_size_mb * 1024 * 1024)} />
+                              <MetricRow label="Last Backup" value={health.backup_status.last_backup ? fmtDate(health.backup_status.last_backup) : "Never"} />
+                              <MetricRow label="Backup Count" value={String(health.backup_status.backup_count)} />
+                              <MetricRow label="Backup Health" value={health.backup_status.healthy ? "Healthy" : "Needs Attention"} status={health.backup_status.healthy ? "healthy" : "warning"} />
+                            </div>
+                          </div>
+                          <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><Shield className="w-5 h-5 text-blue-600" /> Rate Limits & Errors</h3>
+                            <div className="space-y-3">
+                              <MetricRow label="Active Rate Limits" value={String(health.rate_limits.active)} />
+                              <MetricRow label="Blocked Today" value={fmtNumber(health.rate_limits.blocked_today)} />
+                              <MetricRow label="Errors (Last Hour)" value={String(health.errors_last_hour)} status={health.errors_last_hour > 10 ? "warning" : "healthy"} />
+                            </div>
+                          </div>
+                        </div>
+                      </ScrollReveal>
+
+                      <ScrollReveal>
+                        <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                          <div className="flex items-center justify-between gap-4 mb-4">
+                            <h3 className="text-lg font-semibold flex items-center gap-2"><Wrench className="w-5 h-5 text-orange-600" /> Maintenance Actions</h3>
+                            <div className="flex gap-3">
+                              <button onClick={triggerBackup} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors"><Database className="w-4 h-4" /> Trigger Backup</button>
+                              <button onClick={restartBot} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-rose-200 bg-rose-50 text-sm font-medium hover:border-rose-300 hover:bg-rose-100 transition-colors text-rose-700"><RefreshCw className="w-4 h-4" /> Restart Bot</button>
+                            </div>
+                          </div>
+                          <p className="text-sm text-[#5B6475]">Use these actions with caution. Restarting will disconnect all voice connections.</p>
+                        </div>
+                      </ScrollReveal>
+                    </>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
-                  <button onClick={savePresence} disabled={saving} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-sm font-semibold disabled:opacity-60"><Save className="w-4 h-4" /> {saving ? "Saving..." : "Save presence"}</button>
-                  <span className="text-xs text-[#64748B]">Uses secure CSRF-protected API.</span>
-                </div>
-              </div>
-            </ScrollReveal>
+              )}
 
-            <ScrollReveal>
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-base font-semibold">Server Owner Dashboard</h2>
-                  <p className="text-sm text-[#5B6475] mt-1">Manage server security settings for servers you own (or bot-owner access where configured).</p>
+              {/* AUDIT LOG TAB */}
+              {activeTab === "audit" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                      <div>
+                        <h2 className="text-xl font-semibold">Audit Log</h2>
+                        <p className="text-sm text-[#5B6475] mt-1">Track all owner dashboard actions.</p>
+                      </div>
+                      <div className="flex flex-wrap gap-3">
+                        <input value={auditFilters.actor} onChange={(e) => setAuditFilters({...auditFilters, actor: e.target.value})} placeholder="Filter by actor ID" className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm w-48" />
+                        <input value={auditFilters.action} onChange={(e) => setAuditFilters({...auditFilters, action: e.target.value})} placeholder="Filter by action" className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm w-48" />
+                        <select value={auditFilters.limit} onChange={(e) => setAuditFilters({...auditFilters, limit: parseInt(e.target.value)})} className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm">
+                          <option value="25">25</option><option value="50">50</option><option value="100">100</option><option value="200">200</option>
+                        </select>
+                        <button onClick={loadAudit} disabled={auditLoading} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors disabled:opacity-50"><RefreshCw className="w-4 h-4" /> Refresh</button>
+                      </div>
+                    </div>
+                  </ScrollReveal>
+
+                  <ScrollReveal>
+                    {auditLoading ? (
+                      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                        <table className="w-full">
+                          <thead className="bg-[#F8F9FC] border-b border-slate-200">
+                            <tr className="text-left text-sm font-semibold text-[#5B6475]">
+                              <th className="p-4">Time</th>
+                              <th className="p-4">Actor</th>
+                              <th className="p-4">Action</th>
+                              <th className="p-4">Target</th>
+                              <th className="p-4">Outcome</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {[1,2,3,4,5].map(i => <AuditRowSkeleton key={i} />)}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : auditLogs.length === 0 ? (
+                      <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
+                        <List className="w-12 h-12 mx-auto text-slate-300 mb-4" />
+                        <h3 className="text-lg font-semibold text-[#172033]">No Audit Logs</h3>
+                        <p className="text-sm text-[#5B6475] mt-2">No audit entries match your filters.</p>
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                        <table className="w-full">
+                          <thead className="bg-[#F8F9FC] border-b border-slate-200">
+                            <tr className="text-left text-sm font-semibold text-[#5B6475]">
+                              <th className="p-4">Time</th>
+                              <th className="p-4">Actor</th>
+                              <th className="p-4">Action</th>
+                              <th className="p-4">Target</th>
+                              <th className="p-4">Outcome</th>
+                              <th className="p-4">Details</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {auditLogs.map((log) => (
+                              <tr key={log.id} className="hover:bg-[#F8F9FC]">
+                                <td className="p-4 text-sm font-mono text-[#5B6475]">{fmtDate(log.created_at)}</td>
+                                <td className="p-4 text-sm font-mono text-[#172033]">{log.actor_discord_id}</td>
+                                <td className="p-4 text-sm font-medium text-[#172033]">{log.action}</td>
+                                <td className="p-4 text-sm text-[#5B6475]">{log.target_type ? `${log.target_type}:${log.target_id}` : "—"}</td>
+                                <td className="p-4">
+                                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${log.outcome === "success" ? "bg-emerald-100 text-emerald-700" : log.outcome === "failure" ? "bg-rose-100 text-rose-700" : "bg-slate-100 text-slate-700"}`}>
+                                    {log.outcome}
+                                  </span>
+                                </td>
+                                <td className="p-4">
+                                  <button onClick={() => alert(JSON.stringify(JSON.parse(log.metadata_json), null, 2))} className="text-xs text-violet-600 hover:underline font-mono">View JSON</button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </ScrollReveal>
                 </div>
-                <LiquidButton href="/dashboard" variant="secondary" size="sm">Open Dashboard <ArrowRight className="w-3 h-3" /></LiquidButton>
-              </div>
-            </ScrollReveal>
+              )}
+
+              {/* CONFIG TAB */}
+              {activeTab === "config" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <h2 className="text-xl font-semibold">Bot Configuration</h2>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-6">
+                      <div>
+                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><GitBranch className="w-5 h-5 text-violet-600" /> Environment Status</h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {ENV_KEYS.map(({key, label, required}) => (
+                            <ConfigRow key={key} label={label} value={process.env[key] ? "✓ Configured" : "✗ Missing"} status={process.env[key] ? "healthy" : required ? "warning" : "neutral"} />
+                          ))}
+                        </div>
+                      </div>
+                      <div className="border-t border-slate-200 pt-6">
+                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><Shield className="w-5 h-5 text-blue-600" /> Security Settings</h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <ConfigRow label="Owner IDs" value={BOT_OWNER_ID || "Not set"} status="healthy" />
+                          <ConfigRow label="Session Secret" value={process.env.SESSION_SECRET_KEY ? "✓ Configured" : "✗ Missing"} status={process.env.SESSION_SECRET_KEY ? "healthy" : "warning"} />
+                          <ConfigRow label="Vault Key" value={process.env.VAULT_ENCRYPTION_KEY ? "✓ Configured" : "✗ Missing"} status={process.env.VAULT_ENCRYPTION_KEY ? "healthy" : "warning"} />
+                          <ConfigRow label="Gemini API" value={process.env.GEMINI_API_KEY ? "✓ Configured" : "✗ Missing"} status={process.env.GEMINI_API_KEY ? "healthy" : "neutral"} />
+                          <ConfigRow label="Groq API" value={process.env.GROQ_API_KEY ? "✓ Configured" : "✗ Missing"} status={process.env.GROQ_API_KEY ? "healthy" : "neutral"} />
+                          <ConfigRow label="Discord Client Secret" value={process.env.DISCORD_CLIENT_SECRET ? "✓ Configured" : "✗ Missing"} status={process.env.DISCORD_CLIENT_SECRET ? "healthy" : "warning"} />
+                        </div>
+                      </div>
+                      <div className="border-t border-slate-200 pt-6">
+                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><ExternalLink className="w-5 h-5 text-orange-600" /> External Services</h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <ConfigRow label="Discord Redirect URI" value={process.env.DASHBOARD_REDIRECT_URI || "Not set"} status={process.env.DASHBOARD_REDIRECT_URI ? "healthy" : "warning"} />
+                          <ConfigRow label="Frontend URL" value={process.env.DASHBOARD_FRONTEND_URL || "Not set"} status={process.env.DASHBOARD_FRONTEND_URL ? "healthy" : "warning"} />
+                          <ConfigRow label="API Base URL" value={process.env.NEXT_PUBLIC_API_URL || "Not set"} status={process.env.NEXT_PUBLIC_API_URL ? "healthy" : "neutral"} />
+                          <ConfigRow label="Site URL" value={process.env.NEXT_PUBLIC_SITE_URL || "Not set"} status={process.env.NEXT_PUBLIC_SITE_URL ? "healthy" : "neutral"} />
+                        </div>
+                      </div>
+                    </div>
+                  </ScrollReveal>
+                </div>
+              )}
+            </motion.div>
           </>
         )}
 
-        <div className="text-xs text-[#5B6475] p-4 text-center">
-          Signed in as bot owner? Go to <Link href="/dashboard" className="text-[#4F46E5] hover:underline">Server Dashboard</Link>. Need setup help? <Link href="/support" className="text-[#4F46E5] hover:underline">Support</Link>.
+        <div className="text-xs text-[#5B6475] p-4 text-center border-t border-slate-200">
+          <p>KROVEX Owner Command Center • <Link href="/dashboard" className="text-[#4F46E5] hover:underline">Server Dashboard</Link> • <Link href="/support" className="text-[#4F46E5] hover:underline">Support</Link> • <Link href="/docs" className="text-[#4F46E5] hover:underline">Documentation</Link></p>
         </div>
       </main>
     </div>
   );
 }
+
+// Helper Components
+function StatCard({ icon, label, value, trend, trendLabel }: { icon: React.ReactNode; label: string; value: string; trend: "up" | "down" | "neutral"; trendLabel: string }) {
+  const trendColors = { up: "text-emerald-600 bg-emerald-50", down: "text-rose-600 bg-rose-50", neutral: "text-slate-600 bg-slate-50" };
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="flex items-center justify-between">
+        <div className="p-2 rounded-xl bg-violet-100">{icon}</div>
+        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${trendColors[trend]}`}>{trendLabel}</span>
+      </div>
+      <p className="mt-3 text-2xl font-bold text-[#172033]">{value}</p>
+      <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">{label}</p>
+    </div>
+  );
+}
+
+function StatCardSkeleton() {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 animate-pulse">
+      <div className="h-5 w-10 bg-slate-200 rounded mb-3" />
+      <div className="h-8 w-20 bg-slate-200 rounded mb-2" />
+      <div className="h-3 w-16 bg-slate-200 rounded" />
+    </div>
+  );
+}
+
+function HealthCard({ icon, label, value, status }: { icon: React.ReactNode; label: string; value: string; status: "healthy" | "caution" | "warning" }) {
+  const statusColors = { healthy: "text-emerald-600 bg-emerald-50", caution: "text-amber-600 bg-amber-50", warning: "text-rose-600 bg-rose-50" };
+  const statusLabels = { healthy: "Healthy", caution: "Caution", warning: "Warning" };
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="flex items-center justify-between">
+        <div className="p-2 rounded-xl bg-blue-100">{icon}</div>
+        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${statusColors[status]}`}>{statusLabels[status]}</span>
+      </div>
+      <p className="mt-3 text-2xl font-bold text-[#172033]">{value}</p>
+      <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">{label}</p>
+    </div>
+  );
+}
+
+function MetricRow({ label, value, status = "neutral" }: { label: string; value: string; status?: "healthy" | "caution" | "warning" | "neutral" }) {
+  const statusColors = { healthy: "text-emerald-600", caution: "text-amber-600", warning: "text-rose-600", neutral: "text-[#172033]" };
+  return (
+    <div className="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
+      <span className="text-sm text-[#5B6475]">{label}</span>
+      <span className={`text-sm font-semibold ${statusColors[status]}`}>{value}</span>
+    </div>
+  );
+}
+
+function ConfigRow({ label, value, status }: { label: string; value: string; status: "healthy" | "caution" | "warning" | "neutral" }) {
+  const statusColors = { healthy: "text-emerald-600 bg-emerald-50", caution: "text-amber-600 bg-amber-50", warning: "text-rose-600 bg-rose-50", neutral: "text-slate-600 bg-slate-50" };
+  const statusLabels = { healthy: "Configured", caution: "Optional", warning: "Missing", neutral: "Not Set" };
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <p className="text-sm font-medium text-[#172033]">{label}</p>
+      <p className="mt-1 text-sm font-mono text-[#5B6475]">{value}</p>
+      <span className={`mt-2 inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${statusColors[status]}`}>{statusLabels[status]}</span>
+    </div>
+  );
+}
+
+function GuildCard({ guild, onLeave }: { guild: GuildInfo; onLeave: () => void }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-200 transition-colors">
+      <div className="flex items-start gap-4">
+        <div className="w-14 h-14 rounded-xl bg-violet-100 flex items-center justify-center flex-shrink-0">
+          {guild.icon ? (
+            <img src={`https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png`} alt="" className="w-full h-full rounded-xl object-cover" />
+          ) : (
+            <Server className="w-7 h-7 text-violet-600" />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-semibold text-[#172033] truncate">{guild.name}</p>
+          <p className="text-xs text-[#5B6475] font-mono mt-1">{guild.id}</p>
+          <div className="flex flex-wrap gap-3 mt-3 text-[11px] text-[#64748B]">
+            <span className="inline-flex items-center gap-1"><Users className="w-3 h-3" /> {guild.member_count.toLocaleString()} members</span>
+            <span className="inline-flex items-center gap-1"><Shield className="w-3 h-3" /> Level {guild.security_level ?? "N/A"}</span>
+            <span className={`inline-flex items-center gap-1 ${guild.bot_present ? "text-emerald-600" : "text-rose-600"}`}><Activity className="w-3 h-3" /> {guild.bot_present ? "Bot Present" : "Bot Missing"}</span>
+          </div>
+        </div>
+        <button onClick={onLeave} className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-medium hover:bg-rose-100 transition-colors flex-shrink-0">Leave</button>
+      </div>
+    </div>
+  );
+}
+
+function GuildCardSkeleton() {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 animate-pulse">
+      <div className="flex items-start gap-4">
+        <div className="w-14 h-14 rounded-xl bg-slate-200" />
+        <div className="flex-1">
+          <div className="h-5 w-40 bg-slate-200 rounded mb-2" />
+          <div className="h-4 w-24 bg-slate-200 rounded mb-3" />
+          <div className="flex gap-3"><div className="h-3 w-20 bg-slate-200 rounded" /><div className="h-3 w-20 bg-slate-200 rounded" /><div className="h-3 w-24 bg-slate-200 rounded" /></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AuditRowSkeleton() {
+  return (
+    <tr className="animate-pulse">
+      <td className="p-4"><div className="h-4 w-28 bg-slate-200 rounded" /></td>
+      <td className="p-4"><div className="h-4 w-24 bg-slate-200 rounded" /></td>
+      <td className="p-4"><div className="h-4 w-32 bg-slate-200 rounded" /></td>
+      <td className="p-4"><div className="h-4 w-20 bg-slate-200 rounded" /></td>
+      <td className="p-4"><div className="h-4 w-16 bg-slate-200 rounded" /></td>
+      <td className="p-4"><div className="h-4 w-16 bg-slate-200 rounded" /></td>
+    </tr>
+  );
+}
+
+const PRESETS = [
+  { name: "Protecting Servers", type: "playing", status: "online", url: "" },
+  { name: "Monitoring Security", type: "watching", status: "online", url: "" },
+  { name: "Listening for Threats", type: "listening", status: "online", url: "" },
+  { name: "Maintenance Mode", type: "competing", status: "dnd", url: "" },
+  { name: "Streaming Security Tips", type: "streaming", status: "online", url: "https://twitch.tv/krovex" },
+  { name: "Standby", type: "playing", status: "idle", url: "" },
+];
+
+const ENV_KEYS = [
+  { key: "DISCORD_CLIENT_ID", label: "Discord Client ID", required: true },
+  { key: "DISCORD_CLIENT_SECRET", label: "Discord Client Secret", required: true },
+  { key: "BOT_OWNER_ID", label: "Bot Owner ID(s)", required: true },
+  { key: "SESSION_SECRET_KEY", label: "Session Secret", required: true },
+  { key: "VAULT_ENCRYPTION_KEY", label: "Vault Encryption Key", required: false },
+  { key: "GEMINI_API_KEY", label: "Gemini API Key", required: false },
+  { key: "GROQ_API_KEY", label: "Groq API Key", required: false },
+  { key: "DASHBOARD_REDIRECT_URI", label: "Dashboard Redirect URI", required: true },
+  { key: "DASHBOARD_FRONTEND_URL", label: "Frontend URL", required: true },
+  { key: "NEXT_PUBLIC_API_URL", label: "API Base URL", required: true },
+  { key: "NEXT_PUBLIC_SITE_URL", label: "Site URL", required: false },
+  { key: "NEXT_PUBLIC_DISCORD_CLIENT_ID", label: "Public Discord Client ID", required: true },
+  { key: "NEXT_PUBLIC_BOT_OWNER_ID", label: "Public Bot Owner ID", required: true },
+  { key: "SPOTIFY_CLIENT_ID", label: "Spotify Client ID", required: false },
+  { key: "SPOTIFY_CLIENT_SECRET", label: "Spotify Client Secret", required: false },
+  { key: "YOUTUBE_API_KEY", label: "YouTube API Key", required: false },
+];
