@@ -418,6 +418,50 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
         await self._execute_rewrite(UnifiedContext.from_interaction(interaction), text)
 
 
+    @commands.command(name="vibecheck", aliases=["vibe"], help="Check someone's vibe (playful).")
+    async def vibecheck_prefix(self, ctx: commands.Context, member: Optional[discord.Member] = None) -> None:
+        target = member or ctx.author
+        score = random.randint(0, 100)
+        labels = [(90,"God-tier aura"),(75,"Elite vibe"),(60,"Solid energy"),(40,"Mid but chill"),(20,"Chaotic neutral"),(0,"Needs a snack")]
+        label = next(l for n,l in labels if score >= n)
+        bar = "█" * (score // 10) + "░" * (10 - score // 10)
+        embed = EmbedBuilder.base(title="Vibe Check", description=f"{target.mention}\n\n`{bar}` **{score}/100**\n**{label}**", color=BRAND_COLOR)
+        await UnifiedContext.from_prefix(ctx).reply(embed=embed)
+
+    @commands.command(name="fortune", help="Get a KROVEX-themed fortune.")
+    async def fortune_prefix(self, ctx: commands.Context) -> None:
+        fortunes = [
+            "Today your luck is loading... but it will arrive.",
+            "A good decision you made earlier will pay off soon.",
+            "Your next W is closer than you think.",
+            "Someone is about to appreciate your effort.",
+            "Stay calm. The chaos is not your problem today.",
+            "A small risk will bring a fun reward.",
+            "Your vibe will confuse your enemies (in a good way).",
+            "You will dodge drama like a pro today.",
+            "The server gods approve of your energy.",
+            "Trust the process. Even lag ends eventually.",
+        ]
+        embed = EmbedBuilder.base(title="KROVEX Fortune", description=f"🔮 {random.choice(fortunes)}", color=BRAND_COLOR)
+        await UnifiedContext.from_prefix(ctx).reply(embed=embed)
+
+    @commands.command(name="ship", help="Playful compatibility check between two users.")
+    async def ship_prefix(self, ctx: commands.Context, user1: discord.Member, user2: Optional[discord.Member] = None) -> None:
+        a = user1
+        b = user2 or ctx.author
+        if a.id == b.id:
+            await UnifiedContext.from_prefix(ctx).send_error("Ship failed", "Pick two different people.")
+            return
+        seed = (min(a.id,b.id), max(a.id,b.id))
+        rng = random.Random(seed)
+        score = rng.randint(5, 100)
+        heart = "💔" if score < 30 else "💛" if score < 60 else "💖" if score < 85 else "💞"
+        bar = "█" * (score // 10) + "░" * (10 - score // 10)
+        names = f"{a.display_name[:8]} + {b.display_name[:8]}"
+        embed = EmbedBuilder.base(title=f"{heart} Ship Meter", description=f"**{names}**\n`{bar}` **{score}%**", color=BRAND_COLOR)
+        await UnifiedContext.from_prefix(ctx).reply(embed=embed)
+
+
 async def setup(bot: DeathBot) -> None:
     """Setup hook to register cog."""
     await bot.add_cog(Fun(bot))
