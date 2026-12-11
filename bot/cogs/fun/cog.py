@@ -462,6 +462,45 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
         await UnifiedContext.from_prefix(ctx).reply(embed=embed)
 
 
+    @commands.command(name="compliment", aliases=["praise"], help="Give someone a wholesome compliment.")
+    async def compliment_prefix(self, ctx: commands.Context, member: Optional[discord.Member] = None) -> None:
+        target = member or ctx.author
+        lines = [
+            "has main-character energy today.",
+            "is low-key carrying the whole vibe.",
+            "makes this server better just by being here.",
+            "has elite problem-solving energy.",
+            "is dangerously consistent. Respect.",
+            "has a W personality.",
+        ]
+        embed = EmbedBuilder.base(title="Compliment", description=f"{target.mention} {random.choice(lines)}", color=0x22C55E)
+        await UnifiedContext.from_prefix(ctx).reply(embed=embed)
+
+    @commands.command(name="roast", help="Light playful roast (safe).")
+    async def roast_prefix(self, ctx: commands.Context, member: Optional[discord.Member] = None) -> None:
+        target = member or ctx.author
+        lines = [
+            "is proof that Wi-Fi can have mood swings.",
+            "types like their keyboard needs a motivational speech.",
+            "has 'I'll do it in 5 minutes' energy.",
+            "is running on confidence and 2% battery.",
+            "could lose a staring contest with a loading screen.",
+            "has big brain ideas... loading... still loading.",
+        ]
+        embed = EmbedBuilder.base(title="Light Roast", description=f"{target.mention} {random.choice(lines)}", color=0xF59E0B)
+        await UnifiedContext.from_prefix(ctx).reply(embed=embed)
+
+    @commands.command(name="rate", help="Rate something out of 10 (playful).")
+    async def rate_prefix(self, ctx: commands.Context, *, thing: str) -> None:
+        thing = thing.strip()
+        if len(thing) > 80:
+            await UnifiedContext.from_prefix(ctx).send_error("Too long", "Keep it under 80 characters.")
+            return
+        score = random.randint(0, 10)
+        comment = ["criminally underrated","solid","kinda mid","actually fire","mysteriously decent","chaotic but iconic"][score % 6]
+        embed = EmbedBuilder.base(title="KROVEX Rating", description=f"**{thing}**\nRating: **{score}/10** — {comment}.", color=BRAND_COLOR)
+        await UnifiedContext.from_prefix(ctx).reply(embed=embed)
+
 async def setup(bot: DeathBot) -> None:
     """Setup hook to register cog."""
     await bot.add_cog(Fun(bot))
