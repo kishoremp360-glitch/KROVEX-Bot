@@ -809,3 +809,31 @@ class StickyMessageRecord:
             created_at=row.get("created_at", utc_now()),
         )
 
+@dataclass
+class OwnerDashboardAuditRecord:
+    id: int
+    actor_discord_id: int
+    action: str
+    target_type: Optional[str]
+    target_id: Optional[str]
+    outcome: str
+    metadata_json: str
+    created_at: Any = field(default_factory=utc_now)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_row(cls, row: Dict[str, Any]) -> OwnerDashboardAuditRecord:
+        return cls(
+            id=int(row["id"]),
+            actor_discord_id=int(row["actor_discord_id"]),
+            action=str(row["action"]),
+            target_type=row.get("target_type"),
+            target_id=row.get("target_id"),
+            outcome=str(row["outcome"]),
+            metadata_json=str(row.get("metadata_json", "{}")),
+            created_at=row.get("created_at", utc_now()),
+        )
+
+

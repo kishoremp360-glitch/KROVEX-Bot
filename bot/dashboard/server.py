@@ -219,6 +219,8 @@ class DashboardServer:
         self.app.router.add_get("/api/guilds/{guild_id}/modules", self.handle_guild_modules)
         self.app.router.add_get("/api/owner/status", self.handle_owner_status)
         self.app.router.add_post("/api/owner/presence", self.handle_owner_presence)
+        self.app.router.add_get("/api/owner/audit", self.handle_owner_audit)
+        self.app.router.add_get("/api/owner/audit/{audit_id}", self.handle_owner_audit_detail)
         self.app.router.add_get("/dashboard", self.handle_dashboard_redirect)
         self.app.router.add_get("/dashboard/security", self.handle_security_dashboard_page)
 
@@ -408,6 +410,7 @@ class DashboardServer:
         if session_id:
             destroyed = self.session_manager.destroy_session(session_id)
             logger.info("Dashboard logout (user_id=%s, session_destroyed=%s)", getattr(session, "user_id", None), bool(destroyed))
+        self._audit_log(request, "logout", "success", "session", str(session.user_id) if session else None)
 
         response = web.json_response({"success": True, "message": "Logged out successfully"})
         self._clear_session_cookie(response)
@@ -436,6 +439,7 @@ class DashboardServer:
             logger.warning("Session handoff exchange failed: session missing/expired (handoff consumed)")
             return web.json_response({"error": "InvalidSession", "message": "Session no longer valid"}, status=401)
         logger.info("Session handoff exchange success (user_id=%s)", sess.user_id)
+        self._audit_log(request, "session_handoff", "success", "session", str(sess.user_id))
         response = web.json_response({"session_token": sess.session_id, "expires_in": max(0, int(sess.max_age_seconds - (time.time() - sess.created_at)))})
         # Also set cookie (helps when cookies work but redirect fragment fallback was used).
         self._set_session_cookie(response, sess.session_id)
@@ -550,6 +554,43 @@ class DashboardServer:
             )
         return None
 
+    def _audit_log(
+        self,
+        request: web.Request,
+        action: str,
+        outcome: str,
+        target_type: Optional[str] = None,
+        target_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Log an owner dashboard audit entry (fire-and-forget)."""
+        audit_repo = getattr(self.bot, "owner_dashboard_audit_repo", None)
+        if not audit_repo:
+            return
+        try:
+            session = request.get(SESSION_KEY)
+            actor_id = session.user_id if session else request.get(USER_ID_KEY)
+            if actor_id is None:
+                return
+            meta = metadata or {}
+            if target_id is not None:
+                meta["target_id"] = target_id
+            if target_type is not None:
+                meta["target_type"] = target_type
+            # Fire-and-forget; failures should not block the main operation
+            asyncio.create_task(
+                audit_repo.log_action(
+                    actor_discord_id=int(actor_id),
+                    action=action,
+                    outcome=outcome,
+                    target_type=target_type,
+                    target_id=str(target_id) if target_id is not None else None,
+                    metadata=meta,
+                )
+            )
+        except Exception:
+            pass
+
     async def _authorize_guild_request(self, request: web.Request) -> tuple[Optional[int], Optional[web.Response]]:
         """Validate session user is the verified Discord Server Owner (or configured bot owner) for match_info guild_id."""
         session: Session = request[SESSION_KEY]  # type: ignore
@@ -634,6 +675,7 @@ class DashboardServer:
         if updates:
             await repo.update_settings(guild_id, **updates)
             logger.info("Security settings updated (guild_id=%s, user_id=%s, keys=%s)", guild_id, request.get(USER_ID_KEY), ",".join(sorted(updates.keys())))
+            self._audit_log(request, "security_settings_update", "success", "guild_security", str(guild_id), {"keys": list(updates.keys())})
         else:
             logger.info("Security settings update ignored (no valid keys) (guild_id=%s, user_id=%s)", guild_id, request.get(USER_ID_KEY))
         return web.json_response({"status": "updated", "guild_id": str(guild_id), "updates": updates})
@@ -663,6 +705,7 @@ class DashboardServer:
             logger.warning("Incident status update failed (not found) (guild_id=%s, incident_id=%s, user_id=%s)", guild_id, inc_id, session.user_id)
             return web.json_response({"error": "NotFound", "message": "Incident not found"}, status=404)
         logger.info("Incident status updated (guild_id=%s, incident_id=%s, status=%s, user_id=%s)", guild_id, inc_id, status_val, session.user_id)
+        self._audit_log(request, "incident_status_update", "success", "incident", str(inc_id), {"guild_id": str(guild_id), "new_status": status_val})
         return web.json_response({"status": "updated", "incident_id": inc_id, "new_status": status_val})
 
     @require_auth
@@ -737,6 +780,7 @@ class DashboardServer:
         else:
             cnt, failed = await safe_lockdown_guild(guild, db, reason="KROVEX Web Dashboard Owner Lockdown")
         logger.warning("Guild lockdown action executed (guild_id=%s, user_id=%s, action=%s, channels_updated=%d, failed=%d)", guild_id, request.get(USER_ID_KEY), action, cnt, failed)
+        self._audit_log(request, "guild_lockdown", "success", "guild_lockdown", str(guild_id), {"action": action, "channels_updated": cnt, "failed": failed})
         return web.json_response({"status": "ok", "action": action, "channels_updated": cnt, "failed": failed})
 
     @require_auth
@@ -1060,6 +1104,49 @@ class DashboardServer:
         session: Session = request[SESSION_KEY]  # type: ignore
         logger.info("Bot presence updated by owner (user_id=%s, status=%s, activity_type=%s)", session.user_id, status_name, activity_type)
         return web.json_response({"status": "updated", "presence": {"status": status_name, "activity_type": activity_type, "activity_name": activity_name}})
+
+    @require_auth
+    async def handle_owner_audit(self, request: web.Request) -> web.Response:
+        """Get recent owner dashboard audit logs (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            limit = int(request.query.get("limit", "100"))
+        except ValueError:
+            limit = 100
+        limit = max(1, min(limit, 500))
+        actor_filter = request.query.get("actor")
+        action_filter = request.query.get("action")
+        actor_id = int(actor_filter) if actor_filter and actor_filter.isdigit() else None
+        action = action_filter if action_filter else None
+
+        audit_repo = getattr(self.bot, "owner_dashboard_audit_repo", None)
+        if not audit_repo:
+            return web.json_response({"error": "ServiceUnavailable", "message": "Audit service not available"}, status=503)
+
+        records = await audit_repo.get_recent(limit=limit, actor_discord_id=actor_id, action=action)
+        return web.json_response({"audit": [r.to_dict() for r in records]})
+
+    @require_auth
+    async def handle_owner_audit_detail(self, request: web.Request) -> web.Response:
+        """Get a single audit log entry by ID (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            audit_id = int(request.match_info.get("audit_id"))
+        except (ValueError, TypeError):
+            return web.json_response({"error": "BadRequest", "message": "Invalid audit ID"}, status=400)
+
+        audit_repo = getattr(self.bot, "owner_dashboard_audit_repo", None)
+        if not audit_repo:
+            return web.json_response({"error": "ServiceUnavailable", "message": "Audit service not available"}, status=503)
+
+        record = await audit_repo.get_by_id(audit_id)
+        if not record:
+            return web.json_response({"error": "NotFound", "message": "Audit record not found"}, status=404)
+        return web.json_response(record.to_dict())
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""
