@@ -313,13 +313,13 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
     async def mathduel_prefix(self, ctx: commands.Context, opponent: discord.Member) -> None:
         await self._execute_mathduel(UnifiedContext.from_prefix(ctx), opponent)
 
-    async def _execute_ask(self, ctx: UnifiedContext, question: str) -> None:
-        question = (question or "").strip()
-        if not question:
-            await ctx.send_error("Missing question", "Usage: `!ask <your question>`")
+    async def _groq_chat(self, ctx: UnifiedContext, *, system: str, user_text: str, title: str, max_input: int = 1200) -> None:
+        user_text = (user_text or "").strip()
+        if not user_text:
+            await ctx.send_error("Missing input", "Please provide text (or reply to a message).")
             return
-        if len(question) > 500:
-            await ctx.send_error("Too long", "Please keep your question under 500 characters.")
+        if len(user_text) > max_input:
+            await ctx.send_error("Too long", f"Please keep input under {max_input} characters.")
             return
         api_key = getattr(getattr(self.bot, "config", None), "groq_api_key", None)
         model = getattr(getattr(self.bot, "config", None), "groq_model", "llama-3.1-8b-instant")
@@ -329,11 +329,11 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
         payload = {
             "model": model,
             "messages": [
-                {"role": "system", "content": "You are KROVEX AI assistant. Be helpful, concise, and safe. Keep answers under 1200 characters."},
-                {"role": "user", "content": question},
+                {"role": "system", "content": system},
+                {"role": "user", "content": user_text},
             ],
             "temperature": 0.4,
-            "max_tokens": 350,
+            "max_tokens": 450,
         }
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         try:
@@ -358,7 +358,6 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
         except Exception as e:
             await ctx.send_error("AI error", f"Could not contact Groq: {type(e).__name__}")
             return
-
         answer = ""
         try:
             answer = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
@@ -367,14 +366,12 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
         if not answer:
             await ctx.send_error("No answer", "Groq returned an empty response.")
             return
-        answer = answer[:1800]
-        embed = EmbedBuilder.base(
-            title="KROVEX AI",
-            description=answer,
-            color=BRAND_COLOR,
-        )
-        embed.set_footer(text=f"Model: {model} • Asked by {ctx.author.display_name}")
+        embed = EmbedBuilder.base(title=title, description=answer[:1800], color=BRAND_COLOR)
+        embed.set_footer(text=f"Model: {model} • Requested by {ctx.author.display_name}")
         await ctx.reply(embed=embed)
+
+    async def _execute_ask(self, ctx: UnifiedContext, question: str) -> None:
+        await self._groq_chat(ctx, system="You are KROVEX AI assistant. Be helpful, concise, and safe. Keep answers under 1200 characters.", user_text=question, title="KROVEX AI", max_input=500)
 
     @commands.command(name="ask", aliases=["ai", "groq"], help="Ask KROVEX AI (Groq). Usage: !ask <question>")
     @commands.cooldown(1, 10, commands.BucketType.user)
@@ -386,6 +383,39 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
     @app_commands.checks.cooldown(1, 10.0, key=lambda i: i.user.id)
     async def ask_slash(self, interaction: discord.Interaction, question: str) -> None:
         await self._execute_ask(UnifiedContext.from_interaction(interaction), question)
+
+    async def _execute_summarize(self, ctx: UnifiedContext, text: str) -> None:
+        text = (text or "").strip()
+        if not text and ctx.message and ctx.message.reference and ctx.message.reference.resolved:
+            ref = ctx.message.reference.resolved
+            if isinstance(ref, discord.Message):
+                text = (ref.content or "").strip()
+        await self._groq_chat(ctx, system="Summarize the user's text clearly and concisely. Use short bullet points when helpful. Keep it factual and safe.", user_text=text, title="KROVEX AI Summary", max_input=2000)
+
+    async def _execute_rewrite(self, ctx: UnifiedContext, text: str) -> None:
+        await self._groq_chat(ctx, system="Rewrite the user's text to be clearer, polite, and professional while keeping the original meaning. Return only the rewritten text.", user_text=text, title="KROVEX AI Rewrite", max_input=1500)
+
+    @commands.command(name="summarize", aliases=["summary", "tldr"], help="Summarize text (or reply to a message with !summarize).")
+    @commands.cooldown(1, 10, commands.BucketType.user)
+    async def summarize_prefix(self, ctx: commands.Context, *, text: str = "") -> None:
+        await self._execute_summarize(UnifiedContext.from_prefix(ctx), text)
+
+    @app_commands.command(name="summarize", description="Summarize text with KROVEX AI")
+    @app_commands.describe(text="Text to summarize")
+    @app_commands.checks.cooldown(1, 10.0, key=lambda i: i.user.id)
+    async def summarize_slash(self, interaction: discord.Interaction, text: str) -> None:
+        await self._execute_summarize(UnifiedContext.from_interaction(interaction), text)
+
+    @commands.command(name="rewrite", aliases=["rephrase"], help="Rewrite text clearly and professionally.")
+    @commands.cooldown(1, 10, commands.BucketType.user)
+    async def rewrite_prefix(self, ctx: commands.Context, *, text: str = "") -> None:
+        await self._execute_rewrite(UnifiedContext.from_prefix(ctx), text)
+
+    @app_commands.command(name="rewrite", description="Rewrite text clearly and professionally")
+    @app_commands.describe(text="Text to rewrite")
+    @app_commands.checks.cooldown(1, 10.0, key=lambda i: i.user.id)
+    async def rewrite_slash(self, interaction: discord.Interaction, text: str) -> None:
+        await self._execute_rewrite(UnifiedContext.from_interaction(interaction), text)
 
 
 async def setup(bot: DeathBot) -> None:
