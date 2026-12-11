@@ -46,6 +46,22 @@ ALLOWED_ORIGINS = {
 }
 
 
+class SimpleRateLimiter:
+    def __init__(self) -> None:
+        self._hits: dict[str, list[float]] = {}
+
+    def allow(self, key: str, limit: int, window_seconds: int) -> bool:
+        now = time.time()
+        window_start = now - window_seconds
+        hits = [t for t in self._hits.get(key, []) if t >= window_start]
+        if len(hits) >= limit:
+            self._hits[key] = hits
+            return False
+        hits.append(now)
+        self._hits[key] = hits
+        return True
+
+
 @web.middleware
 async def cors_middleware(request: web.Request, handler: Callable) -> web.StreamResponse:
     """Handle Cross-Origin Resource Sharing (CORS) and preflight requests for Vercel."""
@@ -169,6 +185,7 @@ class DashboardServer:
         self._runner: Optional[web.AppRunner] = None
         self._site: Optional[web.TCPSite] = None
         self._running: bool = False
+        self._rate_limiter = SimpleRateLimiter()
 
         self._register_routes()
 
@@ -242,8 +259,22 @@ class DashboardServer:
         """Minimal public health check endpoint."""
         return web.json_response({"status": "ok"})
 
+    def _client_ip(self, request: web.Request) -> str:
+        fwd = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        return fwd or (request.remote or "unknown")
+
+    def _rate_limit_or_429(self, request: web.Request, bucket: str, limit: int, window: int) -> Optional[web.Response]:
+        key = f"{bucket}:{self._client_ip(request)}"
+        if self._rate_limiter.allow(key, limit, window):
+            return None
+        logger.warning("Rate limit hit (bucket=%s, ip=%s)", bucket, self._client_ip(request))
+        return web.json_response({"error": "RateLimited", "message": "Too many requests. Please wait and try again."}, status=429)
+
     async def handle_login(self, request: web.Request) -> web.Response:
         """Initiate OAuth2 handshake with encrypted state that survives instance changes."""
+        limited = self._rate_limit_or_429(request, "oauth_login", 20, 60)
+        if limited is not None:
+            return limited
         code_verifier, code_challenge = generate_pkce_pair()
         redirect_after = request.query.get("redirect", "/dashboard")
         if not redirect_after.startswith("/") or redirect_after.startswith("//"):
@@ -272,6 +303,9 @@ class DashboardServer:
 
     async def handle_callback(self, request: web.Request) -> web.Response:
         """Process Discord authorization callback, validate state, and establish session."""
+        limited = self._rate_limit_or_429(request, "oauth_callback", 30, 60)
+        if limited is not None:
+            return limited
         # 1. Check for Discord error response (e.g. user cancelled)
         error = request.query.get("error")
         if error:
@@ -381,13 +415,18 @@ class DashboardServer:
 
     async def handle_session_exchange(self, request: web.Request) -> web.Response:
         """Exchange a short-lived one-time handoff code for a session token (cross-site cookie fallback)."""
+        limited = self._rate_limit_or_429(request, "session_exchange", 20, 60)
+        if limited is not None:
+            return limited
         try:
             body = await request.json()
         except Exception:
             body = {}
-        code = (body or {}).get("code")
-        if not code or not isinstance(code, str):
-            return web.json_response({"error": "BadRequest", "message": "Missing exchange code"}, status=400)
+        if not isinstance(body, dict):
+            return web.json_response({"error": "BadRequest", "message": "Invalid JSON body"}, status=400)
+        code = body.get("code")
+        if not code or not isinstance(code, str) or len(code) > 256:
+            return web.json_response({"error": "BadRequest", "message": "Missing or invalid exchange code"}, status=400)
         handoff = self.session_manager.consume_handoff_code(code)
         if not handoff:
             logger.warning("Session handoff exchange failed: invalid/expired/used code")
@@ -977,10 +1016,18 @@ class DashboardServer:
             payload = await request.json()
         except Exception:
             payload = {}
-        status_name = str((payload or {}).get("status", "online")).lower().strip()
-        activity_type = str((payload or {}).get("activity_type", "playing")).lower().strip()
-        activity_name = str((payload or {}).get("activity_name", "")).strip()
-        activity_url = str((payload or {}).get("url", "")).strip() or None
+        if not isinstance(payload, dict):
+            return web.json_response({"error": "BadRequest", "message": "Invalid JSON body"}, status=400)
+        allowed_keys = {"status", "activity_type", "activity_name", "url"}
+        unknown = set(payload.keys()) - allowed_keys
+        if unknown:
+            return web.json_response({"error": "BadRequest", "message": f"Unknown fields: {', '.join(sorted(unknown))}"}, status=400)
+        status_name = str(payload.get("status", "online")).lower().strip()
+        activity_type = str(payload.get("activity_type", "playing")).lower().strip()
+        activity_name = str(payload.get("activity_name", "")).strip()
+        activity_url = str(payload.get("url", "")).strip() or None
+        if activity_url and not (activity_url.startswith("https://") or activity_url.startswith("http://")):
+            return web.json_response({"error": "BadRequest", "message": "URL must start with http:// or https://"}, status=400)
 
         import discord
         status_map = {
