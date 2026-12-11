@@ -1,6 +1,7 @@
 """Asynchronous web server engine, routes, middleware, and lifecycle manager for KROVEX."""
 from __future__ import annotations
 
+import asyncio
 import base64
 import functools
 import hashlib
@@ -8,6 +9,8 @@ import json
 import os
 import secrets
 import time
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from aiohttp import web
@@ -219,6 +222,14 @@ class DashboardServer:
         self.app.router.add_get("/api/guilds/{guild_id}/modules", self.handle_guild_modules)
         self.app.router.add_get("/api/owner/status", self.handle_owner_status)
         self.app.router.add_post("/api/owner/presence", self.handle_owner_presence)
+        self.app.router.add_get("/api/owner/audit", self.handle_owner_audit)
+        self.app.router.add_get("/api/owner/audit/{audit_id}", self.handle_owner_audit_detail)
+        self.app.router.add_get("/api/owner/guilds", self.handle_owner_guilds)
+        self.app.router.add_post("/api/owner/guilds/{guild_id}/leave", self.handle_owner_guild_leave)
+        self.app.router.add_get("/api/owner/health", self.handle_owner_health)
+        self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
+        self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
+        self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
         self.app.router.add_get("/dashboard", self.handle_dashboard_redirect)
         self.app.router.add_get("/dashboard/security", self.handle_security_dashboard_page)
 
@@ -408,6 +419,7 @@ class DashboardServer:
         if session_id:
             destroyed = self.session_manager.destroy_session(session_id)
             logger.info("Dashboard logout (user_id=%s, session_destroyed=%s)", getattr(session, "user_id", None), bool(destroyed))
+        self._audit_log(request, "logout", "success", "session", str(session.user_id) if session else None)
 
         response = web.json_response({"success": True, "message": "Logged out successfully"})
         self._clear_session_cookie(response)
@@ -436,6 +448,7 @@ class DashboardServer:
             logger.warning("Session handoff exchange failed: session missing/expired (handoff consumed)")
             return web.json_response({"error": "InvalidSession", "message": "Session no longer valid"}, status=401)
         logger.info("Session handoff exchange success (user_id=%s)", sess.user_id)
+        self._audit_log(request, "session_handoff", "success", "session", str(sess.user_id))
         response = web.json_response({"session_token": sess.session_id, "expires_in": max(0, int(sess.max_age_seconds - (time.time() - sess.created_at)))})
         # Also set cookie (helps when cookies work but redirect fragment fallback was used).
         self._set_session_cookie(response, sess.session_id)
@@ -550,6 +563,43 @@ class DashboardServer:
             )
         return None
 
+    def _audit_log(
+        self,
+        request: web.Request,
+        action: str,
+        outcome: str,
+        target_type: Optional[str] = None,
+        target_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Log an owner dashboard audit entry (fire-and-forget)."""
+        audit_repo = getattr(self.bot, "owner_dashboard_audit_repo", None)
+        if not audit_repo:
+            return
+        try:
+            session = request.get(SESSION_KEY)
+            actor_id = session.user_id if session else request.get(USER_ID_KEY)
+            if actor_id is None:
+                return
+            meta = metadata or {}
+            if target_id is not None:
+                meta["target_id"] = target_id
+            if target_type is not None:
+                meta["target_type"] = target_type
+            # Fire-and-forget; failures should not block the main operation
+            asyncio.create_task(
+                audit_repo.log_action(
+                    actor_discord_id=int(actor_id),
+                    action=action,
+                    outcome=outcome,
+                    target_type=target_type,
+                    target_id=str(target_id) if target_id is not None else None,
+                    metadata=meta,
+                )
+            )
+        except Exception:
+            pass
+
     async def _authorize_guild_request(self, request: web.Request) -> tuple[Optional[int], Optional[web.Response]]:
         """Validate session user is the verified Discord Server Owner (or configured bot owner) for match_info guild_id."""
         session: Session = request[SESSION_KEY]  # type: ignore
@@ -574,6 +624,29 @@ class DashboardServer:
             )
         if is_bot_owner and not is_server_owner:
             logger.info("Dashboard access granted via bot-owner exception (user_id=%s, guild_id=%s)", session.user_id, guild_id)
+        # Check if bot is in the guild
+        bot_in_guild = self.bot.get_guild(guild_id) is not None if hasattr(self.bot, "get_guild") else False
+        if not bot_in_guild:
+            invite_url = (
+                f"https://discord.com/oauth2/authorize?client_id={self.oauth_client.client_id}"
+                f"&permissions=1374690864374&scope=bot%20applications.commands&guild_id={guild_id}"
+            )
+            logger.info("Bot not in guild (guild_id=%s, user_id=%s)", guild_id, session.user_id)
+            return None, web.json_response(
+                {
+                    "error": "BotNotInGuild",
+                    "message": "KROVEX is not in this server. You need to add the bot to access the security dashboard.",
+                    "invite_url": invite_url,
+                    "guild_id": str(guild_id),
+                    "instructions": [
+                        "1. Click the invite link below or copy it to your browser",
+                        "2. Select the server you want to add KROVEX to",
+                        "3. Authorize the bot with the recommended permissions",
+                        "4. Return here and refresh the page"
+                    ]
+                },
+                status=400,
+            )
         return guild_id, None
 
     @require_auth
@@ -634,6 +707,7 @@ class DashboardServer:
         if updates:
             await repo.update_settings(guild_id, **updates)
             logger.info("Security settings updated (guild_id=%s, user_id=%s, keys=%s)", guild_id, request.get(USER_ID_KEY), ",".join(sorted(updates.keys())))
+            self._audit_log(request, "security_settings_update", "success", "guild_security", str(guild_id), {"keys": list(updates.keys())})
         else:
             logger.info("Security settings update ignored (no valid keys) (guild_id=%s, user_id=%s)", guild_id, request.get(USER_ID_KEY))
         return web.json_response({"status": "updated", "guild_id": str(guild_id), "updates": updates})
@@ -663,6 +737,7 @@ class DashboardServer:
             logger.warning("Incident status update failed (not found) (guild_id=%s, incident_id=%s, user_id=%s)", guild_id, inc_id, session.user_id)
             return web.json_response({"error": "NotFound", "message": "Incident not found"}, status=404)
         logger.info("Incident status updated (guild_id=%s, incident_id=%s, status=%s, user_id=%s)", guild_id, inc_id, status_val, session.user_id)
+        self._audit_log(request, "incident_status_update", "success", "incident", str(inc_id), {"guild_id": str(guild_id), "new_status": status_val})
         return web.json_response({"status": "updated", "incident_id": inc_id, "new_status": status_val})
 
     @require_auth
@@ -737,6 +812,7 @@ class DashboardServer:
         else:
             cnt, failed = await safe_lockdown_guild(guild, db, reason="KROVEX Web Dashboard Owner Lockdown")
         logger.warning("Guild lockdown action executed (guild_id=%s, user_id=%s, action=%s, channels_updated=%d, failed=%d)", guild_id, request.get(USER_ID_KEY), action, cnt, failed)
+        self._audit_log(request, "guild_lockdown", "success", "guild_lockdown", str(guild_id), {"action": action, "channels_updated": cnt, "failed": failed})
         return web.json_response({"status": "ok", "action": action, "channels_updated": cnt, "failed": failed})
 
     @require_auth
@@ -1060,6 +1136,230 @@ class DashboardServer:
         session: Session = request[SESSION_KEY]  # type: ignore
         logger.info("Bot presence updated by owner (user_id=%s, status=%s, activity_type=%s)", session.user_id, status_name, activity_type)
         return web.json_response({"status": "updated", "presence": {"status": status_name, "activity_type": activity_type, "activity_name": activity_name}})
+
+    @require_auth
+    async def handle_owner_audit(self, request: web.Request) -> web.Response:
+        """Get recent owner dashboard audit logs (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            limit = int(request.query.get("limit", "100"))
+        except ValueError:
+            limit = 100
+        limit = max(1, min(limit, 500))
+        actor_filter = request.query.get("actor")
+        action_filter = request.query.get("action")
+        actor_id = int(actor_filter) if actor_filter and actor_filter.isdigit() else None
+        action = action_filter if action_filter else None
+
+        audit_repo = getattr(self.bot, "owner_dashboard_audit_repo", None)
+        if not audit_repo:
+            return web.json_response({"error": "ServiceUnavailable", "message": "Audit service not available"}, status=503)
+
+        records = await audit_repo.get_recent(limit=limit, actor_discord_id=actor_id, action=action)
+        return web.json_response({"audit": [r.to_dict() for r in records]})
+
+    @require_auth
+    async def handle_owner_audit_detail(self, request: web.Request) -> web.Response:
+        """Get a single audit log entry by ID (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            audit_id = int(request.match_info.get("audit_id"))
+        except (ValueError, TypeError):
+            return web.json_response({"error": "BadRequest", "message": "Invalid audit ID"}, status=400)
+
+        audit_repo = getattr(self.bot, "owner_dashboard_audit_repo", None)
+        if not audit_repo:
+            return web.json_response({"error": "ServiceUnavailable", "message": "Audit service not available"}, status=503)
+
+        record = await audit_repo.get_by_id(audit_id)
+        if not record:
+            return web.json_response({"error": "NotFound", "message": "Audit record not found"}, status=404)
+        return web.json_response(record.to_dict())
+
+    @require_auth
+    async def handle_owner_guilds(self, request: web.Request) -> web.Response:
+        """List all guilds with bot presence info for bot owner."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        bot = self.bot
+        oauth = self.oauth_client
+
+        # Fetch user guilds from Discord
+        user_guilds = await oauth.fetch_user_guilds(session.access_token)
+        if user_guilds is None:
+            return web.json_response({"error": "DiscordAPIError", "message": "Unable to fetch guilds"}, status=502)
+
+        # Get bot's guild objects
+        bot_guilds = {g.id: g for g in getattr(bot, "guilds", [])}
+
+        guilds = []
+        for g in user_guilds:
+            guild_id = int(g["id"])
+            bot_guild = bot_guilds.get(guild_id)
+            guilds.append({
+                "id": str(guild_id),
+                "name": g.get("name"),
+                "icon": g.get("icon"),
+                "member_count": g.get("approximate_member_count") or g.get("member_count") or 0,
+                "owner_id": str(g.get("owner_id")) if g.get("owner_id") else None,
+                "owner": bool(g.get("owner", False)),
+                "bot_present": bot_guild is not None,
+                "security_level": 3,  # Default, could be fetched from security_repo
+            })
+
+        return web.json_response({"guilds": guilds})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_guild_leave(self, request: web.Request) -> web.Response:
+        """Make the bot leave a guild (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            guild_id = int(request.match_info.get("guild_id"))
+        except (ValueError, TypeError):
+            return web.json_response({"error": "BadRequest", "message": "Invalid guild ID"}, status=400)
+
+        bot = self.bot
+        guild = bot.get_guild(guild_id) if hasattr(bot, "get_guild") else None
+        if not guild:
+            return web.json_response({"error": "NotFound", "message": "Bot is not in this guild"}, status=404)
+
+        await guild.leave()
+        session: Session = request[SESSION_KEY]  # type: ignore
+        logger.warning("Bot left guild via owner command (guild_id=%s, user_id=%s)", guild_id, session.user_id)
+        return web.json_response({"status": "left", "guild_id": str(guild_id)})
+
+    @require_auth
+    async def handle_owner_health(self, request: web.Request) -> web.Response:
+        """Return system health metrics (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+
+        import psutil
+        import sys
+        import os
+
+        process = psutil.Process(os.getpid())
+        cpu_usage = process.cpu_percent(interval=0.1)
+        mem_info = process.memory_info()
+        mem_usage = (mem_info.rss / (1024 * 1024))  # MB
+
+        # Disk usage
+        db_path = getattr(getattr(self.bot, "db_manager", None), "db_path", None)
+        disk_usage = 0
+        wal_size = 0
+        if db_path and os.path.exists(db_path):
+            stat = os.statvfs(db_path)
+            disk_usage = (stat.f_blocks - stat.f_bfree) * stat.f_frsize / (1024 * 1024)
+            wal_path = f"{db_path}-wal"
+            if os.path.exists(wal_path):
+                wal_size = os.path.getsize(wal_path) / (1024 * 1024)
+
+        # Event loop lag
+        loop = asyncio.get_event_loop()
+        start = loop.time()
+        await asyncio.sleep(0)
+        event_loop_lag = (loop.time() - start) * 1000
+
+        # Database info
+        db_size = 0
+        if db_path and os.path.exists(db_path):
+            db_size = os.path.getsize(db_path) / (1024 * 1024)
+
+        # Backup status
+        backup_dir = getattr(getattr(self.bot, "db_manager", None), "backups_dir", None)
+        backup_count = 0
+        last_backup = None
+        backup_healthy = False
+        if backup_dir and backup_dir.exists():
+            backups = sorted(backup_dir.glob("*.sqlite"), key=os.path.getmtime, reverse=True)
+            backup_count = len(backups)
+            if backups:
+                last_backup = datetime.fromtimestamp(os.path.getmtime(backups[0]), tz=timezone.utc).isoformat()
+                # Check if last backup is recent (within 24 hours)
+                import time
+                last_mtime = os.path.getmtime(backups[0])
+                backup_healthy = (time.time() - last_mtime) < 86400
+
+        return web.json_response({
+            "cpu_usage": round(cpu_usage, 1),
+            "memory_usage": round(mem_usage, 1),
+            "disk_usage": round(disk_usage, 1),
+            "event_loop_lag": round(event_loop_lag, 1),
+            "db_size_mb": round(db_size, 1),
+            "wal_size_mb": round(wal_size, 1),
+            "backup_status": {
+                "last_backup": last_backup,
+                "backup_count": backup_count,
+                "healthy": backup_healthy,
+            },
+            "rate_limits": {"active": 0, "blocked_today": 0},  # Placeholder
+            "errors_last_hour": 0,  # Placeholder
+        })
+
+    @require_auth
+    async def handle_owner_commands(self, request: web.Request) -> web.Response:
+        """Return command usage statistics (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+
+        repo = getattr(self.bot, "command_usage_repo", None)
+        if not repo:
+            return web.json_response({"commands": []})
+
+        # Get recent command usage (last 24 hours)
+        from datetime import datetime, timezone, timedelta
+        since = datetime.now(timezone.utc) - timedelta(hours=24)
+        # This would need a method in the repo to get aggregated stats
+        # For now, return empty array
+        return web.json_response({"commands": []})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_backup(self, request: web.Request) -> web.Response:
+        """Trigger a manual database backup (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+
+        db_manager = getattr(self.bot, "db_manager", None)
+        if not db_manager:
+            return web.json_response({"error": "ServiceUnavailable", "message": "Database manager not available"}, status=503)
+
+        try:
+            backup_path = await db_manager.create_backup()
+            logger.info("Manual backup triggered by owner (path=%s)", backup_path)
+            return web.json_response({"status": "started", "backup_path": str(backup_path)})
+        except Exception as e:
+            logger.error("Failed to create manual backup: %s", e)
+            return web.json_response({"error": "InternalError", "message": str(e)}, status=500)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_restart(self, request: web.Request) -> web.Response:
+        """Request bot restart (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+
+        # Schedule restart after response is sent
+        async def delayed_close():
+            await asyncio.sleep(1)
+            await self.bot.close()
+
+        asyncio.create_task(delayed_close())
+        logger.warning("Bot restart requested by owner")
+        return web.json_response({"status": "restarting", "message": "Bot will restart shortly"})
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""

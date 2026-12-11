@@ -597,6 +597,20 @@ CREATE TABLE IF NOT EXISTS audit_event_logs (
     timestamp TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Owner Dashboard Audit (append-only application interface)
+CREATE TABLE IF NOT EXISTS owner_dashboard_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_discord_id INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    target_type TEXT,
+    target_id TEXT,
+    outcome TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_owner_dashboard_audit_created_at ON owner_dashboard_audit(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_owner_dashboard_audit_actor ON owner_dashboard_audit(actor_discord_id, created_at DESC);
+
 -- Logging Event Toggles
 CREATE TABLE IF NOT EXISTS logging_event_toggles (
     guild_id INTEGER NOT NULL,

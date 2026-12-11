@@ -26,6 +26,8 @@ from bot.database.models import (
     StarboardSettings,
     StickyMessageRecord,
     UserMarriageRecord,
+    OwnerDashboardAuditRecord,
+    OwnerDashboardAuditRecord,
     UserProfile,
     VoiceSession,
     VoiceSettings,
@@ -3678,4 +3680,66 @@ class StickyRepository:
             (guild_id,),
         )
         return [StickyMessageRecord.from_row(dict(r)) for r in rows]
+
+
+class OwnerDashboardAuditRepository:
+    """Repository for append-only owner dashboard audit logging."""
+
+    def __init__(self, db: SQLiteDatabaseManager) -> None:
+        self.db = db
+
+    async def log_action(
+        self,
+        actor_discord_id: int,
+        action: str,
+        outcome: str,
+        target_type: Optional[str] = None,
+        target_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> OwnerDashboardAuditRecord:
+        """Append an audit record. Never updates or deletes."""
+        meta_json = json.dumps(metadata or {}, separators=(",", ":"), ensure_ascii=False)
+        await self.db.execute(
+            """INSERT INTO owner_dashboard_audit
+               (actor_discord_id, action, target_type, target_id, outcome, metadata_json)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (actor_discord_id, action, target_type, target_id, outcome, meta_json),
+        )
+        row = await self.db.fetchone(
+            "SELECT * FROM owner_dashboard_audit WHERE id = last_insert_rowid()"
+        )
+        return OwnerDashboardAuditRecord.from_row(dict(row))
+
+    async def get_recent(
+        self,
+        limit: int = 100,
+        actor_discord_id: Optional[int] = None,
+        action: Optional[str] = None,
+    ) -> List[OwnerDashboardAuditRecord]:
+        """Fetch recent audit records with optional filters."""
+        where = []
+        params = []
+        if actor_discord_id is not None:
+            where.append("actor_discord_id = ?")
+            params.append(actor_discord_id)
+        if action is not None:
+            where.append("action = ?")
+            params.append(action)
+        where_sql = ("WHERE " + " AND ".join(where)) if where else ""
+        params.append(limit)
+        rows = await self.db.fetchall(
+            f"SELECT * FROM owner_dashboard_audit {where_sql} ORDER BY created_at DESC LIMIT ?",
+            tuple(params),
+        )
+        return [OwnerDashboardAuditRecord.from_row(dict(r)) for r in rows]
+
+    async def get_by_id(self, audit_id: int) -> Optional[OwnerDashboardAuditRecord]:
+        row = await self.db.fetchone(
+            "SELECT * FROM owner_dashboard_audit WHERE id = ?",
+            (audit_id,),
+        )
+        if not row:
+            return None
+        return OwnerDashboardAuditRecord.from_row(dict(row))
+
 
