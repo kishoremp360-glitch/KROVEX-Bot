@@ -992,7 +992,23 @@ class DashboardServer:
     </div>
 
     <div class="grid mt">
-      <div class="card"><h3>Protection Settings</h3><pre id="status">Sign in and select a server.</pre></div>
+      <div class="card">
+        <h3>Protection Controls</h3>
+        <div class="muted" style="margin-bottom:10px;font-size:.92rem">Toggle core protections and save (owner-only, CSRF protected).</div>
+        <div id="toggles" style="display:grid;gap:10px"></div>
+        <div class="row" style="margin-top:12px">
+          <label class="muted" for="respLevel"><strong>Response level</strong></label>
+          <select id="respLevel" style="min-width:160px">
+            <option value="0">0 - Monitor</option>
+            <option value="1">1 - Alert</option>
+            <option value="2">2 - Contain</option>
+            <option value="3">3 - Enforce</option>
+            <option value="4">4 - Lockdown</option>
+          </select>
+          <button class="btn primary" onclick="saveSettings()">Save settings</button>
+        </div>
+      </div>
+      <div class="card"><h3>Protection Settings (raw)</h3><pre id="status">Sign in and select a server.</pre></div>
       <div class="card"><h3>Recent Incidents</h3><pre id="incidents">-</pre></div>
       <div class="card"><h3>AutoMod Violations</h3><pre id="automod">-</pre></div>
       <div class="card"><h3>Moderation Cases</h3><pre id="cases">-</pre></div>
@@ -1065,6 +1081,20 @@ async function loadGuilds(){
   else msg('', 'ok');
 }
 function gid(){ return document.getElementById('guildSel').value.trim(); }
+const TOGGLES = [
+  ['anti_nuke','Anti-Nuke'],['anti_raid','Anti-Raid'],['anti_spam','Anti-Spam'],['anti_phishing','Anti-Phishing'],['anti_bot','Anti-Bot'],['anti_webhook','Anti-Webhook'],['auto_lockdown_enabled','Auto-Lockdown']
+];
+function renderToggles(settings){
+  const wrap=document.getElementById('toggles');
+  wrap.innerHTML = TOGGLES.map(([k,label])=>{
+    const on = !!(settings||{})[k];
+    return `<label style="display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 12px;border:1px solid #E7EAF2;border-radius:12px;background:#FBFCFF">
+      <span style="font-weight:600">${label}</span>
+      <input type="checkbox" data-key="${k}" ${on?'checked':''} style="width:20px;height:20px;min-width:20px;accent-color:#6D5CE7;cursor:pointer">
+    </label>`;
+  }).join('');
+  document.getElementById('respLevel').value = String((settings&&settings.response_level) ?? 3);
+}
 async function loadSec(){
   const g = gid(); if(!g){ return; }
   document.getElementById('status').classList.add('loading');
@@ -1079,12 +1109,23 @@ async function loadSec(){
   document.getElementById('automod').textContent = JSON.stringify((d.automod_violations||[]).slice(0,8), null, 2);
   document.getElementById('cases').textContent = JSON.stringify((d.moderation_cases||[]).slice(0,8), null, 2);
   const settings = d.settings||{};
+  renderToggles(settings);
   const modKeys=['anti_nuke','anti_raid','anti_spam','anti_phishing','anti_bot','anti_webhook'];
   const active = modKeys.filter(k=>!!settings[k]).length;
   const open = (d.incidents||[]).filter(i=>i.status!=='closed').length;
   document.getElementById('statModules').textContent = active + ' / ' + modKeys.length;
   document.getElementById('statIncidents').textContent = String(open);
   document.getElementById('statLog').textContent = settings.log_channel_id ? String(settings.log_channel_id) : 'Not set';
+}
+async function saveSettings(){
+  const g = gid(); if(!g){ msg('Select a server first.'); return; }
+  const payload = {};
+  document.querySelectorAll('#toggles [data-key]').forEach(el=>{ payload[el.dataset.key] = !!el.checked; });
+  payload.response_level = Number(document.getElementById('respLevel').value || 3);
+  const r = await api('/api/guilds/'+encodeURIComponent(g)+'/security/settings', {method:'POST', body: JSON.stringify(payload)});
+  if(!r.ok){ msg((r.body&&r.body.message)||('Failed to save settings ('+r.status+')')); return; }
+  msg('Settings saved.', 'ok');
+  await loadSec();
 }
 async function doLockdown(action){
   const g = gid(); if(!g){ msg('Select a server first.'); return; }
