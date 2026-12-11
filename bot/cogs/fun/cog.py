@@ -203,7 +203,7 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
         embed.add_field(name="Prediction", value=f"*{answer}*", inline=False)
         await ctx.reply(embed=embed)
 
-    @commands.command(name="8ball", aliases=["eightball", "ask"], help="Ask the magic 8-ball a question.")
+    @commands.command(name="8ball", aliases=["eightball"], help="Ask the magic 8-ball a question.")
     async def eightball_prefix(self, ctx: commands.Context, *, question: str) -> None:
         await self._execute_eightball(UnifiedContext.from_prefix(ctx), question)
 
