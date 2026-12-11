@@ -1,6 +1,7 @@
 """Asynchronous web server engine, routes, middleware, and lifecycle manager for KROVEX."""
 from __future__ import annotations
 
+import asyncio
 import base64
 import functools
 import hashlib
@@ -8,6 +9,8 @@ import json
 import os
 import secrets
 import time
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from aiohttp import web
@@ -221,6 +224,12 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/presence", self.handle_owner_presence)
         self.app.router.add_get("/api/owner/audit", self.handle_owner_audit)
         self.app.router.add_get("/api/owner/audit/{audit_id}", self.handle_owner_audit_detail)
+        self.app.router.add_get("/api/owner/guilds", self.handle_owner_guilds)
+        self.app.router.add_post("/api/owner/guilds/{guild_id}/leave", self.handle_owner_guild_leave)
+        self.app.router.add_get("/api/owner/health", self.handle_owner_health)
+        self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
+        self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
+        self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
         self.app.router.add_get("/dashboard", self.handle_dashboard_redirect)
         self.app.router.add_get("/dashboard/security", self.handle_security_dashboard_page)
 
@@ -1170,6 +1179,187 @@ class DashboardServer:
         if not record:
             return web.json_response({"error": "NotFound", "message": "Audit record not found"}, status=404)
         return web.json_response(record.to_dict())
+
+    @require_auth
+    async def handle_owner_guilds(self, request: web.Request) -> web.Response:
+        """List all guilds with bot presence info for bot owner."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        bot = self.bot
+        oauth = self.oauth_client
+
+        # Fetch user guilds from Discord
+        user_guilds = await oauth.fetch_user_guilds(session.access_token)
+        if user_guilds is None:
+            return web.json_response({"error": "DiscordAPIError", "message": "Unable to fetch guilds"}, status=502)
+
+        # Get bot's guild objects
+        bot_guilds = {g.id: g for g in getattr(bot, "guilds", [])}
+
+        guilds = []
+        for g in user_guilds:
+            guild_id = int(g["id"])
+            bot_guild = bot_guilds.get(guild_id)
+            guilds.append({
+                "id": str(guild_id),
+                "name": g.get("name"),
+                "icon": g.get("icon"),
+                "member_count": g.get("approximate_member_count") or g.get("member_count") or 0,
+                "owner_id": str(g.get("owner_id")) if g.get("owner_id") else None,
+                "owner": bool(g.get("owner", False)),
+                "bot_present": bot_guild is not None,
+                "security_level": 3,  # Default, could be fetched from security_repo
+            })
+
+        return web.json_response({"guilds": guilds})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_guild_leave(self, request: web.Request) -> web.Response:
+        """Make the bot leave a guild (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            guild_id = int(request.match_info.get("guild_id"))
+        except (ValueError, TypeError):
+            return web.json_response({"error": "BadRequest", "message": "Invalid guild ID"}, status=400)
+
+        bot = self.bot
+        guild = bot.get_guild(guild_id) if hasattr(bot, "get_guild") else None
+        if not guild:
+            return web.json_response({"error": "NotFound", "message": "Bot is not in this guild"}, status=404)
+
+        await guild.leave()
+        session: Session = request[SESSION_KEY]  # type: ignore
+        logger.warning("Bot left guild via owner command (guild_id=%s, user_id=%s)", guild_id, session.user_id)
+        return web.json_response({"status": "left", "guild_id": str(guild_id)})
+
+    @require_auth
+    async def handle_owner_health(self, request: web.Request) -> web.Response:
+        """Return system health metrics (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+
+        import psutil
+        import sys
+        import os
+
+        process = psutil.Process(os.getpid())
+        cpu_usage = process.cpu_percent(interval=0.1)
+        mem_info = process.memory_info()
+        mem_usage = (mem_info.rss / (1024 * 1024))  # MB
+
+        # Disk usage
+        db_path = getattr(getattr(self.bot, "db_manager", None), "db_path", None)
+        disk_usage = 0
+        wal_size = 0
+        if db_path and os.path.exists(db_path):
+            stat = os.statvfs(db_path)
+            disk_usage = (stat.f_blocks - stat.f_bfree) * stat.f_frsize / (1024 * 1024)
+            wal_path = f"{db_path}-wal"
+            if os.path.exists(wal_path):
+                wal_size = os.path.getsize(wal_path) / (1024 * 1024)
+
+        # Event loop lag
+        loop = asyncio.get_event_loop()
+        start = loop.time()
+        await asyncio.sleep(0)
+        event_loop_lag = (loop.time() - start) * 1000
+
+        # Database info
+        db_size = 0
+        if db_path and os.path.exists(db_path):
+            db_size = os.path.getsize(db_path) / (1024 * 1024)
+
+        # Backup status
+        backup_dir = getattr(getattr(self.bot, "db_manager", None), "backups_dir", None)
+        backup_count = 0
+        last_backup = None
+        backup_healthy = False
+        if backup_dir and backup_dir.exists():
+            backups = sorted(backup_dir.glob("*.sqlite"), key=os.path.getmtime, reverse=True)
+            backup_count = len(backups)
+            if backups:
+                last_backup = datetime.fromtimestamp(os.path.getmtime(backups[0]), tz=timezone.utc).isoformat()
+                # Check if last backup is recent (within 24 hours)
+                import time
+                last_mtime = os.path.getmtime(backups[0])
+                backup_healthy = (time.time() - last_mtime) < 86400
+
+        return web.json_response({
+            "cpu_usage": round(cpu_usage, 1),
+            "memory_usage": round(mem_usage, 1),
+            "disk_usage": round(disk_usage, 1),
+            "event_loop_lag": round(event_loop_lag, 1),
+            "db_size_mb": round(db_size, 1),
+            "wal_size_mb": round(wal_size, 1),
+            "backup_status": {
+                "last_backup": last_backup,
+                "backup_count": backup_count,
+                "healthy": backup_healthy,
+            },
+            "rate_limits": {"active": 0, "blocked_today": 0},  # Placeholder
+            "errors_last_hour": 0,  # Placeholder
+        })
+
+    @require_auth
+    async def handle_owner_commands(self, request: web.Request) -> web.Response:
+        """Return command usage statistics (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+
+        repo = getattr(self.bot, "command_usage_repo", None)
+        if not repo:
+            return web.json_response({"commands": []})
+
+        # Get recent command usage (last 24 hours)
+        from datetime import datetime, timezone, timedelta
+        since = datetime.now(timezone.utc) - timedelta(hours=24)
+        # This would need a method in the repo to get aggregated stats
+        # For now, return empty array
+        return web.json_response({"commands": []})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_backup(self, request: web.Request) -> web.Response:
+        """Trigger a manual database backup (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+
+        db_manager = getattr(self.bot, "db_manager", None)
+        if not db_manager:
+            return web.json_response({"error": "ServiceUnavailable", "message": "Database manager not available"}, status=503)
+
+        try:
+            backup_path = await db_manager.create_backup()
+            logger.info("Manual backup triggered by owner (path=%s)", backup_path)
+            return web.json_response({"status": "started", "backup_path": str(backup_path)})
+        except Exception as e:
+            logger.error("Failed to create manual backup: %s", e)
+            return web.json_response({"error": "InternalError", "message": str(e)}, status=500)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_restart(self, request: web.Request) -> web.Response:
+        """Request bot restart (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+
+        # Schedule restart after response is sent
+        async def delayed_close():
+            await asyncio.sleep(1)
+            await self.bot.close()
+
+        asyncio.create_task(delayed_close())
+        logger.warning("Bot restart requested by owner")
+        return web.json_response({"status": "restarting", "message": "Bot will restart shortly"})
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""
