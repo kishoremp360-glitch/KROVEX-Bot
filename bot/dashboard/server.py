@@ -914,30 +914,43 @@ class DashboardServer:
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root { --bg:#F5F7FB; --card:#FFFFFF; --line:#E3E7EF; --text:#172033; --muted:#5B6475; --violet:#6D5CE7; --violet2:#4F46E5; --ok:#16A34A; --err:#DC2626; }
-  *{box-sizing:border-box} body{margin:0;font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:16px;line-height:1.5}
-  .wrap{max-width:1180px;margin:0 auto;padding:24px}
-  .hdr{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:20px;flex-wrap:wrap}
-  .brand{font-size:1.5rem;font-weight:800;letter-spacing:-.02em}.sub{color:var(--muted);font-size:.95rem}
+  *{box-sizing:border-box} body{margin:0;font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:linear-gradient(180deg,#F7F8FC 0%,#F2F4FA 100%);color:var(--text);font-size:16px;line-height:1.5;overflow-x:hidden}
+  body::before{content:"";position:fixed;inset:-10%;background:radial-gradient(circle at 15% 20%, rgba(109,92,231,.14), transparent 28%), radial-gradient(circle at 85% 15%, rgba(79,70,229,.10), transparent 24%);pointer-events:none;animation:bgFloat 10s ease-in-out infinite alternate}
+  @keyframes bgFloat{from{transform:translateY(0px)}to{transform:translateY(18px)}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes pulseDot{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.35);opacity:1}}
+  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  @keyframes pop{0%{transform:scale(.96);opacity:.5}100%{transform:scale(1);opacity:1}}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 24px;position:relative}
+  .hdr{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:20px;flex-wrap:wrap;animation:fadeUp .45s ease both}
+  .brand{font-size:1.7rem;font-weight:800;letter-spacing:-.02em}.sub{color:var(--muted);font-size:1rem;margin-top:4px}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(23,32,51,.04)}
+  .card{background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 10px 30px rgba(23,32,51,.05);backdrop-filter:blur(6px);animation:fadeUp .5s ease both;transition:transform .18s ease, box-shadow .18s ease}
+  .card:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(23,32,51,.08)}
+  .grid .card:nth-child(1){animation-delay:.05s}.grid .card:nth-child(2){animation-delay:.1s}.grid .card:nth-child(3){animation-delay:.15s}.grid .card:nth-child(4){animation-delay:.2s}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-  .btn{appearance:none;border:1px solid #D7DDEA;background:#fff;color:var(--text);padding:10px 14px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
-  .btn:hover{border-color:#C4B5FD}
-  .btn.primary{background:var(--violet);border-color:var(--violet);color:#fff}
+  .btn{appearance:none;border:1px solid #D7DDEA;background:#fff;color:var(--text);padding:11px 16px;border-radius:12px;font:inherit;font-size:.96rem;font-weight:700;cursor:pointer;transition:all .18s ease}
+  .btn:hover{border-color:#C4B5FD;transform:translateY(-1px);box-shadow:0 8px 18px rgba(109,92,231,.12)}
+  .btn:active{transform:translateY(0)}
+  .btn.primary{background:linear-gradient(135deg,var(--violet),#7C6AE6);border-color:transparent;color:#fff}
   .btn.danger{background:#FEF2F2;border-color:#FECACA;color:#B91C1C}
-  .btn:disabled{opacity:.6;cursor:not-allowed}
-  select,input{background:#fff;color:var(--text);border:1px solid #D7DDEA;border-radius:12px;padding:10px 12px;font:inherit;min-width:220px}
-  .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:#F1EEFF;color:#4C3BCF;font-size:.85rem;font-weight:700}
+  .btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+  select,input{background:#fff;color:var(--text);border:1px solid #D7DDEA;border-radius:12px;padding:11px 12px;font:inherit;font-size:.95rem;min-width:240px;transition:border-color .18s ease, box-shadow .18s ease}
+  select:focus,input:focus{outline:none;border-color:#A78BFA;box-shadow:0 0 0 4px rgba(109,92,231,.10)}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:#F1EEFF;color:#4C3BCF;font-size:.86rem;font-weight:700}
+  .pill::before{content:"";width:8px;height:8px;border-radius:999px;background:#8B7CF0;animation:pulseDot 1.8s ease-in-out infinite}
   .muted{color:var(--muted)} .ok{color:var(--ok)} .err{color:var(--err)}
-  pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:.9rem;line-height:1.55;font-family:ui-monospace,SFMono-Regular,monospace}
-  h3{margin:0 0 10px;font-size:1rem} .mt{margin-top:16px}
-  .notice{padding:12px 14px;border-radius:12px;margin:12px 0;font-size:.95rem}
+  pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:.92rem;line-height:1.6;font-family:ui-monospace,SFMono-Regular,monospace}
+  h3{margin:0 0 10px;font-size:1.05rem} .mt{margin-top:16px}
+  .notice{padding:12px 14px;border-radius:12px;margin:12px 0;font-size:.96rem;animation:pop .2s ease}
   .notice.err{background:#FEF2F2;border:1px solid #FECACA;color:#991B1B}
   .notice.ok{background:#F0FDF4;border:1px solid #BBF7D0;color:#166534}
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px}
-  .stat{padding:14px;border:1px solid var(--line);border-radius:14px;background:#FCFCFF}
+  .stat{padding:14px;border:1px solid var(--line);border-radius:14px;background:#FCFCFF;transition:transform .18s ease}
+  .stat:hover{transform:translateY(-2px)}
   .stat .k{font-size:.8rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
-  .stat .v{font-size:1.6rem;font-weight:800;margin-top:4px}
+  .stat .v{font-size:1.7rem;font-weight:800;margin-top:4px}
+  .loading{background:linear-gradient(90deg,#f3f4f8 25%,#eceef6 37%,#f3f4f8 63%);background-size:400% 100%;animation:shimmer 1.2s infinite;border-radius:8px;color:transparent}
 </style>
 </head>
 <body>
@@ -967,7 +980,7 @@ class DashboardServer:
         <div class="row">
           <button class="btn danger" onclick="doLockdown('lock')">Lockdown</button>
           <button class="btn" onclick="doLockdown('unlock')">Unlockdown</button>
-          <span class="muted" id="refresh">Auto-refresh: 10s</span>
+          <span class="muted" id="refresh"><span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#22C55E;margin-right:6px;vertical-align:middle;animation:pulseDot 1.6s infinite"></span>Live refresh: 10s</span>
         </div>
       </div>
       <div class="stats">
@@ -1054,11 +1067,14 @@ async function loadGuilds(){
 function gid(){ return document.getElementById('guildSel').value.trim(); }
 async function loadSec(){
   const g = gid(); if(!g){ return; }
+  document.getElementById('status').classList.add('loading');
   const r = await api('/api/guilds/'+encodeURIComponent(g)+'/security');
+  document.getElementById('status').classList.remove('loading');
   if(!r.ok){ msg((r.body&&r.body.message)||('Error loading security data ('+r.status+')')); if(r.status===401) msg('Session expired. Please sign in again.'); return; }
   const d = r.body || {};
   msg('', 'ok');
   document.getElementById('status').textContent = JSON.stringify(d.settings||{}, null, 2);
+  document.getElementById('status').style.animation='pop .2s ease';
   document.getElementById('incidents').textContent = JSON.stringify((d.incidents||[]).slice(0,8), null, 2);
   document.getElementById('automod').textContent = JSON.stringify((d.automod_violations||[]).slice(0,8), null, 2);
   document.getElementById('cases').textContent = JSON.stringify((d.moderation_cases||[]).slice(0,8), null, 2);
