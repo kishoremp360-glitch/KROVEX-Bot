@@ -6,6 +6,8 @@ import asyncio
 import random
 from typing import TYPE_CHECKING, Optional
 
+import aiohttp
+
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -310,6 +312,80 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
     @commands.command(name="mathduel", aliases=["fastmath", "math"], help="Challenge another player to a rapid mental math duel.")
     async def mathduel_prefix(self, ctx: commands.Context, opponent: discord.Member) -> None:
         await self._execute_mathduel(UnifiedContext.from_prefix(ctx), opponent)
+
+    async def _execute_ask(self, ctx: UnifiedContext, question: str) -> None:
+        question = (question or "").strip()
+        if not question:
+            await ctx.send_error("Missing question", "Usage: `!ask <your question>`")
+            return
+        if len(question) > 500:
+            await ctx.send_error("Too long", "Please keep your question under 500 characters.")
+            return
+        api_key = getattr(getattr(self.bot, "config", None), "groq_api_key", None)
+        model = getattr(getattr(self.bot, "config", None), "groq_model", "llama-3.1-8b-instant")
+        if not api_key:
+            await ctx.send_error("AI not configured", "GROQ_API_KEY is not set on the bot.")
+            return
+        payload = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": "You are KROVEX AI assistant. Be helpful, concise, and safe. Keep answers under 1200 characters."},
+                {"role": "user", "content": question},
+            ],
+            "temperature": 0.4,
+            "max_tokens": 350,
+        }
+        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+        try:
+            session = getattr(self.bot, "session", None)
+            close_session = False
+            if session is None:
+                session = aiohttp.ClientSession()
+                close_session = True
+            try:
+                async with session.post("https://api.groq.com/openai/v1/chat/completions", json=payload, headers=headers, timeout=aiohttp.ClientTimeout(total=20)) as resp:
+                    data = await resp.json(content_type=None)
+                    if resp.status != 200:
+                        msg = (data.get("error", {}) or {}).get("message") if isinstance(data, dict) else None
+                        await ctx.send_error("AI request failed", f"Groq API error ({resp.status}). {msg or ''}".strip())
+                        return
+            finally:
+                if close_session:
+                    await session.close()
+        except asyncio.TimeoutError:
+            await ctx.send_error("AI timeout", "Groq took too long to respond. Try again.")
+            return
+        except Exception as e:
+            await ctx.send_error("AI error", f"Could not contact Groq: {type(e).__name__}")
+            return
+
+        answer = ""
+        try:
+            answer = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+        except Exception:
+            answer = ""
+        if not answer:
+            await ctx.send_error("No answer", "Groq returned an empty response.")
+            return
+        answer = answer[:1800]
+        embed = EmbedBuilder.base(
+            title="KROVEX AI",
+            description=answer,
+            color=BRAND_COLOR,
+        )
+        embed.set_footer(text=f"Model: {model} • Asked by {ctx.author.display_name}")
+        await ctx.reply(embed=embed)
+
+    @commands.command(name="ask", aliases=["ai", "groq"], help="Ask KROVEX AI (Groq). Usage: !ask <question>")
+    @commands.cooldown(1, 10, commands.BucketType.user)
+    async def ask_prefix(self, ctx: commands.Context, *, question: str) -> None:
+        await self._execute_ask(UnifiedContext.from_prefix(ctx), question)
+
+    @app_commands.command(name="ask", description="Ask KROVEX AI (Groq)")
+    @app_commands.describe(question="Your question")
+    @app_commands.checks.cooldown(1, 10.0, key=lambda i: i.user.id)
+    async def ask_slash(self, interaction: discord.Interaction, question: str) -> None:
+        await self._execute_ask(UnifiedContext.from_interaction(interaction), question)
 
 
 async def setup(bot: DeathBot) -> None:
