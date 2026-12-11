@@ -34,9 +34,9 @@ export default function OwnerPage() {
     let mounted = true;
     (async () => {
       try {
-        const me = await apiFetch<AuthUser>("/api/auth/me");
+        const me = await apiFetch<{ user: AuthUser }>("/api/auth/me");
         if (mounted) {
-          setUser(me.ok && me.data ? me.data : null);
+          setUser(me.ok && me.data?.user ? me.data.user : null);
           setLoading(false);
         }
       } catch {
