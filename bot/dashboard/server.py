@@ -615,6 +615,29 @@ class DashboardServer:
             )
         if is_bot_owner and not is_server_owner:
             logger.info("Dashboard access granted via bot-owner exception (user_id=%s, guild_id=%s)", session.user_id, guild_id)
+        # Check if bot is in the guild
+        bot_in_guild = self.bot.get_guild(guild_id) is not None if hasattr(self.bot, "get_guild") else False
+        if not bot_in_guild:
+            invite_url = (
+                f"https://discord.com/oauth2/authorize?client_id={self.oauth_client.client_id}"
+                f"&permissions=1374690864374&scope=bot%20applications.commands&guild_id={guild_id}"
+            )
+            logger.info("Bot not in guild (guild_id=%s, user_id=%s)", guild_id, session.user_id)
+            return None, web.json_response(
+                {
+                    "error": "BotNotInGuild",
+                    "message": "KROVEX is not in this server. You need to add the bot to access the security dashboard.",
+                    "invite_url": invite_url,
+                    "guild_id": str(guild_id),
+                    "instructions": [
+                        "1. Click the invite link below or copy it to your browser",
+                        "2. Select the server you want to add KROVEX to",
+                        "3. Authorize the bot with the recommended permissions",
+                        "4. Return here and refresh the page"
+                    ]
+                },
+                status=400,
+            )
         return guild_id, None
 
     @require_auth
