@@ -792,17 +792,17 @@ class LoggingService(commands.Cog):
             changes.append(f"**Displayed separately:** `{before.hoist}` ➔ `{after.hoist}`")
         if before.mentionable != after.mentionable:
             changes.append(f"**Mentionable:** `{before.mentionable}` ➔ `{after.mentionable}`")
-        if not changes:
-            return
 
-        embed = discord.Embed(
-            title="Role updated",
-            description=f"**Role:** {after.mention}\n" + "\n".join(changes),
-            color=0x2B2D31,
-            timestamp=datetime.now(timezone.utc),
-        )
-        embed.set_footer(text=f"Role ID: {after.id}")
-        await self._emit_log(after.guild, "server", "role_update", embed, f"Role updated: {after.name} ({after.id})")
+        if changes:
+            embed = discord.Embed(
+                title="Role updated",
+                description=f"**Role:** {after.mention}\\n" + "\\n".join(changes),
+                color=0x2B2D31,
+                timestamp=datetime.now(timezone.utc),
+            )
+            embed.set_footer(text=f"Role ID: {after.id}")
+            await self._emit_log(after.guild, "server", "role_update", embed, f"Role updated: {after.name} ({after.id})")
+
         if before.permissions != after.permissions:
             permission_embed = discord.Embed(
                 title="Role Permissions Changed",
@@ -811,7 +811,6 @@ class LoggingService(commands.Cog):
                 timestamp=datetime.now(timezone.utc),
             )
             await self._emit_log(after.guild, "server", "role_permissions_update", permission_embed, f"Role permissions changed: {after.id}")
-
     @commands.Cog.listener()
     async def on_guild_channel_update(self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel) -> None:
         if await self._is_channel_ignored(after.guild, after):
