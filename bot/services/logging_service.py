@@ -746,6 +746,37 @@ class LoggingService(commands.Cog):
                 )
                 await self._emit_log(guild, "voice", "voice_move", embed, f"Moved VC {before.channel.id} -> {after.channel.id}", actor_id=member.id)
 
+        # Screenshare/stream state changes
+        if before.self_stream != after.self_stream:
+            action = "started streaming" if after.self_stream else "stopped streaming"
+            embed = discord.Embed(
+                title="Voice Stream State Changed",
+                description=f"{member.mention} {action} in {after.channel.mention if after.channel else 'a voice channel'}.",
+                color=0x22D3EE,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(guild, "voice", "voice_stream", embed, f"Voice stream state changed for {member.id}", actor_id=member.id)
+
+        # If a member left voice, only classify it as a forced disconnect when
+        # a matching recent audit-log entry confirms the moderator action.
+        if before.channel is not None and after.channel is None and guild.me.guild_permissions.view_audit_log:
+            try:
+                async for entry in guild.audit_logs(limit=5, action=discord.AuditLogAction.member_disconnect):
+                    if entry.target and entry.target.id == member.id:
+                        age_seconds = (datetime.now(timezone.utc) - entry.created_at).total_seconds()
+                        if 0 <= age_seconds <= 10:
+                            actor_id = entry.user.id if entry.user else None
+                            disconnect_embed = discord.Embed(
+                                title="Member Force-Disconnected from Voice",
+                                description=f"Member: {member.mention}\nChannel: {before.channel.mention}\nModerator: {entry.user.mention if entry.user else 'Unknown'}",
+                                color=0xEF4444,
+                                timestamp=datetime.now(timezone.utc),
+                            )
+                            await self._emit_log(guild, "voice", "voice_disconnect", disconnect_embed, f"Confirmed voice disconnect for {member.id}", actor_id=actor_id, target_id=member.id)
+                            break
+            except (discord.Forbidden, discord.HTTPException):
+                logger.debug("Voice disconnect attribution unavailable for guild %s", guild.id)
+
         # 2. Server mute / deafen changes
         if before.mute != after.mute:
             state_str = "Server Muted" if after.mute else "Server Unmuted"
