@@ -97,3 +97,32 @@ async def test_delivery_failure_is_recorded_in_audit_details(mock_bot):
     saved_details = mock_bot.logging_repo.log_event.call_args.args[2]
     assert saved_details.startswith("Deletion details")
     assert "[delivery_failed:" in saved_details
+
+
+@pytest.mark.asyncio
+async def test_internal_security_event_bridge_posts_to_security_incident_channel(mock_bot):
+    service = LoggingService(mock_bot)
+    guild = MagicMock(spec=discord.Guild)
+    guild.id = 987654
+
+    destination = MagicMock(spec=discord.TextChannel)
+    destination.id = 7003
+    destination.name = "security-incident-logs"
+    destination.send = AsyncMock()
+    guild.text_channels = [destination]
+
+    await service.on_krovex_audit_event(
+        guild,
+        "security_incident",
+        "Security Incident Recorded",
+        "A test incident was detected.",
+        actor_id=111,
+        target_id=222,
+        color=0xFB4565,
+    )
+
+    destination.send.assert_awaited_once()
+    mock_bot.logging_repo.log_event.assert_awaited_once()
+    sent_embed = destination.send.call_args.kwargs["embed"]
+    assert sent_embed.title == "Security Incident Recorded"
+    assert "KROVEX" in sent_embed.footer.text
