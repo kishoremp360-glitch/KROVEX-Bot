@@ -30,7 +30,7 @@ class Moderation(commands.Cog, name="Moderation"):
         self.bot = bot
         self._tempban_task: Optional[asyncio.Task] = None
 
-    def _dispatch_audit(self, guild: discord.Guild, event_name: str, title: str, description: str, actor: discord.Member, target: Optional[discord.abc.User] = None, color: int = 0x2B2D31) -> None:
+    def _dispatch_audit(self, guild: discord.Guild, event_name: str, title: str, description: str, actor: discord.Member, target: Optional[Union[discord.Member, discord.User]] = None, color: int = 0x2B2D31) -> None:
         """Send a structured moderation event to the shared logging service."""
         self.bot.dispatch(
             "krovex_audit_event", guild, event_name, title, description,
@@ -748,8 +748,8 @@ class Moderation(commands.Cog, name="Moderation"):
         days = max(1, min(7, delete_days))
         try:
             await target.ban(reason=f"Softban by {author}: {reason}", delete_message_days=days)
-            self._dispatch_audit(ctx.guild, "ban", "Member Softbanned", f"Member: {target.mention}\nDeleted message days: {days}\nReason: {reason}", author, target, 0xF97316)
             await ctx.guild.unban(target, reason=f"Softban release by {author}: {reason}")
+            self._dispatch_audit(ctx.guild, "ban", "Member Softbanned", f"Member: {target.mention}\nDeleted message days: {days}\nReason: {reason}", author, target, 0xF97316)
             if self.bot.moderation_repo:
                 await self.bot.moderation_repo.add_case(ModerationLog(
                     guild_id=ctx.guild.id,
@@ -893,6 +893,7 @@ class Moderation(commands.Cog, name="Moderation"):
         expires_at = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat()
         try:
             await target.ban(reason=f"Tempban ({minutes}m) by {author}: {reason}", delete_message_days=0)
+            self._dispatch_audit(ctx.guild, "ban", "Member Temporarily Banned", f"Member ID: {target.id}\nDuration: {minutes} minutes\nReason: {reason}", author, target, 0xF97316)
             db = getattr(self.bot, "db", None)
             if db is not None:
                 await db.execute(
