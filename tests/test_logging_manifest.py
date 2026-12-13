@@ -34,8 +34,8 @@ def test_every_existing_gateway_event_has_a_dedicated_destination():
         "status_change", "voice_join", "voice_leave", "voice_move", "voice_mute", "voice_deafen", "voice_disconnect", "voice_stream",
         "channel_create", "channel_delete", "channel_update", "channel_permission_update", "server_update",
         "invite_create", "invite_delete", "boost_change", "emoji_update", "sticker_update",
-        "scheduled_event", "stage_event", "message_pin", "message_unpin", "attachment",
-        "bot_command", "slash_command", "username_change", "avatar_change",
+        "scheduled_event", "stage_event", "stage_update", "message_pin", "message_unpin", "attachment",
+        "bot_command", "slash_command", "failed_app_command", "username_change", "avatar_change",
     }
     manifest_channels = {
         name for channels in LOG_CHANNEL_MANIFEST.values() for name in channels
