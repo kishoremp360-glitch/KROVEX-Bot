@@ -117,14 +117,14 @@ async def test_missing_manage_channels_permission_fails_closed():
 @pytest.mark.asyncio
 async def test_new_category_visibility_is_limited_by_staff_role():
     guild = _make_guild()
-    owner = MagicMock(spec=discord.Role)
-    owner.name = "Owner"
-    admin = MagicMock(spec=discord.Role)
-    admin.name = "Admin"
-    moderator = MagicMock(spec=discord.Role)
-    moderator.name = "Moderator"
-    helper = MagicMock(spec=discord.Role)
-    helper.name = "Helper"
+    class RoleRef:
+        def __init__(self, name):
+            self.name = name
+
+    owner = RoleRef("Owner")
+    admin = RoleRef("Admin")
+    moderator = RoleRef("Moderator")
+    helper = RoleRef("Helper")
     guild.roles = [owner, admin, moderator, helper]
 
     await provision_logging_channels(guild)
