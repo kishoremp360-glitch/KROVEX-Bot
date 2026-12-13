@@ -1037,6 +1037,15 @@ class LoggingService(commands.Cog):
                 None,
                 0x22C55E,
             )
+            await self.on_krovex_audit_event(
+                guild,
+                "database",
+                "SQLite Database Ready",
+                "KROVEX database services are initialized and available.",
+                None,
+                None,
+                0x22C55E,
+            )
 
     @commands.Cog.listener()
     async def on_krovex_audit_event(
