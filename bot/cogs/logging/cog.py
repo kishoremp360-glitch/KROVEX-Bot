@@ -13,6 +13,7 @@ from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
 from bot.services.logging_manifest import LOG_CHANNEL_MANIFEST
+from bot.services.logging_service import EVENT_CHANNEL_MAP
 
 if TYPE_CHECKING:
     from bot.core.bot import DeathBot
@@ -77,55 +78,61 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     async def _execute_logstatus(self, ctx: UnifiedContext) -> None:
         if not ctx.guild:
             return
-        settings = await self.bot.logging_repo.get_settings(ctx.guild.id) if self.bot.logging_repo else {}
-        toggles = await self.bot.logging_repo.get_event_toggles(ctx.guild.id) if self.bot.logging_repo else {}
-
-        def _fmt_ch(cid: Optional[int]) -> str:
-            return f"<#{cid}>" if cid else "🔴 *Not Set*"
+        repo = getattr(self.bot, "logging_repo", None)
+        settings = await repo.get_settings(ctx.guild.id) if repo else {}
+        toggles = await repo.get_event_toggles(ctx.guild.id) if repo else {}
+        get_destinations = getattr(repo, "get_channel_destinations", None) if repo else None
+        destinations = await get_destinations(ctx.guild.id) if callable(get_destinations) else {}
 
         is_enabled = bool(settings.get("logging_enabled", 1))
         status_header = "🟢 **LOGGING ACTIVE**" if is_enabled else "🔴 **LOGGING SUSPENDED**"
-
-        channels_text = (
-            f"🛡️ **Security Feed:** {_fmt_ch(settings.get('mod_log_channel'))}\n"
-            f"💬 **Message Tracker:** {_fmt_ch(settings.get('message_log_channel'))}\n"
-            f"👥 **Member Activity:** {_fmt_ch(settings.get('member_log_channel'))}\n"
-            f"⚙️ **Server Changes:** {_fmt_ch(settings.get('server_log_channel'))}\n"
-            f"🔊 **Voice Monitor:** {_fmt_ch(settings.get('voice_log_channel'))}\n"
-            f"📡 **Presence Tracker:** {_fmt_ch(settings.get('status_log_channel'))}\n"
-            f"📨 **Invite Tracker:** {_fmt_ch(settings.get('invite_log_channel'))}"
-        )
-
-        all_events = [
-            ("msg_delete", "Message Deletions"),
-            ("msg_edit", "Message Edits"),
-            ("bulk_delete", "Bulk Purges"),
-            ("member_join", "Member Joins"),
-            ("member_leave", "Member Leaves"),
-            ("voice_join", "Voice Joins"),
-            ("voice_leave", "Voice Leaves"),
-            ("voice_move", "Voice Moves"),
-            ("voice_mute", "Voice Server Mutes"),
-            ("voice_deafen", "Voice Server Deafs"),
-            ("status_change", "Member Status Changes"),
-            ("invite_join", "Invite Usage Attribution"),
-            ("role_change", "Role Changes"),
-            ("nick_change", "Nickname Changes"),
-            ("channel_create", "Channel Creates"),
-            ("channel_delete", "Channel Deletes"),
-            ("server_update", "Server Configuration Updates"),
-        ]
-        toggles_text = "\n".join(
-            f"{'🟢' if toggles.get(k, True) else '🔴'} **{label}**" for k, label in all_events
-        )
-
         embed = EmbedBuilder.base(
             title=f"📋 Logging Status • {ctx.guild.name}",
-            description=f"**Master Status:** {status_header}\n\nOverview of configured audit log destinations and enabled event dispatchers:",
+            description=(
+                f"**Master Status:** {status_header}\n"
+                f"**Coverage:** {sum(len(v) for v in LOG_CHANNEL_MANIFEST.values())} dedicated destinations "
+                f"across {len(LOG_CHANNEL_MANIFEST)} categories."
+            ),
             color=BRAND_COLOR if is_enabled else 0xFF4444,
         )
-        embed.add_field(name="📁 Log Destinations", value=channels_text, inline=False)
-        embed.add_field(name=f"{KrovexEmoji.LIGHTNING} Active Event Toggles", value=toggles_text, inline=False)
+
+        configured_count = 0
+        for category_key, channel_names in LOG_CHANNEL_MANIFEST.items():
+            lines = []
+            for channel_name in channel_names:
+                record = destinations.get(channel_name, {}) if isinstance(destinations, dict) else {}
+                channel_id = record.get("channel_id") if isinstance(record, dict) else None
+                channel = ctx.guild.get_channel(int(channel_id)) if channel_id else None
+                if channel is None:
+                    channel = discord.utils.get(ctx.guild.text_channels, name=channel_name)
+                if channel is not None:
+                    configured_count += 1
+                    lines.append(f"🟢 {channel.mention}")
+                else:
+                    lines.append(f"🔴 #{channel_name} — missing")
+            embed.add_field(
+                name=f"📁 {category_key.title()} Logs",
+                value="\n".join(lines)[:1024] or "No destinations",
+                inline=True,
+            )
+
+        enabled_events = [name for name in EVENT_CHANNEL_MAP if toggles.get(name, True)]
+        disabled_events = [name for name in EVENT_CHANNEL_MAP if not toggles.get(name, True)]
+        embed.add_field(
+            name="Event Routing",
+            value=(
+                f"🟢 **Enabled:** {len(enabled_events)}/{len(EVENT_CHANNEL_MAP)}\n"
+                f"🔴 **Disabled:** {len(disabled_events)}"
+                + (f"\n**Disabled events:** {', '.join(disabled_events[:20])}" if disabled_events else "")
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="Destination Health",
+            value=f"**Available:** {configured_count}/{sum(len(v) for v in LOG_CHANNEL_MANIFEST.values())}\n"
+                  f"**Missing:** {sum(len(v) for v in LOG_CHANNEL_MANIFEST.values()) - configured_count}",
+            inline=False,
+        )
         await ctx.reply(embed=embed)
 
     @commands.command(name="logstatus", help="Show all configured log channels and active event toggles.")
