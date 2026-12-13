@@ -62,7 +62,8 @@ async def provision_logging_channels(
     destination_records = {}
     for category_key, channel_names in LOG_CHANNEL_MANIFEST.items():
         display_name = f"{category_key.upper()} LOGS"
-        category = discord.utils.get(guild.categories, name=display_name)
+        guild_categories = getattr(guild, "categories", [])
+        category = discord.utils.get(guild_categories, name=display_name) if isinstance(guild_categories, (list, tuple)) else None
         if not isinstance(category, discord.CategoryChannel):
             category = None
 
@@ -71,7 +72,7 @@ async def provision_logging_channels(
             me: bot_overwrite,
             **{
                 role: staff_read_overwrite
-                for role in guild.roles
+                for role in (guild.roles if isinstance(getattr(guild, "roles", None), (list, tuple)) else [])
                 if (
                     role.name.casefold().strip() in {"owner", "admin", "administrator"}
                     or (role.name.casefold().strip() in {"moderator", "mod"} and category_key in moderator_categories)
@@ -98,7 +99,8 @@ async def provision_logging_channels(
         for channel_name in channel_names:
             # Search guild-wide to avoid duplicating a channel that already exists
             # outside the expected category. Existing placement is preserved.
-            channel = discord.utils.get(guild.text_channels, name=channel_name)
+            guild_text_channels = getattr(guild, "text_channels", [])
+            channel = discord.utils.get(guild_text_channels, name=channel_name) if isinstance(guild_text_channels, (list, tuple)) else None
             if not isinstance(channel, discord.TextChannel):
                 channel = None
             if channel is None:
