@@ -132,9 +132,12 @@ class AutoModService(commands.Cog):
         )
         guild = self.bot.get_guild(guild_id) if hasattr(self.bot, "get_guild") else None
         if guild:
+            is_spam = "spam" in rule_type.casefold() or "flood" in rule_type.casefold()
+            event_name = "anti_spam" if is_spam else "automod"
+            title = "Anti-Spam Violation" if is_spam else "AutoMod Violation"
             self.bot.dispatch(
-                "krovex_audit_event", guild, "automod", "AutoMod Violation",
-                f"User ID: {user_id}\\nRule: {rule_type}\\nAction: {action}\\nChannel ID: {channel_id}",
+                "krovex_audit_event", guild, event_name, title,
+                f"User ID: {user_id}\nRule: {rule_type}\nAction: {action}\nChannel ID: {channel_id}",
                 None, user_id, 0xEF4444,
             )
 
