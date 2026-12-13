@@ -794,12 +794,23 @@ class SecurityService(commands.Cog):
                     except Exception:
                         pass
 
+            incident_details = f"{detail} (count={count}, threshold={threshold}, level={response_level}; punishment={punishment_result})"
             await self.bot.security_repo.log_incident(
                 guild.id,
                 actor_id,
                 action_type,
-                f"{detail} (count={count}, threshold={threshold}, level={response_level}; punishment={punishment_result})",
+                incident_details,
                 effective_punishment,
+            )
+            self.bot.dispatch(
+                "krovex_audit_event", guild, "anti_nuke", "Anti-Nuke Threshold Triggered",
+                f"Action: {action_type}\nActor ID: {actor_id}\n{incident_details}",
+                actor_id, None, 0xFB4565,
+            )
+            self.bot.dispatch(
+                "krovex_audit_event", guild, "security_incident", "Security Incident Recorded",
+                f"Action: {action_type}\nActor ID: {actor_id}\n{incident_details}",
+                actor_id, None, 0xFB4565,
             )
 
             if response_level >= 1:
