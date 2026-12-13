@@ -12,6 +12,7 @@ from bot.core.context import UnifiedContext
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
+from bot.services.logging_manifest import LOG_CHANNEL_MANIFEST
 
 if TYPE_CHECKING:
     from bot.core.bot import DeathBot
@@ -140,210 +141,89 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     # ── 3. autolog setup ────────────────────────────────────────────────────
 
     async def _execute_autolog(self, ctx: UnifiedContext) -> None:
-        # Acknowledge immediately within Discord's 3-second deadline to prevent timeout
+        """Provision all dedicated logging destinations and verify delivery."""
         await ctx.defer(ephemeral=True)
         guild = ctx.guild
-        if not guild:
+        if guild is None:
             return
 
-        if not guild.me.guild_permissions.manage_channels:
-            await ctx.send_error(
-                "Missing Permissions",
-                "I require the **Manage Channels** permission to automatically provision the audit log channels."
-            )
-            return
+        from bot.services.logging_setup import (
+            LoggingSetupError,
+            provision_logging_channels,
+        )
 
-        CANONICAL_CATEGORY = "⛨・KROVEX AUDIT VAULT"
         try:
-            # Check for existing canonical category or legacy categories
-            category = discord.utils.get(guild.categories, name=CANONICAL_CATEGORY)
-            legacy_logs_cat = discord.utils.get(guild.categories, name="📋 LOGS")
-            server_logs_cat = discord.utils.find(lambda c: c.name.upper() == "SERVER LOGS", guild.categories)
-
-            legacy_retained_notes: List[str] = []
-            if server_logs_cat:
-                legacy_retained_notes.append(f"Legacy `{server_logs_cat.name}` category detected and safely retained intact.")
-
-            if not category:
-                if legacy_logs_cat:
-                    # Seamlessly elevate 📋 LOGS to canonical ⛨・KROVEX AUDIT VAULT
-                    try:
-                        await legacy_logs_cat.edit(name=CANONICAL_CATEGORY, reason="KROVEX Logging Architecture Redesign")
-                        category = legacy_logs_cat
-                        legacy_retained_notes.append("Upgraded `📋 LOGS` to canonical `⛨・KROVEX AUDIT VAULT`.")
-                    except Exception:
-                        category = legacy_logs_cat
-
-            if not category:
-                overwrites = {
-                    guild.default_role: discord.PermissionOverwrite(read_messages=False, send_messages=False),
-                    guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True, embed_links=True),
-                }
-                category = await guild.create_category(CANONICAL_CATEGORY, overwrites=overwrites, reason="KROVEX Logging Setup")
-            else:
-                # Enforce @everyone view denial on canonical category
-                try:
-                    await category.set_permissions(
-                        guild.default_role,
-                        read_messages=False,
-                        send_messages=False,
-                        reason="KROVEX Audit Vault Security Enforcement"
-                    )
-                    await category.set_permissions(
-                        guild.me,
-                        read_messages=True,
-                        send_messages=True,
-                        embed_links=True,
-                        reason="KROVEX Audit Vault Security Enforcement"
-                    )
-                except Exception:
-                    pass
-
-            target_channels = {
-                "mod": (
-                    "security-feed",
-                    "🛡️ Security, moderation actions, and anti-nuke audit logs",
-                    ["security-feed", "mod-logs", "mod-log", "security", "mod"]
-                ),
-                "messages": (
-                    "message-tracker",
-                    "💬 Message edits, deletions, and bulk purges",
-                    ["message-tracker", "message-logs", "message-log", "messages"]
-                ),
-                "members": (
-                    "member-activity",
-                    "👥 Member joins, leaves, bans, and updates",
-                    ["member-activity", "member-logs", "member-log", "members"]
-                ),
-                "voice": (
-                    "voice-monitor",
-                    "🔊 Voice joins, leaves, moves, and server mute/deafen",
-                    ["voice-monitor", "voice-logs", "voice-log", "voice"]
-                ),
-                "status": (
-                    "presence-tracker",
-                    "📡 Member presence and online status transitions",
-                    ["presence-tracker", "status-logs", "status-log", "status"]
-                ),
-                "invites": (
-                    "invite-tracker",
-                    "📨 Invite creation, deletion, and tracking attribution",
-                    ["invite-tracker", "invite-logs", "invite-log", "invites"]
-                ),
-                "server": (
-                    "server-changes",
-                    "⚙️ Role changes, channel updates, and guild settings",
-                    ["server-changes", "server-logs", "server-log", "server"]
-                ),
-            }
-
-            created_channels: Dict[str, discord.TextChannel] = {}
-            for cat_key, (ch_name, topic, legacy_names) in target_channels.items():
-                # 1. Look for existing canonical or legacy channel inside category
-                target_ch = next((c for c in category.text_channels if getattr(c, "name", None) == ch_name), None)
-                if not target_ch:
-                    for legacy_name in legacy_names:
-                        target_ch = next((c for c in category.text_channels if getattr(c, "name", None) == legacy_name), None)
-                        if target_ch:
-                            try:
-                                await target_ch.edit(name=ch_name, topic=topic, reason="KROVEX Logging Redesign Channel Migration")
-                            except Exception:
-                                pass
-                            break
-
-                # 2. If not found in category, check guild for unmigrated channel to adopt
-                if not target_ch:
-                    for legacy_name in legacy_names:
-                        candidate = next((c for c in getattr(guild, "text_channels", []) if getattr(c, "name", None) == legacy_name), None)
-                        if candidate and candidate not in created_channels.values():
-                            try:
-                                await candidate.edit(
-                                    name=ch_name,
-                                    category=category,
-                                    topic=topic,
-                                    reason="KROVEX Logging Redesign Channel Migration"
-                                )
-                                target_ch = candidate
-                                break
-                            except Exception:
-                                pass
-
-                # 3. If still not found, provision fresh channel in category
-                if not target_ch:
-                    target_ch = await category.create_text_channel(
-                        ch_name,
-                        topic=topic,
-                        reason="KROVEX Audit Vault AutoLog Setup",
-                    )
-
-                # 4. Enforce staff-only private overwrites
-                try:
-                    current_ov = target_ch.overwrites_for(guild.default_role)
-                    if current_ov.read_messages is not False:
-                        await target_ch.set_permissions(
-                            guild.default_role,
-                            read_messages=False,
-                            send_messages=False,
-                            reason="KROVEX Audit Vault Child Channel Security Sync"
-                        )
-                except Exception:
-                    pass
-
-                created_channels[cat_key] = target_ch
-
+            channels = await provision_logging_channels(guild)
+            # Preserve compatibility with the existing seven-column settings
+            # schema while the event router is migrated to per-event destinations.
             if self.bot.logging_repo:
                 await self.bot.logging_repo.update_settings(
                     guild.id,
-                    mod_log_channel=created_channels["mod"].id,
-                    message_log_channel=created_channels["messages"].id,
-                    member_log_channel=created_channels["members"].id,
-                    server_log_channel=created_channels["server"].id,
-                    voice_log_channel=created_channels["voice"].id,
-                    status_log_channel=created_channels["status"].id,
-                    invite_log_channel=created_channels["invites"].id,
+                    mod_log_channel=channels["mod-action-logs"].id,
+                    message_log_channel=channels["message-delete-logs"].id,
+                    member_log_channel=channels["member-join-logs"].id,
+                    server_log_channel=channels["channel-update-logs"].id,
+                    voice_log_channel=channels["voice-join-logs"].id,
+                    status_log_channel=channels["bot-status-logs"].id,
+                    invite_log_channel=channels["invite-create-logs"].id,
                     logging_enabled=1,
                 )
 
-            verify_embed = discord.Embed(
-                title="⛨ KROVEX AUDIT VAULT INITIALIZED",
-                description=(
-                    f"**Audit Architecture Active for {guild.name}**\n\n"
-                    f"All 7 dedicated KROVEX monitoring channels have been provisioned and secured.\n"
-                    f"Event streams are armed with high-fidelity tamper-evident auditing."
-                ),
-                color=BRAND_COLOR,
-                timestamp=datetime.now(timezone.utc),
-            )
-            verify_embed.set_footer(text="KROVEX AUDIT VAULT • SECURITY FEED")
-            try:
-                await created_channels["mod"].send(embed=verify_embed)
-            except Exception:
-                pass
+            # Verify actual posting in every provisioned destination. Each
+            # message is clearly marked as a setup test and is removed where
+            # Discord permissions allow it, avoiding persistent test noise.
+            verified = 0
+            failed = []
+            for channel_name, channel in channels.items():
+                try:
+                    message = await channel.send(
+                        content=None,
+                        embed=discord.Embed(
+                            title="KROVEX Logging Setup Test",
+                            description=(
+                                f"Delivery verification for `#{channel_name}`. "
+                                "This message confirms that KROVEX can post here."
+                            ),
+                            color=0x8B5CF6,
+                            timestamp=datetime.now(timezone.utc),
+                        ),
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                    verified += 1
+                    try:
+                        await message.delete()
+                    except (discord.Forbidden, discord.HTTPException):
+                        pass
+                except (discord.Forbidden, discord.HTTPException) as exc:
+                    failed.append(f"{channel_name}: {type(exc).__name__}")
 
-            retention_text = ""
-            if server_logs_cat:
-                retention_text = (
-                    f"\n\n🛡️ **Legacy Preservation Notice:**\n"
-                    f"Category `{server_logs_cat.name}` was detected and preserved intact to protect historical chat archives. "
-                    f"User approval is required before removing any legacy categories."
+            summary = (
+                f"Created/verified **{len(channels)}** dedicated channels across "
+                f"**{len(LOG_CHANNEL_MANIFEST)}** categories.\n"
+                f"**Delivery checks:** {verified}/{len(channels)} successful."
+            )
+            if failed:
+                summary += "\n\n**Destinations needing attention:**\n" + "\n".join(
+                    f"• `{item}`" for item in failed[:15]
                 )
+                await ctx.send_error("Logging Setup Partially Complete", summary)
+                return
 
-            embed = EmbedBuilder.success(
-                title="⛨ KROVEX Audit Vault Configured",
-                description=(
-                    f"Successfully consolidated **{len(created_channels)}** logging channels in `{category.name}`:\n\n"
-                    + "\n".join(f"• **{k.upper()}:** {ch.mention}" for k, ch in created_channels.items())
-                    + "\n\nAll event dispatchers are now **ARMED**."
-                    + retention_text
-                ),
+            await ctx.send_success("KROVEX Logging Configured", summary)
+        except LoggingSetupError as exc:
+            await ctx.send_error("Logging Setup Failed", str(exc))
+        except discord.Forbidden:
+            await ctx.send_error(
+                "Logging Setup Failed",
+                "Discord denied a required channel or permission operation. "
+                "Grant Manage Channels and the required message/embed permissions, then retry.",
             )
-            await ctx.reply(embed=embed)
-        except discord.Forbidden as f_err:
-            logger.warning("Forbidden error during AutoLog setup in guild %s: %s", guild.id, f_err)
-            await ctx.send_error("AutoLog Failed", f"Discord permission denied: {f_err}")
-        except Exception as err:
-            logger.error("AutoLog provisioning failed in guild %s: %s", guild.id, err, exc_info=True)
-            await ctx.send_error("AutoLog Failed", f"An error occurred while provisioning logging channels: {err}")
+        except Exception as exc:
+            logger.exception("Automatic logging setup failed for guild %s", guild.id)
+            await ctx.send_error(
+                "Logging Setup Failed",
+                f"An unexpected error occurred: `{type(exc).__name__}`.",
+            )
 
     @commands.command(name="autolog", help="Automatically configure logging category and all 7 audit channels.")
     @commands.has_permissions(administrator=True)
