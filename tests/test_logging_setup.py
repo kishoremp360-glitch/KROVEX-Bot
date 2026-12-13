@@ -135,6 +135,6 @@ async def test_new_category_visibility_is_limited_by_staff_role():
     automation_acl = categories["AUTOMATION LOGS"]
 
     assert message_acl[moderator].view_channel is True
-    assert security_acl[moderator].view_channel is not True
+    assert moderator not in security_acl
     assert security_acl[owner].view_channel is True
     assert automation_acl[helper].view_channel is True
