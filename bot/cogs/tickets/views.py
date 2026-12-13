@@ -135,6 +135,12 @@ class TicketActionView(discord.ui.View):
             return
 
         await bot.ticket_repo.claim_ticket(channel.id, interaction.user.id)
+        if interaction.guild:
+            bot.dispatch(
+                "krovex_audit_event", interaction.guild, "ticket", "Support Ticket Claimed",
+                f"Channel: {channel.name}\nStaff ID: {interaction.user.id}\nCreator ID: {ticket.get('creator_id')}",
+                interaction.user.id, ticket.get("creator_id"), 0x22C55E,
+            )
         embed = EmbedBuilder.success(
             title="Ticket Claimed",
             description=f"This ticket is now being handled by **{interaction.user.mention}**.",
@@ -229,6 +235,12 @@ class TicketCloseConfirmView(discord.ui.View):
 
             await interaction.response.send_message("Closing ticket and saving transcript...", ephemeral=True)
             await bot.ticket_repo.close_ticket(channel.id, interaction.user.id, "Closed by user/staff")
+            if interaction.guild:
+                bot.dispatch(
+                    "krovex_audit_event", interaction.guild, "ticket", "Support Ticket Closed",
+                    f"Channel: {channel.name}\nActor ID: {interaction.user.id}\nCreator ID: {ticket.get('creator_id')}",
+                    interaction.user.id, ticket.get("creator_id"), 0xEF4444,
+                )
 
             # Generate transcript and send to transcript channel if configured
             settings = await bot.ticket_repo.get_settings(interaction.guild_id)
