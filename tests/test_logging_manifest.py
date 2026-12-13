@@ -26,7 +26,7 @@ def test_sensitive_destinations_are_in_manifest():
     assert OWNER_RESTRICTED_CHANNELS <= names
 
 
-def test_every_existing_gateway_event_has_a_dedicated_destination():
+def test_all_supported_event_types_have_dedicated_destinations():
     expected_events = {
         "msg_delete", "msg_edit", "bulk_delete",
         "member_join", "member_leave", "member_update", "nick_change", "role_change", "role_add", "role_remove",
@@ -36,6 +36,12 @@ def test_every_existing_gateway_event_has_a_dedicated_destination():
         "invite_create", "invite_delete", "boost_change", "emoji_update", "sticker_update",
         "scheduled_event", "stage_event", "stage_update", "message_pin", "message_unpin", "attachment",
         "bot_command", "slash_command", "failed_app_command", "username_change", "avatar_change",
+        "failed_command", "mod_action", "warning", "kick", "ban", "unban", "timeout", "purge",
+        "anti_nuke", "anti_raid", "anti_spam", "suspicious_account", "webhook_security",
+        "quarantine", "security_incident", "automod", "verification", "welcome", "ticket", "giveaway",
+        "music_play", "music_skip", "music_stop", "music_queue", "music_error",
+        "bot_startup", "bot_shutdown", "bot_error", "database", "backup", "vault", "api", "performance",
+        "dashboard_login", "dashboard_settings", "dashboard_admin", "dashboard_security",
     }
     manifest_channels = {
         name for channels in LOG_CHANNEL_MANIFEST.values() for name in channels
