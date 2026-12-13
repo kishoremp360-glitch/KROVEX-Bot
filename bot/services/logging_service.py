@@ -52,6 +52,7 @@ EVENT_CHANNEL_MAP = {
     "server_update": "server-update-logs",
     "channel_update": "channel-update-logs",
     "channel_permission_update": "channel-permission-logs",
+    "channel_permission_update": "channel-permission-logs",
     "invite_create": "invite-create-logs",
     "invite_delete": "invite-delete-logs",
     "boost_change": "boost-logs",
@@ -789,6 +790,104 @@ class LoggingService(commands.Cog):
         )
         embed.set_footer(text=f"Role ID: {after.id}")
         await self._emit_log(after.guild, "server", "role_update", embed, f"Role updated: {after.name} ({after.id})")
+
+    @commands.Cog.listener()
+    async def on_guild_channel_update(self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel) -> None:
+        if await self._is_channel_ignored(after.guild, after):
+            return
+        changes = []
+        for field in ("name", "topic", "nsfw", "slowmode_delay"):
+            if getattr(before, field, None) != getattr(after, field, None):
+                changes.append(f"**{field.replace('_', ' ').title()}:** {getattr(before, field, None)} → {getattr(after, field, None)}")
+        if changes:
+            embed = discord.Embed(title="Channel Updated", description=f"{getattr(after, 'name', 'Unknown')}\n" + "\n".join(changes), color=BRAND_COLOR, timestamp=datetime.now(timezone.utc))
+            await self._emit_log(after.guild, "server", "channel_update", embed, f"Channel updated: {after.id}")
+        if getattr(before, "overwrites", {}) != getattr(after, "overwrites", {}):
+            embed = discord.Embed(title="Channel Permissions Updated", description=f"Channel: {after.name}\nPermission overwrites changed.", color=0xF59E0B, timestamp=datetime.now(timezone.utc))
+            await self._emit_log(after.guild, "server", "channel_permission_update", embed, f"Channel permissions changed: {after.id}")
+
+    @commands.Cog.listener()
+    async def on_invite_create(self, invite: discord.Invite) -> None:
+        if invite.guild is None:
+            return
+        inviter = invite.inviter.mention if invite.inviter else "Unknown"
+        channel = getattr(invite.channel, "mention", "Unknown")
+        embed = discord.Embed(title="Invite Created", description=f"Code: {invite.code}\nInviter: {inviter}\nChannel: {channel}", color=0x22C55E, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(invite.guild, "invites", "invite_create", embed, f"Invite created: {invite.code}", actor_id=invite.inviter.id if invite.inviter else None)
+
+    @commands.Cog.listener()
+    async def on_invite_delete(self, invite: discord.Invite) -> None:
+        if invite.guild is None:
+            return
+        channel = getattr(invite.channel, "mention", "Unknown")
+        embed = discord.Embed(title="Invite Deleted", description=f"Code: {invite.code}\nChannel: {channel}", color=0xEF4444, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(invite.guild, "invites", "invite_delete", embed, f"Invite deleted: {invite.code}")
+
+    @commands.Cog.listener()
+    async def on_guild_emojis_update(self, guild: discord.Guild, before: List[discord.Emoji], after: List[discord.Emoji]) -> None:
+        old = {emoji.id: emoji for emoji in before}
+        new = {emoji.id: emoji for emoji in after}
+        added = [emoji.name for emoji_id, emoji in new.items() if emoji_id not in old]
+        removed = [emoji.name for emoji_id, emoji in old.items() if emoji_id not in new]
+        renamed = [f"{old[eid].name} -> {new[eid].name}" for eid in old.keys() & new.keys() if old[eid].name != new[eid].name]
+        if not (added or removed or renamed):
+            return
+        embed = discord.Embed(title="Server Emojis Updated", description=f"Added: {', '.join(added) or 'None'}\nRemoved: {', '.join(removed) or 'None'}\nRenamed: {', '.join(renamed) or 'None'}", color=BRAND_COLOR, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(guild, "server", "emoji_update", embed, "Server emoji inventory changed")
+
+    @commands.Cog.listener()
+    async def on_guild_stickers_update(self, guild: discord.Guild, before: List[discord.GuildSticker], after: List[discord.GuildSticker]) -> None:
+        old = {sticker.id: sticker for sticker in before}
+        new = {sticker.id: sticker for sticker in after}
+        added = [sticker.name for sticker_id, sticker in new.items() if sticker_id not in old]
+        removed = [sticker.name for sticker_id, sticker in old.items() if sticker_id not in new]
+        if not (added or removed):
+            return
+        embed = discord.Embed(title="Server Stickers Updated", description=f"Added: {', '.join(added) or 'None'}\nRemoved: {', '.join(removed) or 'None'}", color=BRAND_COLOR, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(guild, "server", "sticker_update", embed, "Server sticker inventory changed")
+
+    @commands.Cog.listener()
+    async def on_guild_scheduled_event_create(self, event: discord.ScheduledEvent) -> None:
+        embed = discord.Embed(title="Scheduled Event Created", description=f"Name: {event.name}\nStart: {event.start_time}\nStatus: {event.status}", color=0x22C55E, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(event.guild, "server", "scheduled_event", embed, f"Scheduled event created: {event.id}")
+
+    @commands.Cog.listener()
+    async def on_guild_scheduled_event_delete(self, event: discord.ScheduledEvent) -> None:
+        embed = discord.Embed(title="Scheduled Event Deleted", description=f"Name: {event.name}\nStatus: {event.status}", color=0xEF4444, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(event.guild, "server", "scheduled_event", embed, f"Scheduled event deleted: {event.id}")
+
+    @commands.Cog.listener()
+    async def on_guild_scheduled_event_update(self, before: discord.ScheduledEvent, after: discord.ScheduledEvent) -> None:
+        if before.name == after.name and before.start_time == after.start_time and before.status == after.status:
+            return
+        embed = discord.Embed(title="Scheduled Event Updated", description=f"Name: {before.name} -> {after.name}\nStart: {before.start_time} -> {after.start_time}\nStatus: {before.status} -> {after.status}", color=BRAND_COLOR, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(after.guild, "server", "scheduled_event", embed, f"Scheduled event updated: {after.id}")
+
+    @commands.Cog.listener()
+    async def on_stage_instance_create(self, stage: discord.StageInstance) -> None:
+        embed = discord.Embed(title="Stage Session Started", description=f"Channel: {stage.channel.mention}\nTopic: {stage.topic}", color=0x22C55E, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(stage.guild, "server", "stage_event", embed, f"Stage session started: {stage.id}")
+
+    @commands.Cog.listener()
+    async def on_stage_instance_delete(self, stage: discord.StageInstance) -> None:
+        embed = discord.Embed(title="Stage Session Ended", description=f"Channel: {stage.channel.mention}\nTopic: {stage.topic}", color=0xEF4444, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(stage.guild, "server", "stage_event", embed, f"Stage session ended: {stage.id}")
+
+    @commands.Cog.listener()
+    async def on_command_completion(self, ctx: commands.Context) -> None:
+        if ctx.guild is None or ctx.command is None:
+            return
+        embed = discord.Embed(title="Prefix Command Executed", description=f"Command: {ctx.command.qualified_name}\nUser: {ctx.author.mention}\nChannel: {ctx.channel.mention}", color=0x22D3EE, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(ctx.guild, "server", "bot_command", embed, f"Prefix command executed: {ctx.command.qualified_name}", actor_id=ctx.author.id)
+
+    @commands.Cog.listener()
+    async def on_app_command_completion(self, interaction: discord.Interaction, command: app_commands.Command) -> None:
+        if interaction.guild is None:
+            return
+        command_name = getattr(command, "qualified_name", getattr(command, "name", "unknown"))
+        channel = interaction.channel.mention if interaction.channel else "Unknown"
+        embed = discord.Embed(title="Slash Command Executed", description=f"Command: /{command_name}\nUser: {interaction.user.mention}\nChannel: {channel}", color=0x22D3EE, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(interaction.guild, "server", "slash_command", embed, f"Slash command executed: {command_name}", actor_id=interaction.user.id)
 
     @commands.Cog.listener()
     async def on_guild_update(self, before: discord.Guild, after: discord.Guild) -> None:
