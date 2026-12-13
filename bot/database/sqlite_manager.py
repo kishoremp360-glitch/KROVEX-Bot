@@ -335,6 +335,18 @@ CREATE TABLE IF NOT EXISTS tickets (
 );
 
 -- Audit / Logging Settings
+-- Dedicated per-guild Discord logging destinations.
+CREATE TABLE IF NOT EXISTS logging_channel_destinations (
+    guild_id INTEGER NOT NULL,
+    channel_key TEXT NOT NULL,
+    channel_id INTEGER NOT NULL,
+    category_id INTEGER,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, channel_key)
+);
+CREATE INDEX IF NOT EXISTS idx_logging_channel_destinations_guild
+    ON logging_channel_destinations (guild_id);
+
 CREATE TABLE IF NOT EXISTS logging_settings (
     guild_id INTEGER PRIMARY KEY,
     mod_log_channel INTEGER,
