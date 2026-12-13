@@ -1015,6 +1015,16 @@ class SecurityService(commands.Cog):
                             target_id=after.id,
                             severity="high",
                         )
+                        self.bot.dispatch(
+                            "krovex_audit_event", guild, "quarantine", "Quarantine Bypass Blocked",
+                            f"Actor ID: {actor_id}\nTarget ID: {after.id}\nUnauthorized quarantine removal was reversed.",
+                            actor_id, after.id, 0xFB4565,
+                        )
+                        self.bot.dispatch(
+                            "krovex_audit_event", guild, "security_incident", "Quarantine Security Incident",
+                            f"Actor ID: {actor_id}\nTarget ID: {after.id}\nQuarantine role removal was blocked.",
+                            actor_id, after.id, 0xFB4565,
+                        )
 
         added_roles = [r for r in after_roles if r.id not in before_ids]
         dangerous_roles = [
@@ -1195,6 +1205,11 @@ class SecurityService(commands.Cog):
                     target_id=member.id,
                     severity="high" if risk_score >= 70 else "medium",
                 )
+                self.bot.dispatch(
+                    "krovex_audit_event", guild, "suspicious_account", "Suspicious Account Detected",
+                    f"Member ID: {member.id}\nRisk score: {risk_score}/100\nSignals: {', '.join(signals)}\nPunishment: {punishment_result}",
+                    None, member.id, 0xFB4565,
+                )
 
         # Raid burst containment + auto-lockdown with 15-minute expiry
         if settings.get("anti_raid") and join_count >= join_rate_max:
@@ -1231,6 +1246,16 @@ class SecurityService(commands.Cog):
                 punishment,
                 target_id=member.id,
                 severity="critical",
+            )
+            self.bot.dispatch(
+                "krovex_audit_event", guild, "anti_raid", "Anti-Raid Threshold Triggered",
+                f"Join rate: {join_count}/{join_rate_max} in {join_rate_window}s\nRisk: {risk_score}/100\nPunishment: {punishment_result}",
+                None, member.id, 0xFB4565,
+            )
+            self.bot.dispatch(
+                "krovex_audit_event", guild, "security_incident", "Raid Security Incident",
+                f"Join rate: {join_count}/{join_rate_max} in {join_rate_window}s\nMember ID: {member.id}\nPunishment: {punishment_result}",
+                None, member.id, 0xFB4565,
             )
 
     @commands.Cog.listener()
