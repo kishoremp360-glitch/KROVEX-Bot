@@ -56,74 +56,50 @@ def _make_ctx(guild_id: int = 111222):
 
 @pytest.mark.asyncio
 async def test_autolog_setup(mock_bot):
-    """Test autolog setup provisions all 7 channels and updates database."""
+    """Test autolog configures all manifest destinations and updates legacy defaults."""
     cog = Logging(mock_bot)
     ctx = _make_ctx()
+    from bot.services.logging_manifest import LOG_CHANNEL_MANIFEST
 
-    # Configure mock guild channel creation
-    ctx.guild.me.guild_permissions.manage_channels = True
-    ctx.guild.categories = []
+    channel_names = [name for names in LOG_CHANNEL_MANIFEST.values() for name in names]
+    channels = {}
+    for index, name in enumerate(channel_names, start=1):
+        channel = MagicMock(spec=discord.TextChannel)
+        channel.id = 9000 + index
+        channel.name = name
+        channel.send = AsyncMock()
+        channel.delete = AsyncMock()
+        channels[name] = channel
 
-    mock_category = MagicMock(spec=discord.CategoryChannel)
-    mock_category.name = "📋 LOGS"
-    mock_category.text_channels = []
+    with patch("bot.services.logging_setup.provision_logging_channels", new=AsyncMock(return_value=channels)) as provision:
+        await cog._execute_autolog(ctx)
 
-    mock_channel = MagicMock(spec=discord.TextChannel)
-    mock_channel.id = 999
-    mock_channel.mention = "<#999>"
-    mock_channel.send = AsyncMock()
-
-    ctx.guild.create_category = AsyncMock(return_value=mock_category)
-    mock_category.create_text_channel = AsyncMock(return_value=mock_channel)
-
-    await cog._execute_autolog(ctx)
-
-    ctx.guild.create_category.assert_awaited()
-    assert mock_category.create_text_channel.await_count == 7
-    mock_bot.logging_repo.update_settings.assert_awaited()
-    ctx.reply.assert_awaited()
+    provision.assert_awaited_once_with(ctx.guild, logging_repo=mock_bot.logging_repo)
+    assert len(channels) == 77
+    assert all(channel.send.await_count == 1 for channel in channels.values())
+    mock_bot.logging_repo.update_settings.assert_awaited_once()
+    assert mock_bot.logging_repo.update_settings.call_args.kwargs["logging_enabled"] == 1
+    ctx.send_success.assert_awaited_once()
 
 
 @pytest.mark.asyncio
-async def test_autolog_existing_category_enforces_permissions(mock_bot):
-    """Test D-03: Pre-existing category and child channels have @everyone view denial enforced."""
+async def test_autolog_reports_destination_delivery_failures(mock_bot):
+    """A channel that refuses delivery is reported instead of silently marked healthy."""
     cog = Logging(mock_bot)
     ctx = _make_ctx()
+    channels = {}
+    for index in range(77):
+        channel = MagicMock(spec=discord.TextChannel)
+        channel.name = f"test-log-{index}"
+        channel.send = AsyncMock(side_effect=discord.Forbidden(MagicMock(), "missing permissions") if index == 4 else None)
+        channel.delete = AsyncMock()
+        channels[channel.name] = channel
 
-    ctx.guild.me.guild_permissions.manage_channels = True
+    with patch("bot.services.logging_setup.provision_logging_channels", new=AsyncMock(return_value=channels)):
+        await cog._execute_autolog(ctx)
 
-    # Pre-existing category
-    mock_category = MagicMock(spec=discord.CategoryChannel)
-    mock_category.name = "📋 LOGS"
-    mock_category.set_permissions = AsyncMock()
-    ctx.guild.categories = [mock_category]
-
-    # Pre-existing child channel with conflicting overwrites
-    mock_channel = MagicMock(spec=discord.TextChannel)
-    mock_channel.id = 777
-    mock_channel.name = "mod-logs"
-    mock_channel.mention = "<#777>"
-    mock_channel.send = AsyncMock()
-    mock_channel.set_permissions = AsyncMock()
-    
-    # Simulate conflicting overwrite where read_messages was True
-    conflicting_ov = MagicMock()
-    conflicting_ov.read_messages = True
-    mock_channel.overwrites_for.return_value = conflicting_ov
-
-    mock_category.text_channels = [mock_channel]
-    mock_category.create_text_channel = AsyncMock(return_value=mock_channel)
-
-    await cog._execute_autolog(ctx)
-
-    # Category must NOT be recreated
-    ctx.guild.create_category.assert_not_called()
-    # Category permissions must be updated
-    mock_category.set_permissions.assert_awaited()
-    # Pre-existing child channel must have permissions synced
-    mock_channel.set_permissions.assert_awaited()
-
-
+    ctx.send_error.assert_awaited_once()
+    assert "76/77" in ctx.send_error.call_args.args[1]
 @pytest.mark.asyncio
 async def test_log_reset_preserves_historical_records(mock_bot):
     """Test log reset resets channels/settings without deleting audit records."""
