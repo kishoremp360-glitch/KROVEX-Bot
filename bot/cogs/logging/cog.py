@@ -140,6 +140,44 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
 
     # ── 3. autolog setup ────────────────────────────────────────────────────
 
+    @commands.Cog.listener()
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        """Automatically provision dedicated log destinations when KROVEX joins a guild."""
+        from bot.services.logging_setup import provision_logging_channels
+
+        try:
+            channels = await provision_logging_channels(guild, reason="KROVEX joined server: automatic logging setup")
+            if self.bot.logging_repo:
+                await self.bot.logging_repo.update_settings(
+                    guild.id,
+                    mod_log_channel=channels["mod-action-logs"].id,
+                    message_log_channel=channels["message-delete-logs"].id,
+                    member_log_channel=channels["member-join-logs"].id,
+                    server_log_channel=channels["channel-update-logs"].id,
+                    voice_log_channel=channels["voice-join-logs"].id,
+                    status_log_channel=channels["bot-status-logs"].id,
+                    invite_log_channel=channels["invite-create-logs"].id,
+                    logging_enabled=1,
+                )
+            status_channel = channels.get("bot-status-logs")
+            if status_channel:
+                embed = discord.Embed(
+                    title="KROVEX Logging Automatically Configured",
+                    description=(
+                        f"Logging destinations were provisioned for **{guild.name}**.\n"
+                        f"**Categories:** {len(LOG_CHANNEL_MANIFEST)}\n"
+                        f"**Dedicated channels:** {len(channels)}\n"
+                        "Existing channels and message history were preserved."
+                    ),
+                    color=0x8B5CF6,
+                    timestamp=datetime.now(timezone.utc),
+                )
+                embed.set_footer(text="KROVEX • AUTOMATIC SERVER LOGGING")
+                await status_channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+            logger.info("Provisioned %d logging channels across %d categories for guild %s", len(channels), len(LOG_CHANNEL_MANIFEST), guild.id)
+        except Exception:
+            logger.exception("Automatic logging setup failed for newly joined guild %s", guild.id)
+
     async def _execute_autolog(self, ctx: UnifiedContext) -> None:
         """Provision all dedicated logging destinations and verify delivery."""
         await ctx.defer(ephemeral=True)
