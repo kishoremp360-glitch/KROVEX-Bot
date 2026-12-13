@@ -23,6 +23,28 @@ if TYPE_CHECKING:
 logger = get_logger("death_bot.services.logging")
 BRAND_COLOR = 0x2B2D31
 
+from bot.services.logging_manifest import LOG_CHANNEL_MANIFEST
+
+# Dedicated destinations for event types currently emitted by LoggingService.
+EVENT_CHANNEL_MAP = {
+    "msg_delete": "message-delete-logs",
+    "msg_edit": "message-edit-logs",
+    "bulk_delete": "bulk-delete-logs",
+    "member_join": "member-join-logs",
+    "member_leave": "member-leave-logs",
+    "nick_change": "nickname-change-logs",
+    "role_change": "role-update-logs",
+    "status_change": "bot-status-logs",
+    "voice_join": "voice-join-logs",
+    "voice_leave": "voice-leave-logs",
+    "voice_move": "voice-move-logs",
+    "voice_mute": "voice-mute-logs",
+    "voice_deafen": "voice-deafen-logs",
+    "channel_create": "channel-create-logs",
+    "channel_delete": "channel-delete-logs",
+    "server_update": "server-update-logs",
+}
+
 TOKEN_REGEX = re.compile(r"[a-zA-Z0-9_-]{23,28}\.[a-zA-Z0-9_-]{6,7}\.[a-zA-Z0-9_-]{27,}")
 
 
@@ -159,7 +181,10 @@ class LoggingService(commands.Cog):
                 settings.get("status_log_channel"),
                 settings.get("invite_log_channel"),
             }
-            if channel.id in log_channels:
+            manifest_channels = {
+                name for names in LOG_CHANNEL_MANIFEST.values() for name in names
+            }
+            if channel.id in log_channels or channel.name in manifest_channels:
                 return True
         except Exception:
             pass
@@ -175,10 +200,22 @@ class LoggingService(commands.Cog):
 
         return False
 
-    async def _get_channel(self, guild: discord.Guild, category: str) -> Optional[discord.TextChannel]:
-        """Resolve destination text channel for an event category."""
+    async def _get_channel(
+        self,
+        guild: discord.Guild,
+        category: str,
+        event_name: Optional[str] = None,
+    ) -> Optional[discord.TextChannel]:
+        """Resolve a dedicated event destination, falling back to legacy settings."""
         if not hasattr(self.bot, "logging_repo") or not self.bot.logging_repo:
             return None
+
+        channel_name = EVENT_CHANNEL_MAP.get(event_name or "")
+        if channel_name:
+            channel = discord.utils.get(guild.text_channels, name=channel_name)
+            if channel is not None:
+                return channel
+
         settings = await self.bot.logging_repo.get_settings(guild.id)
         field_map = {
             "messages": "message_log_channel",
@@ -190,17 +227,12 @@ class LoggingService(commands.Cog):
             "invites": "invite_log_channel",
         }
         col = field_map.get(category, "server_log_channel")
-        ch_id = (
-            settings.get(col)
-            or settings.get("server_log_channel")
-            or settings.get("mod_log_channel")
-        )
+        ch_id = settings.get(col) or settings.get("server_log_channel") or settings.get("mod_log_channel")
         if ch_id:
             ch = guild.get_channel(ch_id)
             if isinstance(ch, discord.TextChannel):
                 return ch
         return None
-
     async def _is_event_enabled(self, guild_id: int, event_name: str) -> bool:
         if hasattr(self.bot, "logging_repo") and self.bot.logging_repo:
             if not await self.bot.logging_repo.is_logging_enabled(guild_id):
@@ -229,7 +261,7 @@ class LoggingService(commands.Cog):
             elif "KROVEX" not in embed.footer.text:
                 embed.set_footer(text=f"{embed.footer.text} • KROVEX AUDIT VAULT")
 
-        ch = await self._get_channel(guild, category)
+        ch = await self._get_channel(guild, category, event_name)
         if ch:
             try:
                 await ch.send(embed=embed)
