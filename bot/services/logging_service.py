@@ -7,6 +7,7 @@ Supports Voice, Status/Presence, Invites, Messages, Members, Roles, Channels, an
 from __future__ import annotations
 
 import asyncio
+import inspect
 import re
 import time
 from datetime import datetime, timezone
@@ -287,17 +288,22 @@ class LoggingService(commands.Cog):
             get_destinations = getattr(self.bot.logging_repo, "get_channel_destinations", None)
             if callable(get_destinations):
                 try:
-                    destinations = await get_destinations(guild.id)
-                    record = destinations.get(channel_name, {})
-                    channel_id = record.get("channel_id") if isinstance(record, dict) else None
-                    if channel_id:
-                        saved_channel = guild.get_channel(int(channel_id))
-                        if isinstance(saved_channel, discord.TextChannel):
-                            return saved_channel
+                    destination_result = get_destinations(guild.id)
+                    if inspect.isawaitable(destination_result):
+                        destinations = await destination_result
+                    else:
+                        destinations = destination_result
+                    if isinstance(destinations, dict):
+                        record = destinations.get(channel_name, {})
+                        channel_id = record.get("channel_id") if isinstance(record, dict) else None
+                        if channel_id:
+                            saved_channel = guild.get_channel(int(channel_id))
+                            if isinstance(saved_channel, discord.TextChannel):
+                                return saved_channel
                 except Exception:
                     logger.exception("Could not read saved log destination %s for guild %s", channel_name, guild.id)
             channel = discord.utils.get(guild.text_channels, name=channel_name)
-            if channel is not None:
+            if isinstance(channel, discord.TextChannel):
                 return channel
 
         settings = await self.bot.logging_repo.get_settings(guild.id)
