@@ -146,7 +146,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
         from bot.services.logging_setup import provision_logging_channels
 
         try:
-            channels = await provision_logging_channels(guild, reason="KROVEX joined server: automatic logging setup")
+            channels = await provision_logging_channels(guild, reason="KROVEX joined server: automatic logging setup", logging_repo=self.bot.logging_repo)
             if self.bot.logging_repo:
                 await self.bot.logging_repo.update_settings(
                     guild.id,
@@ -191,7 +191,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
         )
 
         try:
-            channels = await provision_logging_channels(guild)
+            channels = await provision_logging_channels(guild, logging_repo=self.bot.logging_repo)
             # Preserve compatibility with the existing seven-column settings
             # schema while the event router is migrated to per-event destinations.
             if self.bot.logging_repo:
@@ -263,12 +263,12 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
                 f"An unexpected error occurred: `{type(exc).__name__}`.",
             )
 
-    @commands.command(name="autolog", help="Automatically configure logging category and all 7 audit channels.")
+    @commands.command(name="autolog", help="Automatically configure all dedicated logging categories and channels.")
     @commands.has_permissions(administrator=True)
     async def autolog_prefix(self, ctx: commands.Context, action: str = "setup") -> None:
         await self._execute_autolog(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="autolog", description="Automatically configure logging category and channels.")
+    @app_commands.command(name="autolog", description="Automatically configure all dedicated logging categories and channels.")
     @app_commands.default_permissions(administrator=True)
     async def autolog_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_autolog(UnifiedContext.from_interaction(interaction))
