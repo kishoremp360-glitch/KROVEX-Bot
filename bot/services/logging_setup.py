@@ -95,6 +95,10 @@ async def provision_logging_channels(
                 overwrite=bot_overwrite,
                 reason=reason,
             )
+            # Preserve the category's manually configured ACLs for new child
+            # channels; only the bot overwrite is ensured by this setup.
+            category_overwrites = dict(category.overwrites)
+            category_overwrites[me] = bot_overwrite
 
         for channel_name in channel_names:
             # Search guild-wide to avoid duplicating a channel that already exists
