@@ -64,22 +64,24 @@ async def provision_logging_channels(
         display_name = f"{category_key.upper()} LOGS"
         category = discord.utils.get(guild.categories, name=display_name)
 
+        category_overwrites = {
+            guild.default_role: everyone_overwrite,
+            me: bot_overwrite,
+            **{
+                role: staff_read_overwrite
+                for role in guild.roles
+                if (
+                    role.name.casefold().strip() in {"owner", "admin", "administrator"}
+                    or (role.name.casefold().strip() in {"moderator", "mod"} and category_key in moderator_categories)
+                    or (role.name.casefold().strip() in {"helper", "support"} and category_key in helper_categories)
+                )
+            },
+        }
+
         if category is None:
             category = await guild.create_category(
                 display_name,
-                overwrites={
-                    guild.default_role: everyone_overwrite,
-                    me: bot_overwrite,
-                    **{
-                        role: staff_read_overwrite
-                        for role in guild.roles
-                        if (
-                            role.name.casefold().strip() in {"owner", "admin", "administrator"}
-                            or (role.name.casefold().strip() in {"moderator", "mod"} and category_key in moderator_categories)
-                            or (role.name.casefold().strip() in {"helper", "support"} and category_key in helper_categories)
-                        )
-                    },
-                },
+                overwrites=category_overwrites,
                 reason=reason,
             )
         else:
@@ -99,7 +101,8 @@ async def provision_logging_channels(
                 channel = await category.create_text_channel(
                     channel_name,
                     topic=f"KROVEX dedicated event destination: {channel_name}",
-                    overwrites={me: bot_overwrite},
+                    # Explicit ACLs ensure new unsynchronised channels stay private.
+                    overwrites=category_overwrites,
                     reason=reason,
                 )
             else:
