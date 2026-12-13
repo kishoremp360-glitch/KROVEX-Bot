@@ -1,6 +1,5 @@
 """Tests for safe, idempotent logging channel provisioning."""
 
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
@@ -113,3 +112,29 @@ async def test_missing_manage_channels_permission_fails_closed():
         await provision_logging_channels(guild)
 
     guild.create_category.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_new_category_visibility_is_limited_by_staff_role():
+    guild = _make_guild()
+    owner = MagicMock(spec=discord.Role)
+    owner.name = "Owner"
+    admin = MagicMock(spec=discord.Role)
+    admin.name = "Admin"
+    moderator = MagicMock(spec=discord.Role)
+    moderator.name = "Moderator"
+    helper = MagicMock(spec=discord.Role)
+    helper.name = "Helper"
+    guild.roles = [owner, admin, moderator, helper]
+
+    await provision_logging_channels(guild)
+
+    categories = {call.args[0]: call.kwargs["overwrites"] for call in guild.create_category.await_args_list}
+    message_acl = categories["MESSAGE LOGS"]
+    security_acl = categories["SECURITY LOGS"]
+    automation_acl = categories["AUTOMATION LOGS"]
+
+    assert message_acl[moderator].view_channel is True
+    assert security_acl[moderator].view_channel is not True
+    assert security_acl[owner].view_channel is True
+    assert automation_acl[helper].view_channel is True
