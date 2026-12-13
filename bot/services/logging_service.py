@@ -302,7 +302,8 @@ class LoggingService(commands.Cog):
                                 return saved_channel
                 except Exception:
                     logger.exception("Could not read saved log destination %s for guild %s", channel_name, guild.id)
-            channel = discord.utils.get(guild.text_channels, name=channel_name)
+            guild_text_channels = getattr(guild, "text_channels", [])
+            channel = discord.utils.get(guild_text_channels, name=channel_name) if isinstance(guild_text_channels, (list, tuple)) else None
             if isinstance(channel, discord.TextChannel):
                 return channel
 
