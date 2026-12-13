@@ -1364,6 +1364,12 @@ class LoggingRepository:
         self.db = db
 
     async def get_settings(self, guild_id: int) -> Dict[str, Any]:
+        row = await self.db.fetchone("SELECT * FROM logging_settings WHERE guild_id = ?", (guild_id,))
+        if not row:
+            await self.db.execute("INSERT OR IGNORE INTO logging_settings (guild_id) VALUES (?)", (guild_id,))
+            row = await self.db.fetchone("SELECT * FROM logging_settings WHERE guild_id = ?", (guild_id,))
+        return dict(row) if row else {}
+
     async def set_channel_destinations(
         self,
         guild_id: int,
@@ -1399,12 +1405,6 @@ class LoggingRepository:
             }
             for row in rows
         }
-        row = await self.db.fetchone("SELECT * FROM logging_settings WHERE guild_id = ?", (guild_id,))
-        if not row:
-            await self.db.execute("INSERT OR IGNORE INTO logging_settings (guild_id) VALUES (?)", (guild_id,))
-            row = await self.db.fetchone("SELECT * FROM logging_settings WHERE guild_id = ?", (guild_id,))
-        return dict(row) if row else {}
-
     async def update_settings(self, guild_id: int, **kwargs: Any) -> None:
         if not kwargs:
             return
