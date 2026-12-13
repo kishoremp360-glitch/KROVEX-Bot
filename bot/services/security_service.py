@@ -1026,6 +1026,15 @@ class SecurityService(commands.Cog):
                             actor_id, after.id, 0xFB4565,
                         )
 
+        if hasattr(self.bot, "joingate_repo") and self.bot.joingate_repo:
+            try:
+                joingate_settings = await self.bot.joingate_repo.get(guild.id)
+                unverified_role_id = getattr(joingate_settings, "unverified_role_id", None) or (joingate_settings.get("unverified_role_id") if isinstance(joingate_settings, dict) else None)
+                if unverified_role_id and int(unverified_role_id) in before_ids and int(unverified_role_id) not in after_ids:
+                    self.bot.dispatch("krovex_audit_event", guild, "verification", "Member Verification Completed", f"Member ID: {after.id}\\nUnverified role was removed.", None, after.id, 0x22C55E)
+            except Exception as exc:
+                logger.debug("Could not determine verification state for %s: %s", after.id, exc)
+
         added_roles = [r for r in after_roles if r.id not in before_ids]
         dangerous_roles = [
             r for r in added_roles
@@ -1122,6 +1131,7 @@ class SecurityService(commands.Cog):
                     u_role = guild.get_role(jg.unverified_role_id)
                     if u_role and u_role not in member.roles:
                         await member.add_roles(u_role, reason="KROVEX Joingate: New member quarantine")
+                        self.bot.dispatch("krovex_audit_event", guild, "verification", "Member Awaiting Verification", f"Member ID: {member.id}\\nUnverified role: {u_role.name}", None, member.id, 0xF59E0B)
             except Exception as jg_err:
                 logger.debug("Joingate on_member_join role assignment error: %s", jg_err)
 
