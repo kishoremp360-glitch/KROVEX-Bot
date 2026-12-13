@@ -41,4 +41,4 @@ def test_every_existing_gateway_event_has_a_dedicated_destination():
         name for channels in LOG_CHANNEL_MANIFEST.values() for name in channels
     }
     assert set(EVENT_CHANNEL_MAP) == expected_events
-    assert set(EVENT_CHANNEL_MAP.values()) <= manifest_channels
+    assert set(EVENT_CHANNEL_MAP.values()) == manifest_channels
