@@ -824,6 +824,23 @@ class LoggingService(commands.Cog):
 
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
+        manifest_channels = {name for names in LOG_CHANNEL_MANIFEST.values() for name in names}
+        manifest_categories = {f"{key.upper()} LOGS" for key in LOG_CHANNEL_MANIFEST}
+        if channel.name in manifest_channels or channel.name in manifest_categories:
+            embed = discord.Embed(
+                title="Logging Destination Deleted",
+                description=f"Deleted destination: {channel.name}\nRun /autolog to repair the logging layout.",
+                color=0xFB4565,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(
+                channel.guild,
+                "security",
+                "security_incident",
+                embed,
+                f"Logging destination deleted: {channel.name} ({channel.id})",
+            )
+            return
         if await self._is_channel_ignored(channel.guild, channel):
             return
         if self._is_duplicate_event(f"channel_delete:{channel.id}", window=3.0):
