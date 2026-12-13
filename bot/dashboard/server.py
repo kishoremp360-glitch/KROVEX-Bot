@@ -597,8 +597,22 @@ class DashboardServer:
                     metadata=meta,
                 )
             )
+            # Only guild-scoped actions are mirrored into that guild's audit
+            # channels. Never fan out global login/session metadata to all servers.
+            guild_id_raw = request.match_info.get("guild_id")
+            guild = self.bot.get_guild(int(guild_id_raw)) if guild_id_raw and hasattr(self.bot, "get_guild") else None
+            if guild:
+                lowered_action = action.lower()
+                if "security" in lowered_action or "incident" in lowered_action or "lockdown" in lowered_action:
+                    event_name, title, color = "dashboard_security", "Dashboard Security Action", 0xFB4565
+                elif "setting" in lowered_action or "config" in lowered_action:
+                    event_name, title, color = "dashboard_settings", "Dashboard Settings Changed", 0x8B5CF6
+                else:
+                    event_name, title, color = "dashboard_admin", "Dashboard Admin Action", 0x22D3EE
+                summary = f"Action: {action}\nOutcome: {outcome}\nActor ID: {actor_id}\nTarget type: {target_type or 'None'}\nTarget ID: {target_id or 'None'}"
+                self.bot.dispatch("krovex_audit_event", guild, event_name, title, summary, int(actor_id), None, color)
         except Exception:
-            pass
+            logger.exception("Dashboard audit mirror failed")
 
     async def _authorize_guild_request(self, request: web.Request) -> tuple[Optional[int], Optional[web.Response]]:
         """Validate session user is the verified Discord Server Owner (or configured bot owner) for match_info guild_id."""
