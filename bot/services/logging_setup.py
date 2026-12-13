@@ -47,6 +47,16 @@ async def provision_logging_channels(
         view_channel=False,
         send_messages=False,
     )
+    staff_read_overwrite = discord.PermissionOverwrite(
+        view_channel=True,
+        send_messages=False,
+        read_message_history=True,
+    )
+    moderator_categories = {
+        "member", "message", "moderation", "role", "channel",
+        "voice", "automation", "community", "music",
+    }
+    helper_categories = {"member", "automation", "community"}
 
     result: Dict[str, discord.TextChannel] = {}
     destination_records = {}
@@ -60,6 +70,15 @@ async def provision_logging_channels(
                 overwrites={
                     guild.default_role: everyone_overwrite,
                     me: bot_overwrite,
+                    **{
+                        role: staff_read_overwrite
+                        for role in guild.roles
+                        if (
+                            role.name.casefold().strip() in {"owner", "admin", "administrator"}
+                            or (role.name.casefold().strip() in {"moderator", "mod"} and category_key in moderator_categories)
+                            or (role.name.casefold().strip() in {"helper", "support"} and category_key in helper_categories)
+                        )
+                    },
                 },
                 reason=reason,
             )
