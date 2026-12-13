@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple, Union
 
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 from bot.utils.embeds import EmbedBuilder
@@ -63,6 +64,8 @@ EVENT_CHANNEL_MAP = {
     "message_pin": "message-pin-logs",
     "message_unpin": "message-unpin-logs",
     "attachment": "attachment-logs",
+    "bot_command": "bot-command-logs",
+    "slash_command": "slash-command-logs",
     "username_change": "username-change-logs",
     "avatar_change": "avatar-change-logs",
 }
@@ -368,7 +371,7 @@ class LoggingService(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
-        if not before.guild or before.author.bot or before.content == after.content:
+        if not before.guild or before.author.bot or (before.content == after.content and before.pinned == after.pinned):
             return
         if await self._is_channel_ignored(before.guild, before.channel):
             return
@@ -570,6 +573,17 @@ class LoggingService(commands.Cog):
                 timestamp=datetime.now(timezone.utc),
             )
             await self._emit_log(guild, "members", "nick_change", embed, f"Nick changed: {before.nick} -> {after.nick}", target_id=after.id)
+
+        # Server boost status changes
+        if before.premium_since != after.premium_since:
+            action = "started boosting" if after.premium_since else "stopped boosting"
+            embed = discord.Embed(
+                title="Server Boost Status Changed",
+                description=f"{after.mention} {action} the server.",
+                color=0xF47FFF if after.premium_since else BRAND_COLOR,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(guild, "members", "boost_change", embed, f"Member {after.id} {action}", target_id=after.id)
 
         # Role change
         if before.roles != after.roles:
@@ -790,6 +804,14 @@ class LoggingService(commands.Cog):
         )
         embed.set_footer(text=f"Role ID: {after.id}")
         await self._emit_log(after.guild, "server", "role_update", embed, f"Role updated: {after.name} ({after.id})")
+        if before.permissions != after.permissions:
+            permission_embed = discord.Embed(
+                title="Role Permissions Changed",
+                description=f"Role: {after.name}\\nPermission bitfield changed from {before.permissions.value} to {after.permissions.value}.",
+                color=0xF59E0B,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(after.guild, "server", "role_permissions_update", permission_embed, f"Role permissions changed: {after.id}")
 
     @commands.Cog.listener()
     async def on_guild_channel_update(self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel) -> None:
