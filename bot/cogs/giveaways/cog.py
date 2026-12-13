@@ -183,6 +183,9 @@ class Giveaways(commands.GroupCog, group_name="giveaway", group_description="Man
             return
 
         await self.bot.giveaway_repo.mark_ended(gw.giveaway_id)
+        guild = self.bot.get_guild(gw.guild_id) if hasattr(self.bot, "get_guild") else None
+        if guild:
+            self.bot.dispatch("krovex_audit_event", guild, "giveaway", "Giveaway Ended", f"Prize: {gw.prize}\\nGiveaway ID: {gw.giveaway_id}", None, None, 0xF59E0B)
         entries = await self.bot.giveaway_repo.get_entries(gw.giveaway_id)
         channel = self.bot.get_channel(gw.channel_id)
         if not channel:
@@ -310,6 +313,7 @@ class Giveaways(commands.GroupCog, group_name="giveaway", group_description="Man
         true_view = GiveawayEnterView(self.bot, gw_id, entry_count=0)
         await msg.edit(view=true_view)
         self.bot.add_view(true_view)
+        self.bot.dispatch("krovex_audit_event", ctx.guild, "giveaway", "Giveaway Started", f"Prize: {prize}\\nWinners: {winners}\\nDuration: {duration}\\nHost ID: {ctx.author.id}", ctx.author.id, None, 0x22C55E)
 
         await ctx.send_success(
             "Giveaway Launched",
