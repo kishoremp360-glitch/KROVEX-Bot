@@ -67,6 +67,43 @@ EVENT_CHANNEL_MAP = {
     "slash_command": "slash-command-logs",
     "username_change": "username-change-logs",
     "avatar_change": "avatar-change-logs",
+    "failed_command": "failed-command-logs",
+    "mod_action": "mod-action-logs",
+    "warning": "warning-logs",
+    "kick": "kick-logs",
+    "ban": "ban-logs",
+    "unban": "unban-logs",
+    "timeout": "timeout-logs",
+    "purge": "purge-logs",
+    "anti_nuke": "anti-nuke-logs",
+    "anti_raid": "anti-raid-logs",
+    "anti_spam": "anti-spam-logs",
+    "suspicious_account": "suspicious-account-logs",
+    "webhook_security": "webhook-security-logs",
+    "quarantine": "quarantine-logs",
+    "security_incident": "security-incident-logs",
+    "automod": "automod-logs",
+    "verification": "verification-logs",
+    "welcome": "welcome-logs",
+    "ticket": "ticket-logs",
+    "giveaway": "giveaway-logs",
+    "music_play": "music-play-logs",
+    "music_skip": "music-skip-logs",
+    "music_stop": "music-stop-logs",
+    "music_queue": "music-queue-logs",
+    "music_error": "music-error-logs",
+    "bot_startup": "bot-startup-logs",
+    "bot_shutdown": "bot-shutdown-logs",
+    "bot_error": "bot-error-logs",
+    "database": "database-logs",
+    "backup": "backup-logs",
+    "vault": "vault-logs",
+    "api": "api-logs",
+    "performance": "performance-logs",
+    "dashboard_login": "dashboard-login-logs",
+    "dashboard_settings": "dashboard-settings-logs",
+    "dashboard_admin": "dashboard-admin-logs",
+    "dashboard_security": "dashboard-security-logs",
 }
 
 TOKEN_REGEX = re.compile(r"[a-zA-Z0-9_-]{23,28}\.[a-zA-Z0-9_-]{6,7}\.[a-zA-Z0-9_-]{27,}")
@@ -911,6 +948,47 @@ class LoggingService(commands.Cog):
         embed = discord.Embed(title="Slash Command Executed", description=f"Command: /{command_name}\nUser: {interaction.user.mention}\nChannel: {channel}", color=0x22D3EE, timestamp=datetime.now(timezone.utc))
         await self._emit_log(interaction.guild, "server", "slash_command", embed, f"Slash command executed: {command_name}", actor_id=interaction.user.id)
 
+    @commands.Cog.listener()
+    async def on_krovex_audit_event(
+        self,
+        guild: discord.Guild,
+        event_name: str,
+        title: str,
+        description: str,
+        actor_id: Optional[int] = None,
+        target_id: Optional[int] = None,
+        color: int = BRAND_COLOR,
+    ) -> None:
+        """Receive structured audit events emitted by KROVEX internal subsystems."""
+        channel_name = EVENT_CHANNEL_MAP.get(event_name)
+        if not channel_name:
+            logger.warning("Unmapped internal audit event received: %s", event_name)
+            return
+        category = next(
+            (key for key, names in LOG_CHANNEL_MANIFEST.items() if channel_name in names),
+            "system",
+        )
+        embed = discord.Embed(
+            title=title[:256],
+            description=description[:4000],
+            color=color,
+            timestamp=datetime.now(timezone.utc),
+        )
+        details = f"{title}: {description}"
+        await self._emit_log(guild, category, event_name, embed, details, actor_id, target_id)
+
+    @commands.Cog.listener()
+    async def on_command_error(self, ctx: commands.Context, error: commands.CommandError) -> None:
+        if ctx.guild is None:
+            return
+        command_name = ctx.command.qualified_name if ctx.command else "unknown"
+        embed = discord.Embed(
+            title="Prefix Command Failed",
+            description=f"Command: {command_name}\\nUser: {ctx.author.mention}\\nError type: {type(error).__name__}",
+            color=0xEF4444,
+            timestamp=datetime.now(timezone.utc),
+        )
+        await self._emit_log(ctx.guild, "automation", "failed_command", embed, f"Prefix command failed: {command_name} ({type(error).__name__})", actor_id=ctx.author.id)
     @commands.Cog.listener()
     async def on_guild_update(self, before: discord.Guild, after: discord.Guild) -> None:
         changes = []
