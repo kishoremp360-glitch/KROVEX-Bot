@@ -49,6 +49,7 @@ def _make_ctx(guild_id: int = 111222):
     ctx.author = MagicMock(spec=discord.Member)
     ctx.author.name = "AdminUser"
     ctx.reply = AsyncMock()
+    ctx.defer = AsyncMock()
     ctx.send_success = AsyncMock()
     ctx.send_error = AsyncMock()
     return ctx
