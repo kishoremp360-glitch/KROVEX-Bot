@@ -812,6 +812,12 @@ class SecurityService(commands.Cog):
                 f"Action: {action_type}\nActor ID: {actor_id}\n{incident_details}",
                 actor_id, None, 0xFB4565,
             )
+            if "webhook" in action_type.casefold():
+                self.bot.dispatch(
+                    "krovex_audit_event", guild, "webhook_security", "Webhook Security Event",
+                    f"Action: {action_type}\nActor ID: {actor_id}\n{incident_details}",
+                    actor_id, None, 0xFB4565,
+                )
 
             if response_level >= 1:
                 log_ch_id = settings.get("log_channel_id")
