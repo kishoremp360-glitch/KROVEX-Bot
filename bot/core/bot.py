@@ -534,6 +534,22 @@ class DeathBot(commands.AutoShardedBot):
         """Gracefully release network, database, and process resources upon shutdown."""
         logger.info("Shutting down Death Bot...")
 
+        logging_cog = self.get_cog("LoggingService")
+        if logging_cog is not None and hasattr(logging_cog, "on_krovex_audit_event"):
+            for guild in self.guilds:
+                try:
+                    await logging_cog.on_krovex_audit_event(
+                        guild,
+                        "bot_shutdown",
+                        "KROVEX Shutting Down",
+                        "KROVEX is performing a graceful shutdown.",
+                        None,
+                        None,
+                        0xF59E0B,
+                    )
+                except Exception:
+                    logger.warning("Could not deliver shutdown audit event for guild %s", guild.id)
+
         # Flush a final encrypted Vault backup before closing HTTP/DB (important for ephemeral hosts like Render)
         if getattr(self, "db_manager", None) and (
             getattr(self.db_manager, "_connection", None) or getattr(self.db_manager, "conn", None)
