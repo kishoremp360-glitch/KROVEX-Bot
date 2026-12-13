@@ -86,6 +86,11 @@ class WelcomeService:
                             await channel.send(embed=embed)
                         else:
                             await channel.send(formatted_msg)
+                        self.bot.dispatch(
+                            "krovex_audit_event", guild, "welcome", "Welcome Message Sent",
+                            f"Member: {member.mention}\\nChannel: {channel.mention}",
+                            None, member.id, 0x22C55E,
+                        )
                     else:
                         logger.warning("Cannot send welcome message in %s: lacking Send Messages permission", channel.name)
 
@@ -143,6 +148,11 @@ class WelcomeService:
                         await channel.send(embed=embed)
                     else:
                         await channel.send(goodbye_msg)
+                    self.bot.dispatch(
+                        "krovex_audit_event", guild, "welcome", "Goodbye Message Sent",
+                        f"Member: {member.mention}\\nChannel: {channel.mention}",
+                        None, member.id, 0xF59E0B,
+                    )
         except Exception as err:
             logger.error("Error processing member departure for %s: %s", member, err)
 
