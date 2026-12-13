@@ -167,6 +167,7 @@ class LoggingService(commands.Cog):
         self._status_cooldowns: Dict[int, float] = {}  # user_id -> last_log_timestamp
         self._invite_cache: Dict[int, Dict[str, int]] = {}  # guild_id -> {invite_code: uses}
         self._recent_events: Dict[str, float] = {}  # event_dedup_key -> timestamp
+        self._startup_logged = False
 
     def _is_duplicate_event(self, key: str, window: float = 3.0) -> bool:
         """Check and record event key in sliding deduplication window to suppress spam."""
@@ -995,6 +996,23 @@ class LoggingService(commands.Cog):
         channel = interaction.channel.mention if interaction.channel else "Unknown"
         embed = discord.Embed(title="Slash Command Executed", description=f"Command: /{command_name}\nUser: {interaction.user.mention}\nChannel: {channel}", color=0x22D3EE, timestamp=datetime.now(timezone.utc))
         await self._emit_log(interaction.guild, "server", "slash_command", embed, f"Slash command executed: {command_name}", actor_id=interaction.user.id)
+
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        """Write one startup event per process, after guild cache is available."""
+        if self._startup_logged:
+            return
+        self._startup_logged = True
+        for guild in self.bot.guilds:
+            await self.on_krovex_audit_event(
+                guild,
+                "bot_startup",
+                "KROVEX Online",
+                f"KROVEX connected successfully and is ready in {guild.name}.",
+                None,
+                None,
+                0x22C55E,
+            )
 
     @commands.Cog.listener()
     async def on_krovex_audit_event(
