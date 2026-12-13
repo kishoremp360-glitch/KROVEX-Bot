@@ -17,6 +17,7 @@ def mock_bot():
     bot.user = MagicMock()
     bot.user.id = 1570428426974662718
     bot.logging_repo = MagicMock()
+    bot.logging_repo.get_channel_destinations = AsyncMock(return_value={})
     bot.logging_repo.get_settings = AsyncMock(return_value={
         "guild_id": 111222,
         "mod_log_channel": 101,
@@ -88,13 +89,16 @@ async def test_autolog_reports_destination_delivery_failures(mock_bot):
     """A channel that refuses delivery is reported instead of silently marked healthy."""
     cog = Logging(mock_bot)
     ctx = _make_ctx()
+    from bot.services.logging_manifest import LOG_CHANNEL_MANIFEST
     channels = {}
-    for index in range(77):
+    channel_names = [name for names in LOG_CHANNEL_MANIFEST.values() for name in names]
+    for index, channel_name in enumerate(channel_names):
         channel = MagicMock(spec=discord.TextChannel)
-        channel.name = f"test-log-{index}"
+        channel.name = channel_name
+        channel.id = 8000 + index
         channel.send = AsyncMock(side_effect=discord.Forbidden(MagicMock(), "missing permissions") if index == 4 else None)
         channel.delete = AsyncMock()
-        channels[channel.name] = channel
+        channels[channel_name] = channel
 
     with patch("bot.services.logging_setup.provision_logging_channels", new=AsyncMock(return_value=channels)):
         await cog._execute_autolog(ctx)
