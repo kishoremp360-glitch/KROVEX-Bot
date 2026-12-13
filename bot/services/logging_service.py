@@ -51,6 +51,7 @@ EVENT_CHANNEL_MAP = {
     "channel_delete": "channel-delete-logs",
     "server_update": "server-update-logs",
     "channel_update": "channel-update-logs",
+    "channel_permission_update": "channel-permission-logs",
     "invite_create": "invite-create-logs",
     "invite_delete": "invite-delete-logs",
     "boost_change": "boost-logs",
@@ -390,6 +391,66 @@ class LoggingService(commands.Cog):
         embed.add_field(name="Before", value=old_c[:1000], inline=False)
         embed.add_field(name="After", value=new_c[:1000], inline=False)
         await self._emit_log(before.guild, "messages", "msg_edit", embed, f"Edited message by {before.author.id}", actor_id=before.author.id)
+
+        if before.pinned != after.pinned:
+            pin_event = "message_pin" if after.pinned else "message_unpin"
+            pin_title = "Message Pinned" if after.pinned else "Message Unpinned"
+            pin_embed = discord.Embed(
+                title=pin_title,
+                description=f"**User:** {before.author.mention}\n**Channel:** {before.channel.mention}\n[Jump to Message]({after.jump_url})",
+                color=0x8B5CF6,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(before.guild, "messages", pin_event, pin_embed, f"{pin_title}: {after.id}", actor_id=before.author.id)
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message) -> None:
+        """Log attachment metadata without copying message contents."""
+        if not message.guild or message.author.bot or not message.attachments:
+            return
+        if await self._is_channel_ignored(message.guild, message.channel):
+            return
+        if self._is_duplicate_event(f"attachment:{message.id}", window=3.0):
+            return
+        embed = discord.Embed(
+            title="Message Attachment",
+            description=f"**User:** {message.author.mention}\n**Channel:** {message.channel.mention}\n**Files:** {len(message.attachments)}",
+            color=0x22D3EE,
+            timestamp=datetime.now(timezone.utc),
+        )
+        for attachment in message.attachments[:8]:
+            embed.add_field(
+                name=attachment.filename[:256],
+                value=f"{attachment.size} bytes • {attachment.content_type or 'unknown type'}",
+                inline=False,
+            )
+        await self._emit_log(message.guild, "messages", "attachment", embed, f"Attachment metadata for message {message.id}", actor_id=message.author.id)
+
+    @commands.Cog.listener()
+    async def on_user_update(self, before: discord.User, after: discord.User) -> None:
+        """Track username/avatar changes in guilds where the user is a member."""
+        if before.name == after.name and before.global_name == after.global_name and before.avatar == after.avatar:
+            return
+        for guild in self.bot.guilds:
+            member = guild.get_member(after.id)
+            if member is None:
+                continue
+            if before.name != after.name or before.global_name != after.global_name:
+                embed = discord.Embed(
+                    title="Username Updated",
+                    description=f"**Before:** {before.name}\n**After:** {after.name}\n**Display name:** {after.global_name or after.name}",
+                    color=BRAND_COLOR,
+                    timestamp=datetime.now(timezone.utc),
+                )
+                await self._emit_log(guild, "members", "username_change", embed, f"Username changed for user {after.id}", target_id=after.id)
+            if before.avatar != after.avatar:
+                embed = discord.Embed(
+                    title="Avatar Updated",
+                    description=f"**Member:** {member.mention}\n**Username:** @{after.name}",
+                    color=BRAND_COLOR,
+                    timestamp=datetime.now(timezone.utc),
+                )
+                await self._emit_log(guild, "members", "avatar_change", embed, f"Avatar changed for user {after.id}", target_id=after.id)
 
     @commands.Cog.listener()
     async def on_bulk_message_delete(self, messages: List[discord.Message]) -> None:
