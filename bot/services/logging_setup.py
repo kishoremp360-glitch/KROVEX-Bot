@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Dict
+from typing import Any, Dict, Optional
 
 import discord
 
@@ -17,6 +17,7 @@ async def provision_logging_channels(
     guild: discord.Guild,
     *,
     reason: str = "KROVEX automatic logging setup",
+    logging_repo: Optional[Any] = None,
 ) -> Dict[str, discord.TextChannel]:
     """Create missing logging categories/channels and return a name-to-channel map.
 
@@ -48,6 +49,7 @@ async def provision_logging_channels(
     )
 
     result: Dict[str, discord.TextChannel] = {}
+    destination_records = {}
     for category_key, channel_names in LOG_CHANNEL_MANIFEST.items():
         display_name = f"{category_key.upper()} LOGS"
         category = discord.utils.get(guild.categories, name=display_name)
@@ -71,7 +73,9 @@ async def provision_logging_channels(
             )
 
         for channel_name in channel_names:
-            channel = discord.utils.get(category.text_channels, name=channel_name)
+            # Search guild-wide to avoid duplicating a channel that already exists
+            # outside the expected category. Existing placement is preserved.
+            channel = discord.utils.get(guild.text_channels, name=channel_name)
             if channel is None:
                 channel = await category.create_text_channel(
                     channel_name,
@@ -86,5 +90,10 @@ async def provision_logging_channels(
                     reason=reason,
                 )
             result[channel_name] = channel
+            destination_records[channel_name] = (channel.id, category.id)
+
+    persist = getattr(logging_repo, "set_channel_destinations", None)
+    if callable(persist):
+        await persist(guild.id, destination_records)
 
     return result
