@@ -1,5 +1,6 @@
 """Contract tests for the dedicated KROVEX logging manifest."""
 
+from bot.services.logging_service import EVENT_CHANNEL_MAP
 from bot.services.logging_manifest import (
     LOG_CHANNEL_MANIFEST,
     LOG_CHANNEL_COUNT,
@@ -23,3 +24,29 @@ def test_logging_manifest_channel_names_are_unique_and_discord_safe():
 def test_sensitive_destinations_are_in_manifest():
     names = {name for channels in LOG_CHANNEL_MANIFEST.values() for name in channels}
     assert OWNER_RESTRICTED_CHANNELS <= names
+
+
+def test_every_existing_gateway_event_has_a_dedicated_destination():
+    expected_events = {
+        "msg_delete",
+        "msg_edit",
+        "bulk_delete",
+        "member_join",
+        "member_leave",
+        "nick_change",
+        "role_change",
+        "status_change",
+        "voice_join",
+        "voice_leave",
+        "voice_move",
+        "voice_mute",
+        "voice_deafen",
+        "channel_create",
+        "channel_delete",
+        "server_update",
+    }
+    manifest_channels = {
+        name for channels in LOG_CHANNEL_MANIFEST.values() for name in channels
+    }
+    assert set(EVENT_CHANNEL_MAP) == expected_events
+    assert set(EVENT_CHANNEL_MAP.values()) <= manifest_channels
