@@ -63,6 +63,8 @@ EVENT_CHANNEL_MAP = {
     "sticker_update": "sticker-logs",
     "scheduled_event": "event-logs",
     "stage_event": "stage-logs",
+    "stage_update": "stage-logs",
+    "failed_app_command": "failed-command-logs",
     "message_pin": "message-pin-logs",
     "message_unpin": "message-unpin-logs",
     "attachment": "attachment-logs",
@@ -1060,6 +1062,32 @@ class LoggingService(commands.Cog):
             timestamp=datetime.now(timezone.utc),
         )
         await self._emit_log(ctx.guild, "automation", "failed_command", embed, f"Prefix command failed: {command_name} ({type(error).__name__})", actor_id=ctx.author.id)
+    @commands.Cog.listener()
+    async def on_stage_instance_update(self, before: discord.StageInstance, after: discord.StageInstance) -> None:
+        if before.topic == after.topic and before.channel_id == after.channel_id:
+            return
+        embed = discord.Embed(
+            title="Stage Session Updated",
+            description=f"Channel: {after.channel.mention}\nTopic: {before.topic} -> {after.topic}",
+            color=BRAND_COLOR,
+            timestamp=datetime.now(timezone.utc),
+        )
+        await self._emit_log(after.guild, "server", "stage_update", embed, f"Stage session updated: {after.id}")
+
+    @commands.Cog.listener()
+    async def on_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError) -> None:
+        if interaction.guild is None:
+            return
+        command_name = getattr(getattr(interaction, "command", None), "qualified_name", "unknown")
+        channel = interaction.channel.mention if interaction.channel else "Unknown"
+        embed = discord.Embed(
+            title="Slash Command Failed",
+            description=f"Command: /{command_name}\nUser: {interaction.user.mention}\nChannel: {channel}\nError type: {type(error).__name__}",
+            color=0xEF4444,
+            timestamp=datetime.now(timezone.utc),
+        )
+        await self._emit_log(interaction.guild, "automation", "failed_app_command", embed, f"Slash command failed: {command_name} ({type(error).__name__})", actor_id=interaction.user.id)
+
     @commands.Cog.listener()
     async def on_guild_update(self, before: discord.Guild, after: discord.Guild) -> None:
         changes = []
