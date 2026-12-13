@@ -63,6 +63,8 @@ async def provision_logging_channels(
     for category_key, channel_names in LOG_CHANNEL_MANIFEST.items():
         display_name = f"{category_key.upper()} LOGS"
         category = discord.utils.get(guild.categories, name=display_name)
+        if not isinstance(category, discord.CategoryChannel):
+            category = None
 
         category_overwrites = {
             guild.default_role: everyone_overwrite,
@@ -97,6 +99,8 @@ async def provision_logging_channels(
             # Search guild-wide to avoid duplicating a channel that already exists
             # outside the expected category. Existing placement is preserved.
             channel = discord.utils.get(guild.text_channels, name=channel_name)
+            if not isinstance(channel, discord.TextChannel):
+                channel = None
             if channel is None:
                 channel = await category.create_text_channel(
                     channel_name,
