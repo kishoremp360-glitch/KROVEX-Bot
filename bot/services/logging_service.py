@@ -374,38 +374,40 @@ class LoggingService(commands.Cog):
             return
         if await self._is_channel_ignored(before.guild, before.channel):
             return
-        if self._is_duplicate_event(f"msg_edit:{after.id}:{hash(after.content)}", window=2.0):
-            return
 
-        disp_name, handle = await self._format_user(before.author, before.guild)
-        old_c = _sanitize(before.content or "*Empty*")
-        new_c = _sanitize(after.content or "*Empty*")
-        embed = discord.Embed(
-            title="✏️ Message Edited",
-            description=(
-                f"**User:** {disp_name}\n"
-                f"**Username:** {handle}\n"
-                f"**Channel:** {before.channel.mention}\n"
-                f"[Jump to Message]({after.jump_url})"
-            ),
-            color=0xFFA500,
-            timestamp=datetime.now(timezone.utc),
-        )
-        embed.add_field(name="Before", value=old_c[:1000], inline=False)
-        embed.add_field(name="After", value=new_c[:1000], inline=False)
-        await self._emit_log(before.guild, "messages", "msg_edit", embed, f"Edited message by {before.author.id}", actor_id=before.author.id)
+        if before.content != after.content:
+            if self._is_duplicate_event(f"msg_edit:{after.id}:{hash(after.content)}", window=2.0):
+                return
+            disp_name, handle = await self._format_user(before.author, before.guild)
+            old_c = _sanitize(before.content or "*Empty*")
+            new_c = _sanitize(after.content or "*Empty*")
+            embed = discord.Embed(
+                title="✏️ Message Edited",
+                description=(
+                    f"**User:** {disp_name}\\n"
+                    f"**Username:** {handle}\\n"
+                    f"**Channel:** {before.channel.mention}\\n"
+                    f"[Jump to Message]({after.jump_url})"
+                ),
+                color=0xFFA500,
+                timestamp=datetime.now(timezone.utc),
+            )
+            embed.add_field(name="Before", value=old_c[:1000], inline=False)
+            embed.add_field(name="After", value=new_c[:1000], inline=False)
+            await self._emit_log(before.guild, "messages", "msg_edit", embed, f"Edited message by {before.author.id}", actor_id=before.author.id)
 
         if before.pinned != after.pinned:
             pin_event = "message_pin" if after.pinned else "message_unpin"
+            if self._is_duplicate_event(f"{pin_event}:{after.id}", window=2.0):
+                return
             pin_title = "Message Pinned" if after.pinned else "Message Unpinned"
             pin_embed = discord.Embed(
                 title=pin_title,
-                description=f"**User:** {before.author.mention}\n**Channel:** {before.channel.mention}\n[Jump to Message]({after.jump_url})",
+                description=f"**User:** {before.author.mention}\\n**Channel:** {before.channel.mention}\\n[Jump to Message]({after.jump_url})",
                 color=0x8B5CF6,
                 timestamp=datetime.now(timezone.utc),
             )
             await self._emit_log(before.guild, "messages", pin_event, pin_embed, f"{pin_title}: {after.id}", actor_id=before.author.id)
-
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
         """Log attachment metadata without copying message contents."""
