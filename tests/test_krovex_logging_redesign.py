@@ -34,7 +34,7 @@ def test_every_current_gateway_event_routes_to_a_real_manifest_channel():
     manifest_channels = {
         name for channels in LOG_CHANNEL_MANIFEST.values() for name in channels
     }
-    assert len(EVENT_CHANNEL_MAP) == 16
+    assert len(EVENT_CHANNEL_MAP) == 38
     assert set(EVENT_CHANNEL_MAP.values()) <= manifest_channels
 
 
