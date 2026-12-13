@@ -54,6 +54,9 @@ class Music(commands.Cog, name="Music System"):
         self._lavalink_task: Optional[asyncio.Task] = None
         self._guild_backends: dict[int, str] = {}
 
+    def _dispatch_music_audit(self, guild: discord.Guild, event_name: str, title: str, description: str, actor_id: Optional[int] = None, color: int = 0x8B5CF6) -> None:
+        self.bot.dispatch("krovex_audit_event", guild, event_name, title, description, actor_id, None, color)
+
     async def cog_load(self) -> None:
         """Connect Wavelink to configured or public Lavalink v4 nodes in the background."""
         if self.lavalink.enabled and (not self._lavalink_task or self._lavalink_task.done()):
@@ -329,14 +332,17 @@ class Music(commands.Cog, name="Music System"):
         pos, started = await player.enqueue(track)
 
         if started:
+            self._dispatch_music_audit(ctx.guild, "music_play", "Music Playback Started", f"Track: {track.title}\nRequested by: {ctx.author}", ctx.author.id, 0x22C55E)
             source_suffix = f" *(via {track.source_info.source_provider.capitalize()})*" if track.source_info.original_source == "spotify" else ""
             await ctx.send_success("Now Playing", f"Playing **[{track.title}]({track.uri})**{source_suffix}.")
         elif pos == 0:
+            self._dispatch_music_audit(ctx.guild, "music_error", "Music Playback Failed", f"Track: {track.title}\nRequested by: {ctx.author}", ctx.author.id, 0xEF4444)
             await ctx.send_error(
                 "Playback Error",
                 f"Could not start playback for **[{track.title}]({track.uri})**. The audio stream failed to initialize or was rejected."
             )
         else:
+            self._dispatch_music_audit(ctx.guild, "music_queue", "Track Added to Queue", f"Track: {track.title}\nPosition: {pos}\nRequested by: {ctx.author}", ctx.author.id, 0x22D3EE)
             embed = EmbedBuilder.base(
                 title="🎵 Track Enqueued",
                 description=f"Added **[{track.title}]({track.uri})** to the queue at position `#{pos}`.",
@@ -582,11 +588,13 @@ class Music(commands.Cog, name="Music System"):
             has_perm, reason = await player.can_control(ctx.author)
             if has_perm or force:
                 await wl_player.skip(force=True)
+                self._dispatch_music_audit(ctx.guild, "music_skip", "Music Track Skipped", f"Skipped by: {ctx.author}", ctx.author.id)
                 await ctx.send_success("Skipped", "Skipped to the next track *(via Lavalink)*.")
                 return
             passed, voted, required = player.vote_skip(ctx.author.id)
             if passed:
                 await wl_player.skip(force=True)
+                self._dispatch_music_audit(ctx.guild, "music_skip", "Music Vote Skip Passed", f"Skipped by vote ({voted}/{required})", ctx.author.id)
                 await ctx.send_success("Vote Skip Passed", f"Skip threshold reached (`{voted}/{required}`). Skipping!")
             else:
                 await ctx.reply(f"🗳️ Skip vote added! (`{voted}/{required}` votes needed)")
@@ -598,12 +606,14 @@ class Music(commands.Cog, name="Music System"):
         has_perm, _ = await player.can_control(ctx.author)
         if has_perm or force:
             await player.skip()
+            self._dispatch_music_audit(ctx.guild, "music_skip", "Music Track Skipped", f"Skipped by: {ctx.author}", ctx.author.id)
             await ctx.send_success("Skipped", "Skipped to the next track.")
             return
 
         passed, voted, required = player.vote_skip(ctx.author.id)
         if passed:
             await player.skip()
+            self._dispatch_music_audit(ctx.guild, "music_skip", "Music Vote Skip Passed", f"Skipped by vote ({voted}/{required})", ctx.author.id)
             await ctx.send_success("Vote Skip Passed", f"Skip threshold reached (`{voted}/{required}`). Skipping!")
         else:
             await ctx.reply(f"🗳️ Skip vote added! (`{voted}/{required}` votes needed)")
@@ -664,6 +674,7 @@ class Music(commands.Cog, name="Music System"):
             return
 
         await backend.stop(clear_queue=True) if (backend := self._get_backend(ctx.guild, ctx.guild.id)) else None
+        self._dispatch_music_audit(ctx.guild, "music_stop", "Music Playback Stopped", f"Stopped by: {ctx.author}", ctx.author.id, 0xEF4444)
         self._release_backend(ctx.guild.id)
         await ctx.send_success("Playback Stopped", "Audio playback stopped and queue has been cleared.")
 
