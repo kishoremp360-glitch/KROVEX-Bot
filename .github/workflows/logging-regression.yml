@@ -24,7 +24,7 @@ permissions:
 jobs:
   logging-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -41,11 +41,5 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
-      - name: Run logging regression tests
-        run: |
-          python -m pytest -q \
-            tests/test_logging_manifest.py \
-            tests/test_logging_setup.py \
-            tests/test_krovex_logging_redesign.py \
-            tests/test_advanced_logging.py \
-            tests/test_autolog_interaction.py
+      - name: Run full regression suite
+        run: python -m pytest -q
