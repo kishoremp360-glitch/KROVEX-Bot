@@ -28,22 +28,14 @@ def test_sensitive_destinations_are_in_manifest():
 
 def test_every_existing_gateway_event_has_a_dedicated_destination():
     expected_events = {
-        "msg_delete",
-        "msg_edit",
-        "bulk_delete",
-        "member_join",
-        "member_leave",
-        "nick_change",
-        "role_change",
-        "status_change",
-        "voice_join",
-        "voice_leave",
-        "voice_move",
-        "voice_mute",
-        "voice_deafen",
-        "channel_create",
-        "channel_delete",
-        "server_update",
+        "msg_delete", "msg_edit", "bulk_delete",
+        "member_join", "member_leave", "nick_change", "role_change", "role_add", "role_remove",
+        "role_create", "role_delete", "role_update", "role_permissions_update",
+        "status_change", "voice_join", "voice_leave", "voice_move", "voice_mute", "voice_deafen",
+        "channel_create", "channel_delete", "channel_update", "channel_permission_update", "server_update",
+        "invite_create", "invite_delete", "boost_change", "emoji_update", "sticker_update",
+        "scheduled_event", "stage_event", "message_pin", "message_unpin", "attachment",
+        "bot_command", "slash_command", "username_change", "avatar_change",
     }
     manifest_channels = {
         name for channels in LOG_CHANNEL_MANIFEST.values() for name in channels
