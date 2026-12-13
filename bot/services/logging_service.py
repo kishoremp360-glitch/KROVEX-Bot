@@ -34,7 +34,13 @@ EVENT_CHANNEL_MAP = {
     "member_join": "member-join-logs",
     "member_leave": "member-leave-logs",
     "nick_change": "nickname-change-logs",
-    "role_change": "role-update-logs",
+    "role_change": "role-add-logs",
+    "role_add": "role-add-logs",
+    "role_remove": "role-remove-logs",
+    "role_create": "role-create-logs",
+    "role_delete": "role-delete-logs",
+    "role_update": "role-update-logs",
+    "role_permissions_update": "permission-change-logs",
     "status_change": "bot-status-logs",
     "voice_join": "voice-join-logs",
     "voice_leave": "voice-leave-logs",
@@ -44,6 +50,19 @@ EVENT_CHANNEL_MAP = {
     "channel_create": "channel-create-logs",
     "channel_delete": "channel-delete-logs",
     "server_update": "server-update-logs",
+    "channel_update": "channel-update-logs",
+    "invite_create": "invite-create-logs",
+    "invite_delete": "invite-delete-logs",
+    "boost_change": "boost-logs",
+    "emoji_update": "emoji-logs",
+    "sticker_update": "sticker-logs",
+    "scheduled_event": "event-logs",
+    "stage_event": "stage-logs",
+    "message_pin": "message-pin-logs",
+    "message_unpin": "message-unpin-logs",
+    "attachment": "attachment-logs",
+    "username_change": "username-change-logs",
+    "avatar_change": "avatar-change-logs",
 }
 
 TOKEN_REGEX = re.compile(r"[a-zA-Z0-9_-]{23,28}\.[a-zA-Z0-9_-]{6,7}\.[a-zA-Z0-9_-]{27,}")
@@ -507,7 +526,10 @@ class LoggingService(commands.Cog):
                     color=BRAND_COLOR,
                     timestamp=datetime.now(timezone.utc),
                 )
-                await self._emit_log(guild, "members", "role_change", embed, f"Roles updated for {after.id}", target_id=after.id)
+                if added:
+                    await self._emit_log(guild, "members", "role_add", embed, f"Roles added for {after.id}", target_id=after.id)
+                if removed:
+                    await self._emit_log(guild, "members", "role_remove", embed, f"Roles removed for {after.id}", target_id=after.id)
 
     # ── 3. Member Status & Presence Events ──────────────────────────────────
 
@@ -661,7 +683,7 @@ class LoggingService(commands.Cog):
             timestamp=datetime.now(timezone.utc),
         )
         embed.set_footer(text=f"Role ID: {role.id}")
-        await self._emit_log(role.guild, "server", "role_change", embed, f"Role created: {role.name} ({role.id})")
+        await self._emit_log(role.guild, "server", "role_create", embed, f"Role created: {role.name} ({role.id})")
 
     @commands.Cog.listener()
     async def on_guild_role_delete(self, role: discord.Role) -> None:
@@ -678,7 +700,7 @@ class LoggingService(commands.Cog):
             timestamp=datetime.now(timezone.utc),
         )
         embed.set_footer(text=f"Role ID: {role.id}")
-        await self._emit_log(role.guild, "server", "role_change", embed, f"Role deleted: {role.name} ({role.id})")
+        await self._emit_log(role.guild, "server", "role_delete", embed, f"Role deleted: {role.name} ({role.id})")
 
     @commands.Cog.listener()
     async def on_guild_role_update(self, before: discord.Role, after: discord.Role) -> None:
@@ -705,7 +727,7 @@ class LoggingService(commands.Cog):
             timestamp=datetime.now(timezone.utc),
         )
         embed.set_footer(text=f"Role ID: {after.id}")
-        await self._emit_log(after.guild, "server", "role_change", embed, f"Role updated: {after.name} ({after.id})")
+        await self._emit_log(after.guild, "server", "role_update", embed, f"Role updated: {after.name} ({after.id})")
 
     @commands.Cog.listener()
     async def on_guild_update(self, before: discord.Guild, after: discord.Guild) -> None:
