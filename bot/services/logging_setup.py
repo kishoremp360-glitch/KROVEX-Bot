@@ -1,0 +1,90 @@
+"""Safe, idempotent provisioning for KROVEX's dedicated logging channels."""
+
+from __future__ import annotations
+
+from typing import Dict
+
+import discord
+
+from bot.services.logging_manifest import LOG_CHANNEL_MANIFEST
+
+
+class LoggingSetupError(RuntimeError):
+    """Raised when logging destinations cannot be provisioned safely."""
+
+
+async def provision_logging_channels(
+    guild: discord.Guild,
+    *,
+    reason: str = "KROVEX automatic logging setup",
+) -> Dict[str, discord.TextChannel]:
+    """Create missing logging categories/channels and return a name-to-channel map.
+
+    Existing channels are preserved. This routine never deletes or renames channels
+    and never changes @everyone overwrites on pre-existing categories.
+    """
+    me = guild.me
+    if me is None:
+        raise LoggingSetupError("KROVEX's guild member is not available yet.")
+
+    permissions = me.guild_permissions
+    if not permissions.manage_channels:
+        raise LoggingSetupError("KROVEX needs Manage Channels to create logging destinations.")
+
+    if not permissions.view_channel or not permissions.send_messages or not permissions.embed_links:
+        raise LoggingSetupError(
+            "KROVEX needs View Channel, Send Messages and Embed Links to deliver logs."
+        )
+
+    bot_overwrite = discord.PermissionOverwrite(
+        view_channel=True,
+        send_messages=True,
+        embed_links=True,
+        read_message_history=True,
+    )
+    everyone_overwrite = discord.PermissionOverwrite(
+        view_channel=False,
+        send_messages=False,
+    )
+
+    result: Dict[str, discord.TextChannel] = {}
+    for category_key, channel_names in LOG_CHANNEL_MANIFEST.items():
+        display_name = f"{category_key.upper()} LOGS"
+        category = discord.utils.get(guild.categories, name=display_name)
+
+        if category is None:
+            category = await guild.create_category(
+                display_name,
+                overwrites={
+                    guild.default_role: everyone_overwrite,
+                    me: bot_overwrite,
+                },
+                reason=reason,
+            )
+        else:
+            # Preserve existing category access policy. Ensure only the bot's
+            # own delivery permissions are present; do not rewrite staff roles.
+            await category.set_permissions(
+                me,
+                overwrite=bot_overwrite,
+                reason=reason,
+            )
+
+        for channel_name in channel_names:
+            channel = discord.utils.get(category.text_channels, name=channel_name)
+            if channel is None:
+                channel = await category.create_text_channel(
+                    channel_name,
+                    topic=f"KROVEX dedicated event destination: {channel_name}",
+                    overwrites={me: bot_overwrite},
+                    reason=reason,
+                )
+            else:
+                await channel.set_permissions(
+                    me,
+                    overwrite=bot_overwrite,
+                    reason=reason,
+                )
+            result[channel_name] = channel
+
+    return result
