@@ -1364,6 +1364,41 @@ class LoggingRepository:
         self.db = db
 
     async def get_settings(self, guild_id: int) -> Dict[str, Any]:
+    async def set_channel_destinations(
+        self,
+        guild_id: int,
+        destinations: Dict[str, Tuple[int, Optional[int]]],
+    ) -> None:
+        """Persist channel and parent-category IDs by stable manifest key."""
+        for channel_key, (channel_id, category_id) in destinations.items():
+            await self.db.execute(
+                """INSERT INTO logging_channel_destinations
+                       (guild_id, channel_key, channel_id, category_id, updated_at)
+                   VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                   ON CONFLICT(guild_id, channel_key) DO UPDATE SET
+                       channel_id = excluded.channel_id,
+                       category_id = excluded.category_id,
+                       updated_at = CURRENT_TIMESTAMP""",
+                (guild_id, channel_key, channel_id, category_id),
+            )
+
+    async def get_channel_destinations(
+        self,
+        guild_id: int,
+    ) -> Dict[str, Dict[str, Optional[int]]]:
+        """Return stable manifest keys mapped to saved channel/category IDs."""
+        rows = await self.db.fetchall(
+            """SELECT channel_key, channel_id, category_id
+               FROM logging_channel_destinations WHERE guild_id = ?""",
+            (guild_id,),
+        )
+        return {
+            row["channel_key"]: {
+                "channel_id": row["channel_id"],
+                "category_id": row["category_id"],
+            }
+            for row in rows
+        }
         row = await self.db.fetchone("SELECT * FROM logging_settings WHERE guild_id = ?", (guild_id,))
         if not row:
             await self.db.execute("INSERT OR IGNORE INTO logging_settings (guild_id) VALUES (?)", (guild_id,))
