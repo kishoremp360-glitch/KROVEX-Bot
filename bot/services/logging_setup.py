@@ -112,7 +112,7 @@ async def provision_logging_channels(
                     reason=reason,
                 )
             result[channel_name] = channel
-            destination_records[channel_name] = (channel.id, category.id)
+            destination_records[channel_name] = (channel.id, getattr(channel, "category_id", None))
 
     persist = getattr(logging_repo, "set_channel_destinations", None)
     if callable(persist):
