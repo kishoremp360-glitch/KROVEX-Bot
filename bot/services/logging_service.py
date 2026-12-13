@@ -34,6 +34,7 @@ EVENT_CHANNEL_MAP = {
     "bulk_delete": "bulk-delete-logs",
     "member_join": "member-join-logs",
     "member_leave": "member-leave-logs",
+    "member_update": "member-update-logs",
     "nick_change": "nickname-change-logs",
     "role_change": "role-add-logs",
     "role_add": "role-add-logs",
@@ -48,6 +49,8 @@ EVENT_CHANNEL_MAP = {
     "voice_move": "voice-move-logs",
     "voice_mute": "voice-mute-logs",
     "voice_deafen": "voice-deafen-logs",
+    "voice_disconnect": "voice-disconnect-logs",
+    "voice_stream": "voice-stream-logs",
     "channel_create": "channel-create-logs",
     "channel_delete": "channel-delete-logs",
     "server_update": "server-update-logs",
@@ -611,6 +614,20 @@ class LoggingService(commands.Cog):
                 timestamp=datetime.now(timezone.utc),
             )
             await self._emit_log(guild, "members", "nick_change", embed, f"Nick changed: {before.nick} -> {after.nick}", target_id=after.id)
+
+        # General member metadata changes not covered by dedicated profile/role events.
+        if (
+            getattr(before, "pending", None) != getattr(after, "pending", None)
+            or getattr(before, "timed_out_until", None) != getattr(after, "timed_out_until", None)
+            or getattr(before, "flags", None) != getattr(after, "flags", None)
+        ):
+            embed = discord.Embed(
+                title="Member Account State Updated",
+                description=f"Member: {after.mention}\nPending verification: {getattr(before, 'pending', None)} → {getattr(after, 'pending', None)}\nTimeout state updated: {getattr(after, 'timed_out_until', None)}",
+                color=BRAND_COLOR,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(guild, "members", "member_update", embed, f"Member state updated: {after.id}", target_id=after.id)
 
         # Server boost status changes
         if before.premium_since != after.premium_since:
