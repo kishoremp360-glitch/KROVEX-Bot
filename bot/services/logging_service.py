@@ -53,7 +53,6 @@ EVENT_CHANNEL_MAP = {
     "server_update": "server-update-logs",
     "channel_update": "channel-update-logs",
     "channel_permission_update": "channel-permission-logs",
-    "channel_permission_update": "channel-permission-logs",
     "invite_create": "invite-create-logs",
     "invite_delete": "invite-delete-logs",
     "boost_change": "boost-logs",
