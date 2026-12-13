@@ -249,7 +249,12 @@ class LoggingService(commands.Cog):
             manifest_channels = {
                 name for names in LOG_CHANNEL_MANIFEST.values() for name in names
             }
-            if channel.id in log_channels or channel.name in manifest_channels:
+            manifest_categories = {f"{key.upper()} LOGS" for key in LOG_CHANNEL_MANIFEST}
+            if (
+                channel.id in log_channels
+                or channel.name in manifest_channels
+                or channel.name in manifest_categories
+            ):
                 return True
         except Exception:
             pass
