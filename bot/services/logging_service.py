@@ -6,6 +6,7 @@ Supports Voice, Status/Presence, Invites, Messages, Members, Roles, Channels, an
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from datetime import datetime, timezone
@@ -212,6 +213,18 @@ class LoggingService(commands.Cog):
 
         channel_name = EVENT_CHANNEL_MAP.get(event_name or "")
         if channel_name:
+            get_destinations = getattr(self.bot.logging_repo, "get_channel_destinations", None)
+            if callable(get_destinations):
+                try:
+                    destinations = await get_destinations(guild.id)
+                    record = destinations.get(channel_name, {})
+                    channel_id = record.get("channel_id") if isinstance(record, dict) else None
+                    if channel_id:
+                        saved_channel = guild.get_channel(int(channel_id))
+                        if isinstance(saved_channel, discord.TextChannel):
+                            return saved_channel
+                except Exception:
+                    logger.exception("Could not read saved log destination %s for guild %s", channel_name, guild.id)
             channel = discord.utils.get(guild.text_channels, name=channel_name)
             if channel is not None:
                 return channel
@@ -262,13 +275,40 @@ class LoggingService(commands.Cog):
                 embed.set_footer(text=f"{embed.footer.text} • KROVEX AUDIT VAULT")
 
         ch = await self._get_channel(guild, category, event_name)
+        delivery_error = None
         if ch:
-            try:
-                await ch.send(embed=embed)
-            except Exception:
-                pass
+            for attempt in range(3):
+                try:
+                    await ch.send(
+                        embed=embed,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                    delivery_error = None
+                    break
+                except discord.Forbidden as exc:
+                    delivery_error = f"Forbidden: {exc}"
+                    break
+                except discord.HTTPException as exc:
+                    delivery_error = f"{type(exc).__name__}: {exc}"
+                    if attempt < 2:
+                        await asyncio.sleep(0.5 * (2 ** attempt))
+                except Exception as exc:
+                    delivery_error = f"{type(exc).__name__}: {exc}"
+                    break
+        else:
+            delivery_error = "No configured destination channel was found"
+
+        if delivery_error:
+            logger.warning(
+                "Log delivery failed guild=%s event=%s channel=%s error=%s",
+                guild.id, event_name, getattr(ch, "id", None), delivery_error,
+            )
+
         if hasattr(self.bot, "logging_repo") and self.bot.logging_repo:
-            await self.bot.logging_repo.log_event(guild.id, event_name, details, actor_id, target_id)
+            audit_details = details
+            if delivery_error:
+                audit_details = f"{details} [delivery_failed: {delivery_error[:300]}]"
+            await self.bot.logging_repo.log_event(guild.id, event_name, audit_details, actor_id, target_id)
 
     async def _cache_guild_invites(self, guild: discord.Guild) -> None:
         """Cache guild invites for invite tracking."""
