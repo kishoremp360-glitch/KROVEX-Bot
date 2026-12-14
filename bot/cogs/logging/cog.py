@@ -259,16 +259,16 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
             if self.bot.logging_repo:
                 await self.bot.logging_repo.update_settings(
                     guild.id,
-                    mod_log_channel=getattr(channels.get("protocol-operations"), "id", None),
-                    message_log_channel=getattr(channels.get("message-erasure"), "id", None),
-                    member_log_channel=getattr(channels.get("identity-arrivals"), "id", None),
-                    server_log_channel=getattr(channels.get("grid-evolution"), "id", None),
-                    voice_log_channel=getattr(channels.get("frequency-arrivals"), "id", None),
-                    status_log_channel=getattr(channels.get("system-presence-state"), "id", None),
-                    invite_log_channel=getattr(channels.get("signal-invite-genesis"), "id", None),
+                    mod_log_channel=getattr(channels.get("mod-action-logs"), "id", None),
+                    message_log_channel=getattr(channels.get("message-delete-logs"), "id", None),
+                    member_log_channel=getattr(channels.get("member-join-logs"), "id", None),
+                    server_log_channel=getattr(channels.get("channel-update-logs"), "id", None),
+                    voice_log_channel=getattr(channels.get("voice-join-logs"), "id", None),
+                    status_log_channel=getattr(channels.get("bot-status-logs"), "id", None),
+                    invite_log_channel=getattr(channels.get("invite-create-logs"), "id", None),
                     logging_enabled=1,
                 )
-            status_channel = channels.get("system-presence-state")
+            status_channel = channels.get("bot-status-logs")
             if status_channel:
                 embed = discord.Embed(
                     title="KROVEX Cyber Void Logging Automatically Configured",
@@ -319,13 +319,13 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
             if self.bot.logging_repo:
                 await self.bot.logging_repo.update_settings(
                     guild.id,
-                    mod_log_channel=getattr(channels.get("protocol-operations"), "id", None),
-                    message_log_channel=getattr(channels.get("message-erasure"), "id", None),
-                    member_log_channel=getattr(channels.get("identity-arrivals"), "id", None),
-                    server_log_channel=getattr(channels.get("grid-evolution"), "id", None),
-                    voice_log_channel=getattr(channels.get("frequency-arrivals"), "id", None),
-                    status_log_channel=getattr(channels.get("system-presence-state"), "id", None),
-                    invite_log_channel=getattr(channels.get("signal-invite-genesis"), "id", None),
+                    mod_log_channel=getattr(channels.get("mod-action-logs"), "id", None),
+                    message_log_channel=getattr(channels.get("message-delete-logs"), "id", None),
+                    member_log_channel=getattr(channels.get("member-join-logs"), "id", None),
+                    server_log_channel=getattr(channels.get("channel-update-logs"), "id", None),
+                    voice_log_channel=getattr(channels.get("voice-join-logs"), "id", None),
+                    status_log_channel=getattr(channels.get("bot-status-logs"), "id", None),
+                    invite_log_channel=getattr(channels.get("invite-create-logs"), "id", None),
                     logging_enabled=1,
                 )
 

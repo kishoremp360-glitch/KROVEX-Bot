@@ -106,13 +106,13 @@ async def test_logstatus_test_channel_delivers_without_recording_event(mock_bot)
 
 @pytest.mark.asyncio
 async def test_logging_service_legacy_channel_fallback(mock_bot):
-    """Test LoggingService falls back to legacy *-logs channel if Cyber Void channel is not yet created."""
+    """Test LoggingService falls back to alternate channel name if normal channel is not yet created."""
     mock_bot.logging_repo.get_channel_destinations = AsyncMock(return_value={})
     service = LoggingService(mock_bot)
     guild = MagicMock(spec=discord.Guild)
     guild.id = 222333
     legacy_ch = MagicMock(spec=discord.TextChannel)
-    legacy_ch.name = "member-join-logs"
+    legacy_ch.name = "identity-arrivals"
     guild.text_channels = [legacy_ch]
 
     resolved = await service._get_channel(guild, "members", "member_join")

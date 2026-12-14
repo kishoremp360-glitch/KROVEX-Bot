@@ -324,23 +324,23 @@ def test_p9_tc05_logging_redesign_and_channels():
 
         await cog._execute_autolog(ctx)
 
-        # All 12 Cyber Void categories and 77 channels created
+        # All 12 categories and 77 channels created
         assert ctx.guild.create_category.await_count == 12
-        assert ctx.guild.create_category.call_args_list[0].args[0] == "IDENTITY MATRIX"
+        assert ctx.guild.create_category.call_args_list[0].args[0] == "MEMBER LOGS"
         assert len(created_named_channels) == 77
         for ec in [
-            "identity-arrivals",
-            "message-erasure",
-            "protocol-banishment",
-            "matrix-genesis",
-            "grid-genesis",
-            "frequency-arrivals",
-            "threat-nuke-detection",
-            "core-command-trace",
-            "system-boot-sequence",
-            "audio-playback",
-            "signal-invite-genesis",
-            "control-authentication",
+            "member-join-logs",
+            "message-delete-logs",
+            "ban-logs",
+            "role-create-logs",
+            "channel-create-logs",
+            "voice-join-logs",
+            "anti-nuke-logs",
+            "bot-command-logs",
+            "bot-startup-logs",
+            "music-play-logs",
+            "invite-create-logs",
+            "dashboard-login-logs",
         ]:
             assert ec in created_named_channels
     run_async(_test())
