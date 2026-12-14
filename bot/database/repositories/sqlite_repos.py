@@ -2123,6 +2123,219 @@ class ModerationRepository:
         count = getattr(cursor, "rowcount", 0)
         return count if isinstance(count, int) else 0
 
+    async def get_case(self, guild_id: int, case_id: int) -> Optional[Dict[str, Any]]:
+        """Fetch a single moderation case with extended metadata."""
+        row = await self.db.fetchone(
+            "SELECT * FROM moderation_logs WHERE guild_id = ? AND case_id = ?",
+            (guild_id, case_id),
+        )
+        return dict(row) if row else None
+
+    async def update_case_metadata(
+        self,
+        guild_id: int,
+        case_id: int,
+        *,
+        reason: Optional[str] = None,
+        evidence_url: Optional[str] = None,
+        mod_notes: Optional[str] = None,
+        status: Optional[str] = None,
+        reversed_by: Optional[int] = None,
+        reversal_reason: Optional[str] = None,
+    ) -> bool:
+        """Update metadata fields on an existing moderation case."""
+        updates: List[str] = []
+        params: List[Any] = []
+        mapping = {
+            "reason": reason,
+            "evidence_url": evidence_url,
+            "mod_notes": mod_notes,
+            "status": status,
+            "reversed_by": reversed_by,
+            "reversal_reason": reversal_reason,
+        }
+        for col, val in mapping.items():
+            if val is not None:
+                updates.append(f"{col} = ?")
+                params.append(val)
+        if status in ("reversed", "resolved"):
+            updates.append("active = 0")
+        if not updates:
+            return False
+        params.extend([guild_id, case_id])
+        cursor = await self.db.execute(
+            f"UPDATE moderation_logs SET {', '.join(updates)} WHERE guild_id = ? AND case_id = ?",
+            tuple(params),
+        )
+        return bool(getattr(cursor, "rowcount", 0))
+
+    async def list_recent_cases(
+        self,
+        guild_id: int,
+        limit: int = 20,
+        status: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """List recent moderation cases for a guild, optionally filtered by status."""
+        safe_limit = max(1, min(limit, 50))
+        if status:
+            rows = await self.db.fetchall(
+                "SELECT * FROM moderation_logs WHERE guild_id = ? AND COALESCE(status, 'active') = ? ORDER BY case_id DESC LIMIT ?",
+                (guild_id, status, safe_limit),
+            )
+        else:
+            rows = await self.db.fetchall(
+                "SELECT * FROM moderation_logs WHERE guild_id = ? ORDER BY case_id DESC LIMIT ?",
+                (guild_id, safe_limit),
+            )
+        return [dict(r) for r in rows]
+
+    async def get_staff_workload_stats(
+        self,
+        guild_id: int,
+        moderator_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Compute moderation case counts and modmail response metrics for staff."""
+        if moderator_id is not None:
+            case_rows = await self.db.fetchall(
+                "SELECT action, COUNT(*) AS cnt FROM moderation_logs WHERE guild_id = ? AND moderator_id = ? GROUP BY action",
+                (guild_id, moderator_id),
+            )
+        else:
+            case_rows = await self.db.fetchall(
+                "SELECT action, COUNT(*) AS cnt FROM moderation_logs WHERE guild_id = ? GROUP BY action",
+                (guild_id,),
+            )
+        by_action = {r["action"]: int(r["cnt"]) for r in case_rows}
+
+        top_mods = await self.db.fetchall(
+            "SELECT moderator_id, COUNT(*) AS cnt FROM moderation_logs WHERE guild_id = ? GROUP BY moderator_id ORDER BY cnt DESC LIMIT 5",
+            (guild_id,),
+        )
+        mm_counts = await self.db.fetchall(
+            "SELECT status, COUNT(*) AS cnt FROM modmail_threads WHERE guild_id = ? GROUP BY status",
+            (guild_id,),
+        )
+        mm_map = {r["status"]: int(r["cnt"]) for r in mm_counts}
+        return {
+            "total_cases": sum(by_action.values()),
+            "by_action": by_action,
+            "top_moderators": [{"moderator_id": r["moderator_id"], "count": int(r["cnt"])} for r in top_mods],
+            "modmail_open": mm_map.get("open", 0),
+            "modmail_closed": mm_map.get("closed", 0),
+        }
+
+    async def create_modmail_thread(
+        self,
+        guild_id: int,
+        user_id: int,
+        subject: str,
+        channel_id: Optional[int] = None,
+    ) -> int:
+        """Create a new modmail thread and return its ID."""
+        cursor = await self.db.execute(
+            "INSERT INTO modmail_threads (guild_id, user_id, channel_id, subject) VALUES (?, ?, ?, ?)",
+            (guild_id, user_id, channel_id, subject[:160]),
+        )
+        rowid = getattr(cursor, "lastrowid", 0)
+        return rowid if isinstance(rowid, int) else 0
+
+    async def get_open_modmail_thread(self, guild_id: int, user_id: int) -> Optional[Dict[str, Any]]:
+        """Return the active open modmail thread for a user in a guild, if any."""
+        row = await self.db.fetchone(
+            "SELECT * FROM modmail_threads WHERE guild_id = ? AND user_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1",
+            (guild_id, user_id),
+        )
+        return dict(row) if row else None
+
+    async def get_modmail_thread(self, guild_id: int, thread_id: int) -> Optional[Dict[str, Any]]:
+        """Fetch a modmail thread by ID scoped to guild."""
+        row = await self.db.fetchone(
+            "SELECT * FROM modmail_threads WHERE guild_id = ? AND id = ?",
+            (guild_id, thread_id),
+        )
+        return dict(row) if row else None
+
+    async def list_modmail_threads(
+        self,
+        guild_id: int,
+        status: Optional[str] = "open",
+        limit: int = 25,
+    ) -> List[Dict[str, Any]]:
+        """List modmail threads for a guild."""
+        safe_limit = max(1, min(limit, 50))
+        if status and status != "all":
+            rows = await self.db.fetchall(
+                "SELECT * FROM modmail_threads WHERE guild_id = ? AND status = ? ORDER BY id DESC LIMIT ?",
+                (guild_id, status, safe_limit),
+            )
+        else:
+            rows = await self.db.fetchall(
+                "SELECT * FROM modmail_threads WHERE guild_id = ? ORDER BY id DESC LIMIT ?",
+                (guild_id, safe_limit),
+            )
+        return [dict(r) for r in rows]
+
+    async def add_modmail_message(
+        self,
+        thread_id: int,
+        sender_id: int,
+        content: str,
+        *,
+        is_staff: bool = False,
+    ) -> int:
+        """Append a message to a modmail thread and update timestamps/first_response_at."""
+        cursor = await self.db.execute(
+            "INSERT INTO modmail_messages (thread_id, sender_id, is_staff, content) VALUES (?, ?, ?, ?)",
+            (thread_id, sender_id, 1 if is_staff else 0, content[:2000]),
+        )
+        if is_staff:
+            await self.db.execute(
+                """UPDATE modmail_threads
+                   SET updated_at = CURRENT_TIMESTAMP,
+                       first_response_at = COALESCE(first_response_at, CURRENT_TIMESTAMP)
+                   WHERE id = ?""",
+                (thread_id,),
+            )
+        else:
+            await self.db.execute(
+                "UPDATE modmail_threads SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (thread_id,),
+            )
+        rowid = getattr(cursor, "lastrowid", 0)
+        return rowid if isinstance(rowid, int) else 0
+
+    async def get_modmail_messages(self, thread_id: int, limit: int = 15) -> List[Dict[str, Any]]:
+        """Return recent messages in chronological order for a modmail thread."""
+        rows = await self.db.fetchall(
+            "SELECT * FROM (SELECT * FROM modmail_messages WHERE thread_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id ASC",
+            (thread_id, max(1, min(limit, 50))),
+        )
+        return [dict(r) for r in rows]
+
+    async def claim_modmail_thread(self, guild_id: int, thread_id: int, staff_id: int) -> bool:
+        """Claim an open modmail thread for a staff member."""
+        cursor = await self.db.execute(
+            "UPDATE modmail_threads SET claimed_by = ?, updated_at = CURRENT_TIMESTAMP WHERE guild_id = ? AND id = ? AND status = 'open'",
+            (staff_id, guild_id, thread_id),
+        )
+        return bool(getattr(cursor, "rowcount", 0))
+
+    async def close_modmail_thread(
+        self,
+        guild_id: int,
+        thread_id: int,
+        closed_by: int,
+        reason: str = "Resolved",
+    ) -> bool:
+        """Close an open modmail thread."""
+        cursor = await self.db.execute(
+            """UPDATE modmail_threads
+               SET status = 'closed', closed_by = ?, close_reason = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE guild_id = ? AND id = ? AND status = 'open'""",
+            (closed_by, reason[:300], guild_id, thread_id),
+        )
+        return bool(getattr(cursor, "rowcount", 0))
+
 
 class CommandUsageRepository:
     """Repository logging command executions."""

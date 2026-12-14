@@ -1095,6 +1095,36 @@ CREATE INDEX IF NOT EXISTS idx_moderation_appeals_guild ON moderation_appeals(gu
 CREATE INDEX IF NOT EXISTS idx_moderation_appeals_user ON moderation_appeals(guild_id, user_id);
 
 -- ========================================================
+-- KROVEX MODMAIL SUBSYSTEM (Phase 3)
+-- ========================================================
+CREATE TABLE IF NOT EXISTS modmail_threads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    channel_id INTEGER,
+    status TEXT NOT NULL DEFAULT 'open',
+    claimed_by INTEGER,
+    subject TEXT NOT NULL DEFAULT 'Modmail Inquiry',
+    first_response_at TEXT,
+    closed_by INTEGER,
+    close_reason TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_modmail_threads_guild ON modmail_threads(guild_id, status);
+CREATE INDEX IF NOT EXISTS idx_modmail_threads_user ON modmail_threads(guild_id, user_id);
+
+CREATE TABLE IF NOT EXISTS modmail_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    thread_id INTEGER NOT NULL,
+    sender_id INTEGER NOT NULL,
+    is_staff BOOLEAN NOT NULL DEFAULT 0,
+    content TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_modmail_messages_thread ON modmail_messages(thread_id);
+
+-- ========================================================
 -- KROVEX SOCIAL, REPUTATION & MARRIAGES SUBSYSTEM
 -- ========================================================
 CREATE TABLE IF NOT EXISTS reputation_logs (
@@ -1340,6 +1370,8 @@ class SQLiteDatabaseManager:
             ("moderation_logs", "expires_at", "TEXT"),
             ("moderation_logs", "reversed_by", "INTEGER"),
             ("moderation_logs", "reversal_reason", "TEXT"),
+            ("moderation_logs", "mod_notes", "TEXT NOT NULL DEFAULT ''"),
+            ("moderation_logs", "status", "TEXT NOT NULL DEFAULT 'active'"),
         ]
         for tbl, col, col_def in alter_stmts:
             try:
