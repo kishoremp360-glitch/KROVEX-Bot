@@ -1510,6 +1510,43 @@ class LoggingRepository:
             ),
         }
 
+    async def get_dead_letter_deliveries(self, guild_id: int, limit: int = 25) -> List[Dict[str, Any]]:
+        """Return recent dead-lettered outbox deliveries for a guild."""
+        rows = await self.db.fetchall(
+            """SELECT id, event_name, channel_id, attempts, last_error, created_at
+               FROM logging_delivery_outbox
+               WHERE guild_id = ? AND status = 'dead'
+               ORDER BY id DESC LIMIT ?""",
+            (guild_id, max(1, min(int(limit), 100))),
+        )
+        return [dict(r) for r in rows]
+
+    async def requeue_dead_letter_deliveries(
+        self,
+        guild_id: int,
+        delivery_id: Optional[int] = None,
+    ) -> int:
+        """Reset dead-lettered outbox deliveries back to pending for immediate retry."""
+        if delivery_id is not None:
+            cursor = await self.db.execute(
+                """UPDATE logging_delivery_outbox
+                   SET status = 'pending', attempts = 0,
+                       next_attempt_at = CAST(strftime('%s', 'now') AS INTEGER),
+                       last_error = NULL
+                   WHERE guild_id = ? AND id = ? AND status = 'dead'""",
+                (guild_id, int(delivery_id)),
+            )
+        else:
+            cursor = await self.db.execute(
+                """UPDATE logging_delivery_outbox
+                   SET status = 'pending', attempts = 0,
+                       next_attempt_at = CAST(strftime('%s', 'now') AS INTEGER),
+                       last_error = NULL
+                   WHERE guild_id = ? AND status = 'dead'""",
+                (guild_id,),
+            )
+        return int(cursor.rowcount or 0)
+
     async def update_settings(self, guild_id: int, **kwargs: Any) -> None:
         if not kwargs:
             return

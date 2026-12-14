@@ -350,3 +350,87 @@ async def test_voice_self_mute_and_self_deafen_emit_logs(mock_bot):
 
     mute_ch.send.assert_awaited_once()
     deaf_ch.send.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_logs_endpoints_and_outbox_retry(tmp_path):
+    """Test dashboard /api/guilds/{id}/logs, settings update, and dead-letter retry."""
+    import json
+    from bot.database.sqlite_manager import SQLiteDatabaseManager
+    from bot.database.repositories.sqlite_repos import LoggingRepository
+    from bot.dashboard.server import DashboardServer
+
+    db = SQLiteDatabaseManager(db_path=tmp_path / "dash_logs.sqlite")
+    await db.connect()
+    try:
+        repo = LoggingRepository(db)
+        delivery_id = await repo.enqueue_log_delivery(9001, "voice_mute", 1234, '{"title":"Mute"}')
+        await repo.retry_log_delivery(delivery_id, attempts=9, error="Forbidden", delay_seconds=60, max_attempts=10)
+        await repo.log_event(9001, "voice_mute", "VC Self Mute: True", actor_id=42)
+
+        dead = await repo.get_dead_letter_deliveries(9001)
+        assert len(dead) == 1
+        assert dead[0]["event_name"] == "voice_mute"
+
+        bot = MagicMock()
+        bot.logging_repo = repo
+        bot.owner_dashboard_audit_repo = None
+        bot.config = MagicMock(dashboard_redirect_uri="http://localhost:10000/callback", owner_ids=[1])
+
+        srv = DashboardServer(bot=bot, host="127.0.0.1", port=0)
+        srv._authorize_guild_request = AsyncMock(return_value=(9001, None))
+
+        req_get = MagicMock()
+        req_get.query = {"event_type": "voice_mute", "limit": "10"}
+        resp_get = await srv.handle_guild_logs.__wrapped__(srv, req_get)
+        data_get = json.loads(resp_get.text)
+        assert data_get["outbox_counts"]["dead"] == 1
+        assert len(data_get["recent_logs"]) == 1
+        assert len(data_get["dead_letters"]) == 1
+
+        req_post = MagicMock()
+        req_post.json = AsyncMock(return_value={"silent_notifications": True})
+        resp_post = await srv.handle_guild_logs_settings_update.__wrapped__.__wrapped__(srv, req_post)
+        assert json.loads(resp_post.text)["updated"]["silent_notifications"] == 1
+
+        req_retry = MagicMock()
+        resp_retry = await srv.handle_guild_logs_retry.__wrapped__.__wrapped__(srv, req_retry)
+        assert json.loads(resp_retry.text)["requeued"] == 1
+        assert await repo.get_dead_letter_deliveries(9001) == []
+
+        page = await srv.handle_security_dashboard_page(MagicMock())
+        assert "Live Audit Logs" in page.text
+    finally:
+        await db.close()
+
+
+@pytest.mark.asyncio
+async def test_unified_autosetup_arms_security_and_attaches_actions_view():
+    """Test /setup auto arms security + automod baselines and attaches UnifiedSetupActionsView."""
+    from bot.cogs.admin.setup_wizard import SetupWizard, UnifiedSetupActionsView
+
+    bot = MagicMock()
+    bot.config = MagicMock(owner_ids=[111])
+    bot.guild_repo = MagicMock(get_or_create=AsyncMock())
+    bot.bot_role_service = None
+    bot.logging_repo = MagicMock(get_settings=AsyncMock(return_value=MagicMock(mod_log_channel=555)), update_settings=AsyncMock())
+    bot.welcome_repo = MagicMock(get_settings=AsyncMock(return_value=MagicMock(welcome_channel_id=666)), update_settings=AsyncMock())
+    bot.security_repo = MagicMock(update_settings=AsyncMock())
+    bot.automod_repo = MagicMock(update_settings=AsyncMock())
+
+    cog = SetupWizard(bot)
+    ctx = _make_ctx()
+    ctx.defer = AsyncMock()
+    ctx.author.id = 111
+    ctx.guild.owner_id = 111
+    ctx.guild.me = MagicMock(spec=discord.Member)
+    ctx.guild.get_channel = MagicMock(return_value=MagicMock(spec=discord.TextChannel, mention="<#555>"))
+
+    await cog._execute_autosetup(ctx, create_channels=False)
+
+    bot.security_repo.update_settings.assert_awaited_once_with(
+        ctx.guild.id, anti_nuke=1, anti_raid=1, anti_spam=1, anti_phishing=1, anti_webhook=1
+    )
+    bot.automod_repo.update_settings.assert_awaited_once_with(ctx.guild.id, enabled=1)
+    ctx.reply.assert_awaited_once()
+    assert isinstance(ctx.reply.call_args.kwargs.get("view"), UnifiedSetupActionsView)

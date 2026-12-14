@@ -220,6 +220,9 @@ class DashboardServer:
         self.app.router.add_post("/api/guilds/{guild_id}/security/whitelist", self.handle_guild_whitelist_update)
         self.app.router.add_post("/api/guilds/{guild_id}/security/snapshots/restore", self.handle_guild_snapshot_restore)
         self.app.router.add_get("/api/guilds/{guild_id}/modules", self.handle_guild_modules)
+        self.app.router.add_get("/api/guilds/{guild_id}/logs", self.handle_guild_logs)
+        self.app.router.add_post("/api/guilds/{guild_id}/logs/settings", self.handle_guild_logs_settings_update)
+        self.app.router.add_post("/api/guilds/{guild_id}/logs/outbox/retry", self.handle_guild_logs_retry)
         self.app.router.add_get("/api/owner/status", self.handle_owner_status)
         self.app.router.add_post("/api/owner/presence", self.handle_owner_presence)
         self.app.router.add_get("/api/owner/audit", self.handle_owner_audit)
@@ -753,6 +756,101 @@ class DashboardServer:
         else:
             logger.info("Security settings update ignored (no valid keys) (guild_id=%s, user_id=%s)", guild_id, request.get(USER_ID_KEY))
         return web.json_response({"status": "updated", "guild_id": str(guild_id), "updates": updates})
+
+    @require_auth
+    async def handle_guild_logs(self, request: web.Request) -> web.Response:
+        """Return guild-isolated recent audit logs, outbox counts, and delivery health."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        repo = getattr(self.bot, "logging_repo", None)
+        if not repo:
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+
+        event_type = (request.query.get("event_type") or "").strip() or None
+        try:
+            limit = max(1, min(int(request.query.get("limit", "25")), 100))
+        except (ValueError, TypeError):
+            limit = 25
+
+        settings = await repo.get_settings(guild_id)
+        recent_logs = await repo.get_recent_logs(guild_id, limit=limit, event_type=event_type)
+        outbox_counts = await repo.get_log_delivery_counts(guild_id)
+        delivery_health = (
+            await repo.get_log_delivery_health(guild_id)
+            if hasattr(repo, "get_log_delivery_health")
+            else {}
+        )
+        dead_letters = (
+            await repo.get_dead_letter_deliveries(guild_id, limit=25)
+            if hasattr(repo, "get_dead_letter_deliveries")
+            else []
+        )
+        return web.json_response({
+            "guild_id": str(guild_id),
+            "logging_enabled": bool(settings.get("logging_enabled", 1)),
+            "silent_notifications": bool(settings.get("silent_notifications", 0)),
+            "outbox_counts": {
+                "pending": int(outbox_counts.get("pending", 0)),
+                "sent": int(outbox_counts.get("sent", 0)),
+                "dead": int(outbox_counts.get("dead", 0)),
+            },
+            "delivery_health": delivery_health,
+            "dead_letters": dead_letters,
+            "recent_logs": [dict(r) for r in recent_logs],
+        })
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_logs_settings_update(self, request: web.Request) -> web.Response:
+        """Toggle logging_enabled or silent_notifications for a guild."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        repo = getattr(self.bot, "logging_repo", None)
+        if not repo:
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+        try:
+            payload = await request.json()
+        except Exception:
+            return web.json_response({"error": "BadRequest", "message": "Invalid JSON body"}, status=400)
+        updates: Dict[str, Any] = {}
+        if "logging_enabled" in payload:
+            updates["logging_enabled"] = 1 if bool(payload["logging_enabled"]) else 0
+        if "silent_notifications" in payload:
+            updates["silent_notifications"] = 1 if bool(payload["silent_notifications"]) else 0
+        if updates:
+            await repo.update_settings(guild_id, **updates)
+        self._audit_log(
+            request,
+            "logs_settings_update",
+            "success",
+            "guild_logs",
+            str(guild_id),
+            {"guild_id": guild_id, "updated_keys": list(updates.keys())},
+        )
+        return web.json_response({"status": "updated", "guild_id": str(guild_id), "updated": updates})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_logs_retry(self, request: web.Request) -> web.Response:
+        """Requeue dead-lettered log deliveries for a guild."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        repo = getattr(self.bot, "logging_repo", None)
+        if not repo or not hasattr(repo, "requeue_dead_letter_deliveries"):
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+        requeued = await repo.requeue_dead_letter_deliveries(guild_id)
+        self._audit_log(
+            request,
+            "logs_outbox_retry",
+            "success",
+            "guild_logs",
+            str(guild_id),
+            {"guild_id": guild_id, "requeued": requeued},
+        )
+        return web.json_response({"status": "ok", "guild_id": str(guild_id), "requeued": requeued})
 
     @require_auth
     @require_csrf
@@ -1515,6 +1613,19 @@ class DashboardServer:
       <div class="card"><h3>AutoMod Violations</h3><pre id="automod">-</pre></div>
       <div class="card"><h3>Moderation Cases</h3><pre id="cases">-</pre></div>
     </div>
+    <div class="card" style="margin-top:16px">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h3 style="margin:0">Live Audit Logs &amp; Delivery Outbox</h3>
+        <div class="row">
+          <input id="logFilter" placeholder="Filter event (e.g. voice_mute, ban)" style="min-width:210px"/>
+          <button class="btn" onclick="loadLogs()">Filter / Refresh</button>
+          <button class="btn" id="muteLogsBtn" onclick="toggleSilentLogs()">Mute Log Notifications</button>
+          <button class="btn primary" onclick="retryDeadLetters()">Retry Dead-Letters</button>
+        </div>
+      </div>
+      <div id="outboxStats" class="muted" style="margin-bottom:10px">Outbox: -</div>
+      <pre id="auditLogs">-</pre>
+    </div>
   </div>
 <script>
 const SKEY='krovex_session_token';
@@ -1647,9 +1758,39 @@ async function logout(){
   await fetchMe(true);
   await loadGuilds();
   const sel=document.getElementById('guildSel');
-  sel.addEventListener('change', loadSec);
-  setInterval(()=>{ if(gid()) loadSec(); }, 10000);
+  sel.addEventListener('change', ()=>{ loadSec(); loadLogs(); });
+  setInterval(()=>{ if(gid()){ loadSec(); loadLogs(); } }, 10000);
 })();
+let currentSilentLogs = false;
+async function loadLogs(){
+  const id = gid(); if(!id) return;
+  const ev = encodeURIComponent((document.getElementById('logFilter')?.value||'').trim());
+  const r = await api(`/api/guilds/${id}/logs?limit=20${ev ? '&event_type='+ev : ''}`);
+  if(!r.ok || !r.body) return;
+  const c = r.body.outbox_counts || {};
+  const h = r.body.delivery_health || {};
+  currentSilentLogs = !!r.body.silent_notifications;
+  const mb = document.getElementById('muteLogsBtn');
+  if(mb) mb.textContent = currentSilentLogs ? 'Unmute Log Notifications' : 'Mute Log Notifications';
+  document.getElementById('outboxStats').textContent =
+    `Pending: ${c.pending||0} | Delivered: ${c.sent||0} | Dead-letter: ${c.dead||0} | Silent: ${currentSilentLogs ? 'ON' : 'OFF'} | Last OK: ${h.last_delivered_at || 'None'}`;
+  const logs = r.body.recent_logs || [];
+  document.getElementById('auditLogs').textContent = logs.length
+    ? logs.map(l => `[${l.created_at||''}] ${l.event_type}: ${l.details||''}`).join('\n')
+    : 'No recent audit logs.';
+}
+async function toggleSilentLogs(){
+  const id = gid(); if(!id) return;
+  const r = await api(`/api/guilds/${id}/logs/settings`, {method:'POST', body: JSON.stringify({silent_notifications: !currentSilentLogs})});
+  if(r.ok){ msg('Updated log notification mode.', 'ok'); await loadLogs(); }
+  else msg((r.body&&r.body.message)||'Failed to update log settings.');
+}
+async function retryDeadLetters(){
+  const id = gid(); if(!id) return;
+  const r = await api(`/api/guilds/${id}/logs/outbox/retry`, {method:'POST', body: '{}'});
+  if(r.ok){ msg(`Requeued ${(r.body&&r.body.requeued)||0} dead-letter delivery(s).`, 'ok'); await loadLogs(); }
+  else msg((r.body&&r.body.message)||'Failed to retry dead-letters.');
+}
 </script>
 </body>
 </html>"""

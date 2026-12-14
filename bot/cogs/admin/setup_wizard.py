@@ -302,6 +302,52 @@ class ServerSetupView(WizardCancelView):
             self.stop()
 
 
+class UnifiedSetupActionsView(discord.ui.View):
+    """Quick follow-up actions attached to /setup auto."""
+
+    def __init__(self, bot: "DeathBot", author_id: int, guild_id: int) -> None:
+        super().__init__(timeout=300.0)
+        self.bot = bot
+        self.author_id = author_id
+        self.guild_id = guild_id
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.author_id:
+            await interaction.response.send_message(f"{KrovexEmoji.CROSS} Only the setup initiator can use these controls.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Pick & Create Log Categories", style=discord.ButtonStyle.primary, emoji="📂")
+    async def open_log_picker_btn(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        logging_cog = self.bot.get_cog("Logging") if hasattr(self.bot, "get_cog") else None
+        if logging_cog is None:
+            await interaction.response.send_message("⚠️ Logging module is not loaded.", ephemeral=True)
+            return
+        from bot.cogs.logging.cog import LogCategoryPickerView
+        embed = EmbedBuilder.base(
+            title="🛠️ Choose Which Logs to Create",
+            description="Select one or more logging categories below, or click **Create All 12 Categories**.",
+            color=0x8B5CF6,
+        )
+        await interaction.response.send_message(
+            embed=embed,
+            view=LogCategoryPickerView(logging_cog, self.guild_id),
+            ephemeral=True,
+        )
+
+    @discord.ui.button(label="Mute Log Notifications", style=discord.ButtonStyle.secondary, emoji="🔕")
+    async def mute_logs_btn(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        repo = getattr(self.bot, "logging_repo", None)
+        if not repo:
+            await interaction.response.send_message("⚠️ Logging repository unavailable.", ephemeral=True)
+            return
+        settings = await repo.get_settings(self.guild_id)
+        new_val = 0 if bool(settings.get("silent_notifications", 0)) else 1
+        await repo.update_settings(self.guild_id, silent_notifications=new_val)
+        msg = "🔕 Log notifications muted (`silent=True`)." if new_val else "🔔 Log notifications unmuted."
+        await interaction.response.send_message(msg, ephemeral=True)
+
+
 class SetupWizard(commands.GroupCog, group_name="setup", group_description="Interactive server setup wizards"):
     """Guided setup wizards for server configuration, roles, reaction roles, logging, and welcomes."""
 
@@ -840,6 +886,30 @@ class SetupWizard(commands.GroupCog, group_name="setup", group_description="Inte
             except Exception as err:
                 warnings.append(f"⚠️ Welcome auto-setup skipped: {err}")
 
+        # 5. Initialize Security baseline (Anti-Nuke, Anti-Raid, Anti-Spam, Anti-Phishing, Anti-Webhook)
+        if hasattr(self.bot, "security_repo") and self.bot.security_repo:
+            try:
+                await self.bot.security_repo.update_settings(
+                    guild.id,
+                    anti_nuke=1,
+                    anti_raid=1,
+                    anti_spam=1,
+                    anti_phishing=1,
+                    anti_webhook=1,
+                )
+                actions_done.append("🛡️ Armed Security baseline (Anti-Nuke, Anti-Raid, Anti-Spam, Anti-Phishing)")
+            except Exception as err:
+                warnings.append(f"⚠️ Security baseline skipped: {err}")
+
+        # 6. Initialize AutoMod baseline
+        if hasattr(self.bot, "automod_repo") and self.bot.automod_repo:
+            try:
+                if hasattr(self.bot.automod_repo, "update_settings"):
+                    await self.bot.automod_repo.update_settings(guild.id, enabled=1)
+                    actions_done.append("🤖 Enabled AutoMod protection baseline")
+            except Exception as err:
+                warnings.append(f"⚠️ AutoMod baseline skipped: {err}")
+
         summary_parts = []
         if actions_done:
             summary_parts.append("**Configured / Verified:**\n" + "\n".join(actions_done))
@@ -847,17 +917,19 @@ class SetupWizard(commands.GroupCog, group_name="setup", group_description="Inte
             summary_parts.append("**Server Owner Action Items:**\n" + "\n".join(warnings))
         summary_parts.append(
             "**Next Suggestions:**\n"
+            "• Click **📂 Pick & Create Log Categories** below (or `/logs autolog`) to provision dedicated log channels\n"
             "• `/setup server` — Customize prefix, system & AFK channels\n"
             "• `/mimic setup` — Customize KROVEX's per-server persona\n"
             "• `/ownerpanel` — Open the Sovereign Owner Control Panel"
         )
 
         embed = EmbedBuilder.base(
-            title=f"⚡ KROVEX Server Owner Auto-Setup — {guild.name}",
+            title=f"⚡ KROVEX Unified Server Setup — {guild.name}",
             description="\n\n".join(summary_parts),
             color=BRAND_COLOR,
         )
-        await ctx.reply(embed=embed)
+        view = UnifiedSetupActionsView(self.bot, ctx.author.id, guild.id)
+        await ctx.reply(embed=embed, view=view)
 
     @commands.command(name="autosetup", aliases=["ownerssetup", "quicksetup"], help="Server Owner one-click automatic server setup.")
     async def autosetup_prefix(self, ctx: commands.Context, create_channels: bool = True) -> None:
