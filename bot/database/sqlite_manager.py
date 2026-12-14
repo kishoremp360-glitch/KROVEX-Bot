@@ -347,6 +347,23 @@ CREATE TABLE IF NOT EXISTS logging_channel_destinations (
 CREATE INDEX IF NOT EXISTS idx_logging_channel_destinations_guild
     ON logging_channel_destinations (guild_id);
 
+-- Durable Discord audit delivery queue (at-least-once delivery semantics).
+CREATE TABLE IF NOT EXISTS logging_delivery_outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    event_name TEXT NOT NULL,
+    channel_id INTEGER,
+    embed_json TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending',
+    next_attempt_at INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    delivered_at TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_logging_delivery_outbox_due
+    ON logging_delivery_outbox (status, next_attempt_at, id);
+
 CREATE TABLE IF NOT EXISTS logging_settings (
     guild_id INTEGER PRIMARY KEY,
     mod_log_channel INTEGER,
