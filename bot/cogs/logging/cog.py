@@ -804,34 +804,63 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
         for key in selected_keys:
             ch_names = LOG_CHANNEL_MANIFEST.get(key, [])
             for ch_name in ch_names:
-                target_channel_names.add(ch_name)
+                target_channel_names.add(ch_name.casefold())
                 deleted_keys.append(ch_name)
                 alt_name = NEW_TO_LEGACY_CHANNEL_MAP.get(ch_name)
                 if alt_name:
-                    target_channel_names.add(alt_name)
+                    target_channel_names.add(alt_name.casefold())
                     deleted_keys.append(alt_name)
-            target_category_names.add(LOG_CATEGORY_TITLES.get(key, f"{key.upper()} LOGS"))
+            target_category_names.add(LOG_CATEGORY_TITLES.get(key, f"{key.upper()} LOGS").casefold())
             if key in alt_category_titles:
-                target_category_names.add(alt_category_titles[key])
+                target_category_names.add(alt_category_titles[key].casefold())
+
+        if categories is None:
+            target_category_names.add("⛨・krovex audit vault")
+            target_channel_names.update({
+                "security-feed",
+                "message-tracker",
+                "member-activity",
+                "voice-monitor",
+                "presence-tracker",
+                "invite-tracker",
+                "server-changes",
+            })
 
         channels_deleted = 0
         categories_deleted = 0
+        deleted_channel_ids = set()
         failed: List[str] = []
 
         for ch in list(getattr(guild, "text_channels", []) or []):
-            if getattr(ch, "name", None) in target_channel_names:
+            ch_name_cf = (getattr(ch, "name", "") or "").casefold().strip()
+            if ch_name_cf in target_channel_names:
                 try:
                     await ch.delete(reason="KROVEX /logs delete requested by administrator")
                     channels_deleted += 1
+                    deleted_channel_ids.add(getattr(ch, "id", None))
                 except (discord.Forbidden, discord.HTTPException) as exc:
                     failed.append(f"#{ch.name}: {type(exc).__name__}")
 
         for cat in list(getattr(guild, "categories", []) or []):
-            if getattr(cat, "name", None) in target_category_names:
-                remaining = [
-                    c for c in (getattr(cat, "channels", None) or getattr(cat, "text_channels", None) or [])
-                    if getattr(c, "name", None) not in target_channel_names
-                ]
+            cat_name_cf = (getattr(cat, "name", "") or "").casefold().strip()
+            if cat_name_cf in target_category_names:
+                cat_children = list(getattr(cat, "channels", None) or getattr(cat, "text_channels", None) or [])
+                remaining = []
+                for c in cat_children:
+                    c_id = getattr(c, "id", None)
+                    c_name_cf = (getattr(c, "name", "") or "").casefold().strip()
+                    if c_id in deleted_channel_ids:
+                        continue
+                    if c_name_cf in target_channel_names:
+                        try:
+                            await c.delete(reason="KROVEX /logs delete requested by administrator")
+                            channels_deleted += 1
+                            deleted_channel_ids.add(c_id)
+                        except (discord.Forbidden, discord.HTTPException) as exc:
+                            failed.append(f"#{getattr(c, 'name', 'unknown')}: {type(exc).__name__}")
+                            remaining.append(c)
+                    else:
+                        remaining.append(c)
                 if not remaining:
                     try:
                         await cat.delete(reason="KROVEX /logs delete requested by administrator")
