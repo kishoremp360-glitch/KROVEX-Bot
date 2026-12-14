@@ -44,14 +44,21 @@ def test_vault_owner_authorization():
     assert cog._is_owner(123456789012345678) is False
     assert cog._is_owner(999999999999999999) is False
 
-def test_vault_aes_encryption_and_checksum_integrity():
+def test_vault_aes_encryption_and_checksum_integrity(tmp_path: Path, monkeypatch):
+    # Keep this crypto test isolated from machine-specific keys and require
+    # an explicit test key; production must continue to fail closed if absent.
+    monkeypatch.setattr("bot.cogs.vault.cog.KEY_FILE", tmp_path / ".vault_key")
+    monkeypatch.delenv("VAULT_ENCRYPTION_KEY", raising=False)
+
     bot = MagicMock()
     bot.config = MagicMock()
     bot.config.owner_ids = [1457380609641938981]
+    bot.config.vault_encryption_key = Fernet.generate_key().decode("utf-8")
 
     cog = VaultCog(bot)
+    assert cog._fernet is not None
 
-    sample_db_payload = b"SQLite format 3\x00SAMPLE_KROVEX_DB_PAYLOAD_FOR_TESTING"
+    sample_db_payload = b"SQLite format 3\\x00SAMPLE_KROVEX_DB_PAYLOAD_FOR_TESTING"
     raw_sha = hashlib.sha256(sample_db_payload).hexdigest()
 
     # Encrypt
