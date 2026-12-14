@@ -26,6 +26,36 @@ permissions:
   contents: read
 
 jobs:
+  logging-focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run focused logging and Vault regressions
+        run: >
+          python -m pytest -q
+          tests/test_logging_manifest.py
+          tests/test_logging_setup.py
+          tests/test_krovex_logging_redesign.py
+          tests/test_advanced_logging.py
+          tests/test_autolog_interaction.py
+          tests/test_logging_outbox.py
+          tests/test_vault_cog.py
+
   logging-regression:
     runs-on: ubuntu-latest
     timeout-minutes: 30
