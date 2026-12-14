@@ -455,51 +455,122 @@ class SetupWizard(commands.GroupCog, group_name="setup", group_description="Inte
 
     # ── 2. setuproles ───────────────────────────────────────────────────────
 
-    async def _execute_setuproles(self, ctx: UnifiedContext) -> None:
+    async def _execute_setuproles(self, ctx: UnifiedContext, action: str = "setup") -> None:
         await ctx.defer(ephemeral=True)
         if not ctx.guild:
             await ctx.send_error("Server Only", "This command can only be used in a server.")
             return
         g = ctx.guild
-        # Automatically provision/synchronize dedicated roles
-        active_roles: list = []
-        if hasattr(self.bot, "bot_role_service") and self.bot.bot_role_service:
-            try:
-                active_roles, _, _ = await self.bot.bot_role_service.setup_bot_roles(g)
-            except Exception as err:
-                logger.debug("setup_bot_roles in setuproles: %s", err)
+        perms = getattr(ctx.author, "guild_permissions", None)
+        if ctx.author.id != g.owner_id and not (perms and (getattr(perms, "administrator", False) or getattr(perms, "manage_roles", False))):
+            await ctx.send_error("Permission Denied", "Only the server owner or staff with **Manage Roles** can run role setup.")
+            return
 
-        role_summary = ""
-        if active_roles:
-            role_summary = f"• Dedicated Roles Provisioned: **{len(active_roles)}** (" + ", ".join(r.name for r in active_roles) + ")\n"
-
-        embed = EmbedBuilder.base(
-            title=f"👑 Role Architecture Wizard • {g.name}",
-            description=(
-                "**Role Architecture & Security Overview:**\n\n"
-                f"• Total Server Roles: **{len(g.roles)}**\n"
-                f"• Bot Highest Role: {g.me.top_role.mention} (Position: `{g.me.top_role.position}`)\n"
-                "• Roles Manageable: **" + str(sum(1 for r in g.roles if g.me.top_role > r)) + "**\n"
-                + role_summary
-                + "\n**Recommended Setup Checklist:**\n"
-                "1. Place Death Bot role high in the hierarchy (below Server Owner).\n"
-                "2. Dedicated roles (`KROVEX`, `KROVEX Prime Security™`, `KROVEX Unbypassable Security™`) are hoisted at top.\n"
-                "3. Use `!welcomeautorole add <role>` for automatic onboarding."
-            ),
-            color=BRAND_COLOR,
+        from bot.services.role_setup_service import (
+            SERVER_ROLE_HIERARCHY,
+            get_role_setup_status,
+            preview_role_setup,
+            run_role_setup,
         )
-        view = WizardCancelView(ctx.author.id)
-        await ctx.reply(embed=embed, view=view)
 
-    @commands.command(name="setuproles", help="Interactive role hierarchy and governance wizard.")
-    @commands.has_permissions(administrator=True)
-    async def setuproles_prefix(self, ctx: commands.Context) -> None:
-        await self._execute_setuproles(UnifiedContext.from_prefix(ctx))
+        mode = (action or "setup").strip().lower()
+        role_repo = getattr(self.bot, "role_setup_repo", None)
 
-    @app_commands.command(name="roles", description="Interactive role governance wizard.")
-    @app_commands.default_permissions(administrator=True)
-    async def setuproles_slash(self, interaction: discord.Interaction) -> None:
-        await self._execute_setuproles(UnifiedContext.from_interaction(interaction))
+        if mode == "preview":
+            prev = preview_role_setup(g)
+            to_create = ", ".join(s.name for s in prev["to_create"][:15]) or "None"
+            if len(prev["to_create"]) > 15:
+                to_create += f" (+{len(prev['to_create']) - 15} more)"
+            issues = "\n".join(prev["permission_issues"] + prev["hierarchy_issues"]) or "None"
+            embed = EmbedBuilder.base(
+                title=f"🔎 Role Setup Preview • {g.name}",
+                description=(
+                    f"**Would Create ({len(prev['to_create'])}):** {to_create}\n"
+                    f"**Already Existing ({len(prev['existing'])}):** {len(prev['existing'])}/{len(SERVER_ROLE_HIERARCHY)}\n"
+                    f"**Bot Top Role Position:** `{prev['bot_top_position']}`\n\n"
+                    f"**Permission / Hierarchy Checks:**\n{issues}"
+                ),
+                color=BRAND_COLOR,
+            )
+            await ctx.reply(embed=embed)
+            return
+
+        if mode == "status":
+            st = await get_role_setup_status(g, role_repo=role_repo)
+            missing = ", ".join(st["missing_names"][:10]) or "None"
+            issues = "\n".join(st["permission_issues"] + st["hierarchy_issues"]) or "None"
+            embed = EmbedBuilder.base(
+                title=f"📊 Role Setup Status • {g.name}",
+                description=(
+                    f"**Configured Roles:** {st['present_count']}/{st['total_defined']}\n"
+                    f"**Missing Roles:** {st['missing_count']} ({missing})\n"
+                    f"**Database Records:** {st['db_records']}\n\n"
+                    f"**Permission / Hierarchy Checks:**\n{issues}"
+                ),
+                color=BRAND_COLOR,
+            )
+            await ctx.reply(embed=embed)
+            return
+
+        res = await run_role_setup(
+            g,
+            sync_hierarchy=(mode == "sync"),
+            role_repo=role_repo,
+        )
+        if not res["ok"]:
+            details = "\n".join(res["permission_issues"] + res["failed"]) or "Unknown error"
+            if res["rolled_back"]:
+                details += f"\n\n**Rolled back:** {', '.join(res['rolled_back'])}"
+            await ctx.send_error("Role Setup Failed", details)
+            return
+
+        summary = (
+            f"**Created:** {len(res['created'])} role(s)\n"
+            f"**Preserved Existing:** {len(res['existing'])} role(s)\n"
+            f"**Hierarchy Notes:** {len(res['hierarchy_issues'])}"
+        )
+        if res["hierarchy_issues"]:
+            summary += "\n" + "\n".join(f"• {i}" for i in res["hierarchy_issues"][:5])
+        await ctx.send_success("Server Role Setup Complete", summary)
+
+    @commands.command(name="setuproles", help="Configure server role hierarchy (setup, preview, sync, status).")
+    @commands.has_permissions(manage_roles=True)
+    async def setuproles_prefix(self, ctx: commands.Context, action: str = "setup") -> None:
+        await self._execute_setuproles(UnifiedContext.from_prefix(ctx), action=action)
+
+    @app_commands.command(name="roles", description="Create, preview, sync, or inspect the server role hierarchy.")
+    @app_commands.describe(action="Choose setup, preview, sync, or status")
+    @app_commands.choices(
+        action=[
+            app_commands.Choice(name="setup — Create missing roles", value="setup"),
+            app_commands.Choice(name="preview — Preview roles to create", value="preview"),
+            app_commands.Choice(name="sync — Sync missing roles & hierarchy", value="sync"),
+            app_commands.Choice(name="status — Show role setup status", value="status"),
+        ]
+    )
+    @app_commands.default_permissions(manage_roles=True)
+    async def setuproles_slash(self, interaction: discord.Interaction, action: Optional[str] = "setup") -> None:
+        await self._execute_setuproles(UnifiedContext.from_interaction(interaction), action=action or "setup")
+
+    @commands.Cog.listener()
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        from bot.services.role_setup_service import is_auto_role_setup_enabled, run_role_setup
+
+        if not is_auto_role_setup_enabled():
+            return
+        try:
+            res = await run_role_setup(
+                guild,
+                sync_hierarchy=True,
+                role_repo=getattr(self.bot, "role_setup_repo", None),
+                reason="KROVEX guild_join automatic role setup",
+            )
+            logger.info(
+                "Auto role setup on guild_join guild=%s ok=%s created=%d",
+                guild.id, res["ok"], len(res["created"]),
+            )
+        except Exception:
+            logger.exception("Auto role setup failed on guild_join guild=%s", guild.id)
 
     # ── 3. setuprr ──────────────────────────────────────────────────────────
 

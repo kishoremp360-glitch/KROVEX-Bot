@@ -35,6 +35,7 @@ from bot.database.repositories.sqlite_repos import (
     StickyRepository,
     OwnerDashboardAuditRepository,
     SuggestionRepository,
+    RoleSetupRepository,
 )
 
 __all__ = [
@@ -72,4 +73,5 @@ __all__ = [
     "StickyRepository",
     "OwnerDashboardAuditRepository",
     "SuggestionRepository",
+    "RoleSetupRepository",
 ]

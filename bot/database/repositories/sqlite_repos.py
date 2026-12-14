@@ -4030,3 +4030,47 @@ class SuggestionRepository:
             (status, staff_id, reason, suggestion_id),
         )
         return await self.get_suggestion(suggestion_id)
+
+
+class RoleSetupRepository:
+    """Repository tracking guild automatic server role setup records."""
+
+    def __init__(self, db: SQLiteDatabaseManager) -> None:
+        self.db = db
+
+    async def upsert_role_record(
+        self,
+        guild_id: int,
+        role_name: str,
+        role_id: Optional[int],
+        role_color: str,
+        permission_profile: str,
+        creation_status: str,
+        setup_version: int = 1,
+    ) -> None:
+        await self.db.execute(
+            """INSERT INTO server_role_setup
+                   (guild_id, role_name, role_id, role_color, permission_profile, creation_status, setup_timestamp, setup_version)
+               VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)
+               ON CONFLICT(guild_id, role_name) DO UPDATE SET
+                   role_id = excluded.role_id,
+                   role_color = excluded.role_color,
+                   permission_profile = excluded.permission_profile,
+                   creation_status = excluded.creation_status,
+                   setup_timestamp = CURRENT_TIMESTAMP,
+                   setup_version = excluded.setup_version""",
+            (guild_id, role_name, role_id, role_color, permission_profile, creation_status, setup_version),
+        )
+
+    async def get_guild_role_records(self, guild_id: int) -> List[Dict[str, Any]]:
+        rows = await self.db.fetchall(
+            "SELECT * FROM server_role_setup WHERE guild_id = ? ORDER BY role_name ASC",
+            (guild_id,),
+        )
+        return [dict(r) for r in rows]
+
+    async def delete_role_record(self, guild_id: int, role_name: str) -> None:
+        await self.db.execute(
+            "DELETE FROM server_role_setup WHERE guild_id = ? AND role_name = ?",
+            (guild_id, role_name),
+        )

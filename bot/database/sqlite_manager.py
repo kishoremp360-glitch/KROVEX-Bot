@@ -1209,6 +1209,19 @@ CREATE TABLE IF NOT EXISTS suggestions (
 );
 CREATE INDEX IF NOT EXISTS idx_suggestions_guild_status
     ON suggestions (guild_id, status, suggestion_id DESC);
+
+-- Automatic Server Role Setup Registry
+CREATE TABLE IF NOT EXISTS server_role_setup (
+    guild_id INTEGER NOT NULL,
+    role_name TEXT NOT NULL,
+    role_id INTEGER,
+    role_color TEXT NOT NULL,
+    permission_profile TEXT NOT NULL,
+    creation_status TEXT NOT NULL DEFAULT 'created',
+    setup_timestamp TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    setup_version INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (guild_id, role_name)
+);
 """
 
 
