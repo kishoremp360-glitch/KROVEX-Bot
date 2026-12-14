@@ -409,7 +409,7 @@ class LoggingService(commands.Cog):
         if repo:
             audit_details = details
             if delivery_error:
-                audit_details = f"{details} [delivery_queued: {delivery_error[:300]}]"
+                audit_details = f"{details} [delivery_failed: {delivery_error[:300]}]"
             await repo.log_event(guild.id, event_name, audit_details, actor_id, target_id)
 
     async def _cache_guild_invites(self, guild: discord.Guild) -> None:
