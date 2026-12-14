@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import discord
 
-from bot.cogs.logging.cog import Logging
+from bot.cogs.logging.cog import LogCategoryPickerView, LogNotificationMuteView, Logging
 from bot.services.logging_service import LoggingService, _sanitize
 from bot.core.context import UnifiedContext
 
@@ -195,8 +195,6 @@ async def test_logging_service_sends_silent_when_notifications_muted(mock_bot):
 @pytest.mark.asyncio
 async def test_autolog_ask_picker_shows_category_selector(mock_bot):
     """Test /logs autolog interactive picker asks owner to choose which log categories to create."""
-    from bot.cogs.logging.cog import LogCategoryPickerView
-
     cog = Logging(mock_bot)
     ctx = _make_ctx()
     ctx.defer = AsyncMock()

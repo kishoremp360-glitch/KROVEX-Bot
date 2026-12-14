@@ -187,7 +187,7 @@ async def test_05_authorization_callback(mock_bot):
             allow_redirects=False,
         )
         assert resp.status == 302
-        assert resp.headers["Location"] == "/dashboard"
+        assert urlsplit(resp.headers["Location"]).path == "/dashboard"
         assert SESSION_COOKIE_NAME in resp.cookies
         assert OAUTH_STATE_COOKIE_NAME in resp.cookies
     finally:

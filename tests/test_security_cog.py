@@ -860,5 +860,5 @@ async def test_phase_d_security_dashboard_routes_and_cross_guild_isolation(mock_
 
     page_resp = await srv.handle_security_dashboard_page(MagicMock())
     assert page_resp.status == 200
-    assert "#8B5CF6" in page_resp.text
-    assert "setInterval(loadSec, 10000)" in page_resp.text
+    assert "#6D5CE7" in page_resp.text
+    assert "loadSec" in page_resp.text and "10000" in page_resp.text

@@ -65,9 +65,9 @@ async def test_root_command_count_and_headroom():
     root_names = {c.name for c in root_items}
 
     assert len(root_items) <= 100, f"Exceeded Discord 100 limit, got {len(root_items)}: {root_names}"
-    assert len(root_items) == 58, f"Expected 58 root items, got {len(root_items)}: {root_names}"
+    assert len(root_items) == 61, f"Expected 61 root items, got {len(root_items)}: {root_names}"
     headroom = 100 - len(root_items)
-    assert headroom == 42, f"Expected 42 headroom slots, got {headroom}"
+    assert headroom == 39, f"Expected 39 headroom slots, got {headroom}"
 
 
 @pytest.mark.asyncio
@@ -105,6 +105,9 @@ async def test_retained_standalone_commands():
         "case",
         "modhistory",
         "modstats",
+        "ask",
+        "rewrite",
+        "summarize",
     }
     root_items = bot.tree.get_commands()
     actual_standalone = {

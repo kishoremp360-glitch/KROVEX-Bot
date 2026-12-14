@@ -445,23 +445,6 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
         embed = EmbedBuilder.base(title="KROVEX Fortune", description=f"🔮 {random.choice(fortunes)}", color=BRAND_COLOR)
         await UnifiedContext.from_prefix(ctx).reply(embed=embed)
 
-    @commands.command(name="ship", help="Playful compatibility check between two users.")
-    async def ship_prefix(self, ctx: commands.Context, user1: discord.Member, user2: Optional[discord.Member] = None) -> None:
-        a = user1
-        b = user2 or ctx.author
-        if a.id == b.id:
-            await UnifiedContext.from_prefix(ctx).send_error("Ship failed", "Pick two different people.")
-            return
-        seed = (min(a.id,b.id), max(a.id,b.id))
-        rng = random.Random(seed)
-        score = rng.randint(5, 100)
-        heart = "💔" if score < 30 else "💛" if score < 60 else "💖" if score < 85 else "💞"
-        bar = "█" * (score // 10) + "░" * (10 - score // 10)
-        names = f"{a.display_name[:8]} + {b.display_name[:8]}"
-        embed = EmbedBuilder.base(title=f"{heart} Ship Meter", description=f"**{names}**\n`{bar}` **{score}%**", color=BRAND_COLOR)
-        await UnifiedContext.from_prefix(ctx).reply(embed=embed)
-
-
     @commands.command(name="compliment", aliases=["praise"], help="Give someone a wholesome compliment.")
     async def compliment_prefix(self, ctx: commands.Context, member: Optional[discord.Member] = None) -> None:
         target = member or ctx.author
@@ -474,20 +457,6 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
             "has a W personality.",
         ]
         embed = EmbedBuilder.base(title="Compliment", description=f"{target.mention} {random.choice(lines)}", color=0x22C55E)
-        await UnifiedContext.from_prefix(ctx).reply(embed=embed)
-
-    @commands.command(name="roast", help="Light playful roast (safe).")
-    async def roast_prefix(self, ctx: commands.Context, member: Optional[discord.Member] = None) -> None:
-        target = member or ctx.author
-        lines = [
-            "is proof that Wi-Fi can have mood swings.",
-            "types like their keyboard needs a motivational speech.",
-            "has 'I'll do it in 5 minutes' energy.",
-            "is running on confidence and 2% battery.",
-            "could lose a staring contest with a loading screen.",
-            "has big brain ideas... loading... still loading.",
-        ]
-        embed = EmbedBuilder.base(title="Light Roast", description=f"{target.mention} {random.choice(lines)}", color=0xF59E0B)
         await UnifiedContext.from_prefix(ctx).reply(embed=embed)
 
     @commands.command(name="rate", help="Rate something out of 10 (playful).")
