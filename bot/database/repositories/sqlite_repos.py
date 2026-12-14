@@ -860,6 +860,73 @@ class AutomodRepository:
                     res[f] = []
         return res
 
+    async def enqueue_log_delivery(
+        self,
+        guild_id: int,
+        event_name: str,
+        channel_id: Optional[int],
+        embed_json: str,
+    ) -> int:
+        """Persist a Discord audit card before attempting network delivery."""
+        cursor = await self.db.execute(
+            """INSERT INTO logging_delivery_outbox
+                   (guild_id, event_name, channel_id, embed_json, next_attempt_at)
+               VALUES (?, ?, ?, ?, CAST(strftime('%s', 'now') AS INTEGER))""",
+            (guild_id, event_name, channel_id, embed_json),
+        )
+        return int(cursor.lastrowid)
+
+    async def get_due_log_deliveries(self, limit: int = 25) -> List[Dict[str, Any]]:
+        """Return pending outbox rows whose retry time has arrived."""
+        return await self.db.fetchall(
+            """SELECT * FROM logging_delivery_outbox
+               WHERE status = 'pending'
+                 AND next_attempt_at <= CAST(strftime('%s', 'now') AS INTEGER)
+               ORDER BY id ASC LIMIT ?""",
+            (max(1, min(int(limit), 100)),),
+        )
+
+    async def mark_log_delivery_sent(self, delivery_id: int) -> None:
+        await self.db.execute(
+            """UPDATE logging_delivery_outbox
+               SET status = 'sent', delivered_at = CURRENT_TIMESTAMP, last_error = NULL
+               WHERE id = ? AND status = 'pending'""",
+            (delivery_id,),
+        )
+
+    async def retry_log_delivery(
+        self,
+        delivery_id: int,
+        attempts: int,
+        error: str,
+        delay_seconds: int,
+        max_attempts: int = 10,
+    ) -> None:
+        """Schedule a retry, or dead-letter the row after the retry budget."""
+        next_attempts = int(attempts) + 1
+        status = "dead" if next_attempts >= max_attempts else "pending"
+        await self.db.execute(
+            """UPDATE logging_delivery_outbox
+               SET attempts = ?, status = ?,
+                   next_attempt_at = CAST(strftime('%s', 'now') AS INTEGER) + ?,
+                   last_error = ?
+               WHERE id = ? AND status = 'pending'""",
+            (next_attempts, status, max(1, int(delay_seconds)), str(error)[:1000], delivery_id),
+        )
+
+    async def get_log_delivery_counts(self, guild_id: Optional[int] = None) -> Dict[str, int]:
+        """Expose pending/dead/sent counts for diagnostics without payload contents."""
+        if guild_id is None:
+            rows = await self.db.fetchall(
+                "SELECT status, COUNT(*) AS total FROM logging_delivery_outbox GROUP BY status"
+            )
+        else:
+            rows = await self.db.fetchall(
+                "SELECT status, COUNT(*) AS total FROM logging_delivery_outbox WHERE guild_id = ? GROUP BY status",
+                (guild_id,),
+            )
+        return {str(row["status"]): int(row["total"]) for row in rows}
+
     async def update_settings(self, guild_id: int, **kwargs: Any) -> None:
         await self.get_settings(guild_id)
         updates = []
