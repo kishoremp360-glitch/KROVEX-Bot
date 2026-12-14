@@ -353,6 +353,21 @@ class LoggingService(commands.Cog):
             return await self.bot.logging_repo.is_event_enabled(guild_id, event_name)
         return True
 
+    async def _is_silent_notifications(self, guild_id: int) -> bool:
+        repo = getattr(self.bot, "logging_repo", None)
+        get_settings = getattr(repo, "get_settings", None) if repo else None
+        if not callable(get_settings):
+            return False
+        try:
+            res = get_settings(guild_id)
+            if inspect.isawaitable(res):
+                res = await res
+            if isinstance(res, dict):
+                return bool(res.get("silent_notifications", 0))
+        except Exception:
+            pass
+        return False
+
     async def _emit_log(
         self,
         guild: discord.Guild,
@@ -394,10 +409,17 @@ class LoggingService(commands.Cog):
             except Exception:
                 logger.exception("Could not persist audit delivery guild=%s event=%s", guild.id, event_name)
 
+        is_silent = await self._is_silent_notifications(guild.id)
         if ch:
+            send_kwargs: Dict[str, Any] = {
+                "embed": embed,
+                "allowed_mentions": discord.AllowedMentions.none(),
+            }
+            if is_silent:
+                send_kwargs["silent"] = True
             for attempt in range(3):
                 try:
-                    await ch.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                    await ch.send(**send_kwargs)
                     delivery_error = None
                     if delivery_id is not None and hasattr(repo, "mark_log_delivery_sent"):
                         await repo.mark_log_delivery_sent(delivery_id)
@@ -1159,7 +1181,13 @@ class LoggingService(commands.Cog):
                     if not isinstance(channel, discord.TextChannel):
                         raise RuntimeError("Log destination channel is unavailable")
                     embed = discord.Embed.from_dict(json.loads(row["embed_json"]))
-                    await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                    send_kwargs: Dict[str, Any] = {
+                        "embed": embed,
+                        "allowed_mentions": discord.AllowedMentions.none(),
+                    }
+                    if await self._is_silent_notifications(guild_id):
+                        send_kwargs["silent"] = True
+                    await channel.send(**send_kwargs)
                     await repo.mark_log_delivery_sent(delivery_id)
                 except asyncio.CancelledError:
                     raise

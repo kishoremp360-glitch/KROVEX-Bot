@@ -144,3 +144,49 @@ async def test_global_error_handler_emits_bot_error_audit():
     assert args[0] == "krovex_audit_event"
     assert args[1] is ctx.guild
     assert args[2] == "bot_error"
+
+
+@pytest.mark.asyncio
+async def test_log_notification_mute_button_toggles_silent_mode(mock_bot):
+    """Test Mute Log Notifications button updates silent_notifications in logging_repo."""
+    from bot.cogs.logging.cog import LogNotificationMuteView
+
+    view = LogNotificationMuteView(mock_bot, guild_id=111111, is_muted=False)
+    interaction = MagicMock(spec=discord.Interaction)
+    interaction.user = MagicMock(spec=discord.Member)
+    interaction.user.guild_permissions = discord.Permissions(administrator=True)
+    interaction.response = MagicMock()
+    interaction.response.edit_message = AsyncMock()
+    interaction.followup = MagicMock()
+    interaction.followup.send = AsyncMock()
+
+    await view.toggle_mute_btn.callback(interaction)
+
+    mock_bot.logging_repo.update_settings.assert_awaited_once_with(111111, silent_notifications=1)
+    assert view.is_muted is True
+    assert view.toggle_mute_btn.label == "Unmute Log Notifications"
+
+
+@pytest.mark.asyncio
+async def test_logging_service_sends_silent_when_notifications_muted(mock_bot):
+    """Test LoggingService passes silent=True when silent_notifications is enabled."""
+    mock_bot.logging_repo.get_settings = AsyncMock(return_value={"silent_notifications": 1})
+    mock_bot.logging_repo.is_logging_enabled = AsyncMock(return_value=True)
+    mock_bot.logging_repo.is_event_enabled = AsyncMock(return_value=True)
+    mock_bot.logging_repo.get_channel_destinations = AsyncMock(return_value={})
+    mock_bot.logging_repo.log_event = AsyncMock()
+
+    service = LoggingService(mock_bot)
+    guild = MagicMock(spec=discord.Guild)
+    guild.id = 444555
+    target_ch = MagicMock(spec=discord.TextChannel)
+    target_ch.id = 999111
+    target_ch.name = "member-join-logs"
+    target_ch.send = AsyncMock()
+    guild.text_channels = [target_ch]
+
+    embed = discord.Embed(title="Member Joined")
+    await service._emit_log(guild, "members", "member_join", embed, "Joined")
+
+    target_ch.send.assert_awaited_once()
+    assert target_ch.send.call_args.kwargs.get("silent") is True

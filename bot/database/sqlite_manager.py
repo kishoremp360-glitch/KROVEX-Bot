@@ -373,7 +373,8 @@ CREATE TABLE IF NOT EXISTS logging_settings (
     voice_log_channel INTEGER,
     status_log_channel INTEGER,
     invite_log_channel INTEGER,
-    logging_enabled BOOLEAN NOT NULL DEFAULT 1
+    logging_enabled BOOLEAN NOT NULL DEFAULT 1,
+    silent_notifications BOOLEAN NOT NULL DEFAULT 0
 );
 
 -- Mimic: Per-Server Bot Identity Profiles
@@ -1224,6 +1225,7 @@ class SQLiteDatabaseManager:
             ("logging_settings", "status_log_channel", "INTEGER"),
             ("logging_settings", "invite_log_channel", "INTEGER"),
             ("logging_settings", "logging_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("logging_settings", "silent_notifications", "BOOLEAN NOT NULL DEFAULT 0"),
             ("dm_queue", "metadata", "TEXT"),
             ("security_settings", "event_punishments", "TEXT NOT NULL DEFAULT '{}'"),
             ("guild_mimic_profiles", "custom_name", "TEXT"),

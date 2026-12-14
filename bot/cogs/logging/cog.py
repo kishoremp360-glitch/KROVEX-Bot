@@ -33,6 +33,60 @@ CATEGORY_MAP = {
 }
 
 
+class LogNotificationMuteView(discord.ui.View):
+    """Interactive view to mute/unmute Discord push notifications for log channels."""
+
+    def __init__(self, bot: "DeathBot", guild_id: int, is_muted: bool = False) -> None:
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.guild_id = guild_id
+        self.is_muted = is_muted
+        self._sync_button()
+
+    def _sync_button(self) -> None:
+        if self.is_muted:
+            self.toggle_mute_btn.label = "Unmute Log Notifications"
+            self.toggle_mute_btn.emoji = "🔔"
+            self.toggle_mute_btn.style = discord.ButtonStyle.success
+        else:
+            self.toggle_mute_btn.label = "Mute Log Notifications"
+            self.toggle_mute_btn.emoji = "🔕"
+            self.toggle_mute_btn.style = discord.ButtonStyle.secondary
+
+    @discord.ui.button(label="Mute Log Notifications", style=discord.ButtonStyle.secondary, emoji="🔕")
+    async def toggle_mute_btn(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ) -> None:
+        perms = getattr(getattr(interaction, "user", None), "guild_permissions", None)
+        if not (perms and getattr(perms, "administrator", False)):
+            await interaction.response.send_message(
+                "❌ Only server administrators can change log notification settings.",
+                ephemeral=True,
+            )
+            return
+
+        self.is_muted = not self.is_muted
+        repo = getattr(self.bot, "logging_repo", None)
+        if repo and callable(getattr(repo, "update_settings", None)):
+            res = repo.update_settings(self.guild_id, silent_notifications=1 if self.is_muted else 0)
+            if inspect.isawaitable(res):
+                await res
+
+        self._sync_button()
+        state_msg = (
+            "🔕 **Log notifications muted.** All log embeds will be posted silently (`silent=True`)."
+            if self.is_muted
+            else "🔔 **Log notifications unmuted.** Log embeds will post normally."
+        )
+        try:
+            await interaction.response.edit_message(view=self)
+            await interaction.followup.send(state_msg, ephemeral=True)
+        except Exception:
+            await interaction.response.send_message(state_msg, ephemeral=True)
+
+
 class Logging(commands.GroupCog, group_name="logs", group_description="Audit log channels, event filters, and history"):
     """Server event logging, channel routing, event filters, and incident query commands."""
 
@@ -215,18 +269,21 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
 
         last_ok = delivery_health.get("last_delivered_at") or "None recorded yet"
         last_err = delivery_health.get("last_error") or "None"
+        is_muted = bool(settings.get("silent_notifications", 0))
         embed.add_field(
             name="Delivery Queue & Outbox",
             value=(
                 f"**Pending:** {int(delivery_counts.get('pending', 0))}\n"
                 f"**Dead-lettered:** {int(delivery_counts.get('dead', 0))}\n"
                 f"**Delivered:** {int(delivery_counts.get('sent', 0))}\n"
+                f"**Log Notifications:** {'🔕 Muted (Silent)' if is_muted else '🔔 Active'}\n"
                 f"**Last Successful Delivery:** `{last_ok}`\n"
                 f"**Last Delivery Error:** `{str(last_err)[:180]}`"
             ),
             inline=False,
         )
-        await ctx.reply(embed=embed)
+        view = LogNotificationMuteView(self.bot, ctx.guild.id, is_muted=is_muted)
+        await ctx.reply(embed=embed, view=view)
 
     @commands.command(name="logstatus", help="Show all configured log channels, diagnostics, and optionally test a channel.")
     @commands.has_permissions(administrator=True)
