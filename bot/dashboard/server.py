@@ -322,6 +322,13 @@ class DashboardServer:
         if error:
             error_desc = request.query.get("error_description", "Authorization cancelled")
             logger.warning("OAuth2 callback received error: %s (%s)", error, error_desc)
+            for guild in self.bot.guilds:
+                self.bot.dispatch(
+                    "krovex_audit_event", guild, "dashboard_login",
+                    "Dashboard Login Cancelled",
+                    f"Discord OAuth callback returned an error ({str(error)[:80]}).",
+                    None, None, 0xF59E0B,
+                )
             response = web.HTTPFound(location=self._build_frontend_redirect(request, f"/?auth_error={error}"))
             self._clear_oauth_state_cookie(response)
             raise response
@@ -353,6 +360,13 @@ class DashboardServer:
         )
         if not token_data or "access_token" not in token_data:
             logger.error("OAuth token exchange failed (missing access_token in response)")
+            for guild in self.bot.guilds:
+                self.bot.dispatch(
+                    "krovex_audit_event", guild, "api",
+                    "Discord OAuth API Failure",
+                    "The OAuth token exchange did not return an access token.",
+                    None, None, 0xEF4444,
+                )
             response = web.json_response(
                 {
                     "error": "TokenExchangeFailed",
@@ -375,6 +389,13 @@ class DashboardServer:
         user_data = await self.oauth_client.fetch_user_profile(access_token)
         if not user_data or "id" not in user_data:
             logger.error("OAuth profile fetch failed after token exchange")
+            for guild in self.bot.guilds:
+                self.bot.dispatch(
+                    "krovex_audit_event", guild, "api",
+                    "Discord OAuth API Failure",
+                    "The authenticated Discord profile could not be retrieved.",
+                    None, None, 0xEF4444,
+                )
             response = web.json_response(
                 {"error": "ProfileFetchFailed", "message": "Failed to retrieve Discord user profile"},
                 status=502,
@@ -398,6 +419,13 @@ class DashboardServer:
             token_expires_in=expires_in,
         )
         logger.info("OAuth login success (user_id=%s, username=%s)", session.user_id, session.username)
+        for guild in self.bot.guilds:
+            self.bot.dispatch(
+                "krovex_audit_event", guild, "dashboard_login",
+                "Dashboard Login Successful",
+                f"Discord user {session.user_id} authenticated successfully.",
+                session.user_id, None, 0x22C55E,
+            )
 
         redirect_target = self._build_frontend_redirect(request, state_data.redirect_after or "/dashboard")
         # Cross-site cookie fallback: issue a one-time handoff code (preferred) and also include
