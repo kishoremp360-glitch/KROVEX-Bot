@@ -58,7 +58,7 @@ def test_vault_aes_encryption_and_checksum_integrity(tmp_path: Path, monkeypatch
     cog = VaultCog(bot)
     assert cog._fernet is not None
 
-    sample_db_payload = b"SQLite format 3\\x00SAMPLE_KROVEX_DB_PAYLOAD_FOR_TESTING"
+    sample_db_payload = b"SQLite format 3\x00SAMPLE_KROVEX_DB_PAYLOAD_FOR_TESTING"
     raw_sha = hashlib.sha256(sample_db_payload).hexdigest()
 
     # Encrypt
