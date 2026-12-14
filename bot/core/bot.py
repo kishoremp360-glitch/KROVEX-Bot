@@ -15,6 +15,9 @@ from discord.ext import commands
 
 from bot.config import BotConfig
 from bot.core.error_handler import GlobalErrorHandler
+from bot.core.event_bus import EventBus
+from bot.core.module_registry import FeatureFlagService, ModuleRegistry
+from bot.core.task_registry import TaskRegistry
 from bot.core.event_handler import EventHandler
 from bot.database.sqlite_manager import SQLiteDatabaseManager
 from bot.database.repositories import (
@@ -53,6 +56,7 @@ from bot.database.repositories import (
     OwnerDashboardAuditRepository,
     SuggestionRepository,
     RoleSetupRepository,
+    CorePlatformRepository,
 )
 from bot.services.ai import GeminiProvider, SoulService
 from bot.services.custom_command_service import CustomCommandService
@@ -198,6 +202,15 @@ class DeathBot(commands.AutoShardedBot):
         self.booster_repo: Optional[BoosterRepository] = None
         self.embed_repo: Optional[EmbedRepository] = None
         self.sticky_repo: Optional[StickyRepository] = None
+        self.suggestion_repo: Optional[SuggestionRepository] = None
+        self.role_setup_repo: Optional[RoleSetupRepository] = None
+        self.core_repo: Optional[CorePlatformRepository] = None
+
+        # Core platform infrastructure
+        self.event_bus = EventBus()
+        self.task_registry = TaskRegistry()
+        self.module_registry = ModuleRegistry()
+        self.feature_flags = FeatureFlagService()
 
         # Core services
         self.custom_command_service: Optional[CustomCommandService] = None
@@ -451,6 +464,11 @@ class DeathBot(commands.AutoShardedBot):
             self.owner_dashboard_audit_repo = OwnerDashboardAuditRepository(self.db_manager)
             self.suggestion_repo = SuggestionRepository(self.db_manager)
             self.role_setup_repo = RoleSetupRepository(self.db_manager)
+            self.core_repo = CorePlatformRepository(self.db_manager)
+            self.module_registry = ModuleRegistry(self.core_repo)
+            self.feature_flags = FeatureFlagService(self.core_repo)
+            await self.module_registry.sync_to_db()
+            self.core_repo = CorePlatformRepository(self.db_manager)
             logger.info("Central SQLite database and all repositories initialized successfully.")
         except Exception as err:
             logger.error("Failed to initialize SQLite database: %s", err, exc_info=True)
@@ -599,6 +617,12 @@ class DeathBot(commands.AutoShardedBot):
                 await self.dm_queue_service.stop()
             except Exception as err:
                 logger.warning("Error stopping DMQueueService during shutdown: %s", err)
+
+        if hasattr(self, "task_registry") and self.task_registry:
+            try:
+                await self.task_registry.cancel_all()
+            except Exception as err:
+                logger.warning("Error cancelling managed tasks during shutdown: %s", err)
 
         if hasattr(self, "dashboard_server") and self.dashboard_server:
             try:

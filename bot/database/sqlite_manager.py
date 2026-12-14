@@ -1222,6 +1222,26 @@ CREATE TABLE IF NOT EXISTS server_role_setup (
     setup_version INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (guild_id, role_name)
 );
+
+-- Core Platform: Module Registry & Per-Guild Feature Flags
+CREATE TABLE IF NOT EXISTS module_registry (
+    name TEXT PRIMARY KEY,
+    version TEXT NOT NULL DEFAULT '1.0.0',
+    description TEXT NOT NULL DEFAULT '',
+    dependencies TEXT NOT NULL DEFAULT '[]',
+    required_permissions TEXT NOT NULL DEFAULT '[]',
+    enabled BOOLEAN NOT NULL DEFAULT 1,
+    health_status TEXT NOT NULL DEFAULT 'healthy',
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS feature_flags (
+    guild_id INTEGER NOT NULL,
+    flag_name TEXT NOT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, flag_name)
+);
 """
 
 

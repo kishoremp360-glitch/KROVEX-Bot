@@ -4096,3 +4096,76 @@ class RoleSetupRepository:
             "DELETE FROM server_role_setup WHERE guild_id = ? AND role_name = ?",
             (guild_id, role_name),
         )
+
+
+class CorePlatformRepository:
+    """Repository handling built-in module registry and per-guild feature flags."""
+
+    def __init__(self, db: SQLiteDatabaseManager) -> None:
+        self.db = db
+
+    async def upsert_module(
+        self,
+        name: str,
+        version: str,
+        description: str,
+        dependencies: List[str],
+        required_permissions: List[str],
+        enabled: bool = True,
+        health_status: str = "healthy",
+    ) -> None:
+        await self.db.execute(
+            """INSERT INTO module_registry
+                   (name, version, description, dependencies, required_permissions, enabled, health_status, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+               ON CONFLICT(name) DO UPDATE SET
+                   version = excluded.version,
+                   description = excluded.description,
+                   dependencies = excluded.dependencies,
+                   required_permissions = excluded.required_permissions,
+                   health_status = excluded.health_status,
+                   updated_at = CURRENT_TIMESTAMP""",
+            (
+                name,
+                version,
+                description,
+                json.dumps(dependencies),
+                json.dumps(required_permissions),
+                1 if enabled else 0,
+                health_status,
+            ),
+        )
+
+    async def set_module_enabled(self, name: str, enabled: bool) -> None:
+        await self.db.execute(
+            "UPDATE module_registry SET enabled = ?, updated_at = CURRENT_TIMESTAMP WHERE name = ?",
+            (1 if enabled else 0, name),
+        )
+
+    async def get_modules(self) -> List[Dict[str, Any]]:
+        rows = await self.db.fetchall("SELECT * FROM module_registry ORDER BY name ASC")
+        return [dict(r) for r in rows]
+
+    async def set_feature_flag(self, guild_id: int, flag_name: str, enabled: bool) -> None:
+        await self.db.execute(
+            """INSERT INTO feature_flags (guild_id, flag_name, enabled, updated_at)
+               VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+               ON CONFLICT(guild_id, flag_name) DO UPDATE SET
+                   enabled = excluded.enabled,
+                   updated_at = CURRENT_TIMESTAMP""",
+            (guild_id, flag_name, 1 if enabled else 0),
+        )
+
+    async def get_feature_flag(self, guild_id: int, flag_name: str, default: bool = False) -> bool:
+        row = await self.db.fetchone(
+            "SELECT enabled FROM feature_flags WHERE guild_id = ? AND flag_name = ?",
+            (guild_id, flag_name),
+        )
+        return bool(row["enabled"]) if row else default
+
+    async def list_feature_flags(self, guild_id: int) -> Dict[str, bool]:
+        rows = await self.db.fetchall(
+            "SELECT flag_name, enabled FROM feature_flags WHERE guild_id = ?",
+            (guild_id,),
+        )
+        return {str(r["flag_name"]): bool(r["enabled"]) for r in rows}
