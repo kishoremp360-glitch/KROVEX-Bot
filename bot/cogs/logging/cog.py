@@ -13,7 +13,13 @@ from bot.core.context import UnifiedContext
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
-from bot.services.logging_manifest import LOG_CATEGORY_TITLES, LOG_CHANNEL_MANIFEST, all_manifest_channels
+from bot.services.logging_manifest import (
+    LEGACY_CHANNEL_MIGRATION_MAP,
+    LOG_CATEGORY_TITLES,
+    LOG_CHANNEL_MANIFEST,
+    NEW_TO_LEGACY_CHANNEL_MAP,
+    all_manifest_channels,
+)
 from bot.services.logging_service import EVENT_CHANNEL_MAP
 
 if TYPE_CHECKING:
@@ -196,6 +202,96 @@ class LogCategoryPickerView(discord.ui.View):
             await interaction.followup.send(msg, ephemeral=True)
         except Exception:
             await interaction.response.send_message(msg, ephemeral=True)
+
+
+class LogDeletePickerView(discord.ui.View):
+    """Interactive picker for safely deleting KROVEX-managed logging categories and channels."""
+
+    def __init__(self, cog: "Logging", guild_id: int) -> None:
+        super().__init__(timeout=180)
+        self.cog = cog
+        self.guild_id = guild_id
+        options = [
+            discord.SelectOption(
+                label=LOG_CATEGORY_TITLES.get(key, f"{key.upper()} LOGS"),
+                value=key,
+                description=f"Delete {len(channels)} logging channels in this category"[:100],
+            )
+            for key, channels in LOG_CHANNEL_MANIFEST.items()
+        ]
+        self.delete_select.options = options
+        self.delete_select.max_values = len(options)
+
+    def _is_authorized(self, interaction: discord.Interaction) -> bool:
+        guild = getattr(interaction, "guild", None)
+        user = getattr(interaction, "user", None)
+        if not guild or not user:
+            return False
+        if getattr(guild, "owner_id", None) == getattr(user, "id", None):
+            return True
+        perms = getattr(user, "guild_permissions", None)
+        return bool(perms and getattr(perms, "administrator", False))
+
+    @discord.ui.select(
+        placeholder="🗑️ Pick which logging categories to delete...",
+        min_values=1,
+        max_values=12,
+        row=0,
+    )
+    async def delete_select(
+        self,
+        interaction: discord.Interaction,
+        select: discord.ui.Select,
+    ) -> None:
+        if not self._is_authorized(interaction):
+            await interaction.response.send_message(
+                "❌ Only the server owner or an administrator can delete logging channels.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.defer(ephemeral=True)
+        selected = list(select.values)
+        ok, title, summary = await self.cog._run_log_delete(interaction.guild, categories=selected)
+        embed = EmbedBuilder.success(title=title, description=summary) if ok else EmbedBuilder.error(title=title, description=summary)
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+    @discord.ui.button(label="Delete All KROVEX Logs", style=discord.ButtonStyle.danger, emoji="🗑️", row=1)
+    async def delete_all_btn(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ) -> None:
+        if not self._is_authorized(interaction):
+            await interaction.response.send_message(
+                "❌ Only the server owner or an administrator can delete logging channels.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.defer(ephemeral=True)
+        ok, title, summary = await self.cog._run_log_delete(interaction.guild, categories=None)
+        embed = EmbedBuilder.success(title=title, description=summary) if ok else EmbedBuilder.error(title=title, description=summary)
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary, emoji="❌", row=1)
+    async def cancel_btn(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ) -> None:
+        if not self._is_authorized(interaction):
+            await interaction.response.send_message(
+                "❌ Only the server owner or an administrator can cancel this action.",
+                ephemeral=True,
+            )
+            return
+        for child in self.children:
+            child.disabled = True
+        await interaction.response.edit_message(
+            content="❎ Log deletion cancelled. No channels were removed.",
+            embed=None,
+            view=None,
+        )
+        self.stop()
 
 
 class Logging(commands.GroupCog, group_name="logs", group_description="Audit log channels, event filters, and history"):
@@ -676,6 +772,122 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
     @app_commands.default_permissions(administrator=True)
     async def logenable_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_logenable(UnifiedContext.from_interaction(interaction))
+
+    async def _run_log_delete(
+        self,
+        guild: discord.Guild,
+        categories: Optional[Sequence[str]] = None,
+    ) -> tuple[bool, str, str]:
+        """Safely delete only KROVEX-managed logging channels and empty log categories."""
+        me = getattr(guild, "me", None)
+        if me is None or not getattr(me.guild_permissions, "manage_channels", False):
+            return False, "Log Delete Failed", "KROVEX needs the **Manage Channels** permission to delete logging channels."
+
+        alt_category_titles = {
+            "member": "IDENTITY MATRIX",
+            "message": "MESSAGE ARCHIVE",
+            "moderation": "ENFORCEMENT PROTOCOL",
+            "role": "ROLE MATRIX",
+            "channel": "CHANNEL GRID",
+            "voice": "VOICE NETWORK",
+            "security": "THREAT INTELLIGENCE",
+            "automation": "AUTOMATION CORE",
+            "system": "SYSTEM CORE",
+            "music": "AUDIO ENGINE",
+            "community": "COMMUNITY SIGNAL",
+            "dashboard": "CONTROL MATRIX",
+        }
+        selected_keys = list(categories) if categories is not None else list(LOG_CHANNEL_MANIFEST.keys())
+        target_channel_names = set()
+        target_category_names = set()
+        deleted_keys: List[str] = []
+        for key in selected_keys:
+            ch_names = LOG_CHANNEL_MANIFEST.get(key, [])
+            for ch_name in ch_names:
+                target_channel_names.add(ch_name)
+                deleted_keys.append(ch_name)
+                alt_name = NEW_TO_LEGACY_CHANNEL_MAP.get(ch_name)
+                if alt_name:
+                    target_channel_names.add(alt_name)
+                    deleted_keys.append(alt_name)
+            target_category_names.add(LOG_CATEGORY_TITLES.get(key, f"{key.upper()} LOGS"))
+            if key in alt_category_titles:
+                target_category_names.add(alt_category_titles[key])
+
+        channels_deleted = 0
+        categories_deleted = 0
+        failed: List[str] = []
+
+        for ch in list(getattr(guild, "text_channels", []) or []):
+            if getattr(ch, "name", None) in target_channel_names:
+                try:
+                    await ch.delete(reason="KROVEX /logs delete requested by administrator")
+                    channels_deleted += 1
+                except (discord.Forbidden, discord.HTTPException) as exc:
+                    failed.append(f"#{ch.name}: {type(exc).__name__}")
+
+        for cat in list(getattr(guild, "categories", []) or []):
+            if getattr(cat, "name", None) in target_category_names:
+                remaining = [
+                    c for c in (getattr(cat, "channels", None) or getattr(cat, "text_channels", None) or [])
+                    if getattr(c, "name", None) not in target_channel_names
+                ]
+                if not remaining:
+                    try:
+                        await cat.delete(reason="KROVEX /logs delete requested by administrator")
+                        categories_deleted += 1
+                    except (discord.Forbidden, discord.HTTPException) as exc:
+                        failed.append(f"Category {cat.name}: {type(exc).__name__}")
+
+        repo = getattr(self.bot, "logging_repo", None)
+        del_dest = getattr(repo, "delete_channel_destinations", None) if repo else None
+        if callable(del_dest) and deleted_keys:
+            res = del_dest(guild.id, deleted_keys)
+            if inspect.isawaitable(res):
+                await res
+
+        summary = (
+            f"**Categories deleted:** {categories_deleted}\n"
+            f"**Channels deleted:** {channels_deleted}\n"
+            f"**Failed operations:** {len(failed)}\n\n"
+            "🔒 Historical database audit records were preserved."
+        )
+        if failed:
+            summary += "\n\n**Could not delete:**\n" + "\n".join(f"• `{item}`" for item in failed[:10])
+            return False, "Log Delete Partially Complete", summary
+        return True, "KROVEX Log Channels Deleted", summary
+
+    async def _execute_logdelete(self, ctx: UnifiedContext, ask_picker: bool = True) -> None:
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild:
+            return
+        if ask_picker:
+            embed = EmbedBuilder.base(
+                title="🗑️ Delete Logging Channels",
+                description=(
+                    "Select which KROVEX logging categories to delete, click **Delete All KROVEX Logs**, "
+                    "or **Cancel**.\n\n"
+                    "⚠️ Only KROVEX-managed logging channels/categories will be removed. Unrelated channels are never touched."
+                ),
+                color=0xEF4444,
+            )
+            await ctx.reply(embed=embed, view=LogDeletePickerView(self, ctx.guild.id))
+            return
+        ok, title, summary = await self._run_log_delete(ctx.guild, categories=None)
+        if ok:
+            await ctx.send_success(title, summary)
+        else:
+            await ctx.send_error(title, summary)
+
+    @commands.command(name="logdelete", help="Delete KROVEX logging categories and channels safely.")
+    @commands.has_permissions(administrator=True)
+    async def logdelete_prefix(self, ctx: commands.Context) -> None:
+        await self._execute_logdelete(UnifiedContext.from_prefix(ctx), ask_picker=True)
+
+    @app_commands.command(name="delete", description="Safely delete selected or all KROVEX logging categories and channels.")
+    @app_commands.default_permissions(administrator=True)
+    async def logdelete_slash(self, interaction: discord.Interaction) -> None:
+        await self._execute_logdelete(UnifiedContext.from_interaction(interaction), ask_picker=True)
 
     # ── 5. logtoggle ────────────────────────────────────────────────────────
 

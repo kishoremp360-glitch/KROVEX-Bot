@@ -1405,6 +1405,21 @@ class LoggingRepository:
             }
             for row in rows
         }
+
+    async def delete_channel_destinations(
+        self,
+        guild_id: int,
+        channel_keys: List[str],
+    ) -> int:
+        """Remove deleted logging destination keys for a guild."""
+        if not channel_keys:
+            return 0
+        placeholders = ", ".join("?" for _ in channel_keys)
+        cursor = await self.db.execute(
+            f"DELETE FROM logging_channel_destinations WHERE guild_id = ? AND channel_key IN ({placeholders})",
+            (guild_id, *channel_keys),
+        )
+        return int(cursor.rowcount or 0)
     async def enqueue_log_delivery(
         self,
         guild_id: int,

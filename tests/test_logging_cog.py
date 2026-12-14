@@ -254,3 +254,46 @@ async def test_provision_logging_channels_filters_selected_categories():
     assert "member-join-logs" in channels
     assert "anti-nuke-logs" in channels
     assert "ban-logs" not in channels
+
+
+@pytest.mark.asyncio
+async def test_log_delete_only_removes_krovex_managed_channels(mock_bot):
+    """Test /logs delete removes only KROVEX logging channels/categories and leaves unrelated channels intact."""
+    mock_bot.logging_repo.delete_channel_destinations = AsyncMock(return_value=6)
+    cog = Logging(mock_bot)
+
+    guild = MagicMock(spec=discord.Guild)
+    guild.id = 555666
+    guild.me = MagicMock(spec=discord.Member)
+    guild.me.guild_permissions = discord.Permissions(manage_channels=True)
+
+    log_ch = MagicMock(spec=discord.TextChannel)
+    log_ch.name = "member-join-logs"
+    log_ch.delete = AsyncMock()
+    alt_ch = MagicMock(spec=discord.TextChannel)
+    alt_ch.name = "identity-arrivals"
+    alt_ch.delete = AsyncMock()
+    unrelated_ch = MagicMock(spec=discord.TextChannel)
+    unrelated_ch.name = "general"
+    unrelated_ch.delete = AsyncMock()
+    guild.text_channels = [log_ch, alt_ch, unrelated_ch]
+
+    log_cat = MagicMock(spec=discord.CategoryChannel)
+    log_cat.name = "MEMBER LOGS"
+    log_cat.channels = []
+    log_cat.delete = AsyncMock()
+    unrelated_cat = MagicMock(spec=discord.CategoryChannel)
+    unrelated_cat.name = "COMMUNITY"
+    unrelated_cat.channels = [unrelated_ch]
+    unrelated_cat.delete = AsyncMock()
+    guild.categories = [log_cat, unrelated_cat]
+
+    ok, title, summary = await cog._run_log_delete(guild, categories=["member"])
+
+    assert ok is True
+    log_ch.delete.assert_awaited_once()
+    alt_ch.delete.assert_awaited_once()
+    unrelated_ch.delete.assert_not_awaited()
+    log_cat.delete.assert_awaited_once()
+    unrelated_cat.delete.assert_not_awaited()
+    mock_bot.logging_repo.delete_channel_destinations.assert_awaited_once()
