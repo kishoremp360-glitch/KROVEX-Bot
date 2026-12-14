@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import inspect
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import discord
 
@@ -23,6 +23,7 @@ async def provision_logging_channels_with_summary(
     *,
     reason: str = "KROVEX automatic logging setup",
     logging_repo: Optional[Any] = None,
+    categories: Optional[Iterable[str]] = None,
 ) -> Tuple[Dict[str, discord.TextChannel], Dict[str, Any]]:
     """Create missing Cyber Void logging categories/channels and return (channels, summary).
 
@@ -89,7 +90,10 @@ async def provision_logging_channels_with_summary(
     destination_records: Dict[str, Tuple[int, Optional[int]]] = {}
     guild_roles = guild.roles if isinstance(getattr(guild, "roles", None), (list, tuple)) else []
 
+    selected_keys = set(categories) if categories is not None else None
     for category_key, channel_names in LOG_CHANNEL_MANIFEST.items():
+        if selected_keys is not None and category_key not in selected_keys:
+            continue
         display_name = LOG_CATEGORY_TITLES.get(category_key, f"{category_key.upper()} LOGS")
         guild_categories = getattr(guild, "categories", [])
         category = (
@@ -232,11 +236,13 @@ async def provision_logging_channels(
     *,
     reason: str = "KROVEX automatic logging setup",
     logging_repo: Optional[Any] = None,
+    categories: Optional[Iterable[str]] = None,
 ) -> Dict[str, discord.TextChannel]:
     """Create missing logging categories/channels and return a name-to-channel map."""
     channels, _ = await provision_logging_channels_with_summary(
         guild,
         reason=reason,
         logging_repo=logging_repo,
+        categories=categories,
     )
     return channels

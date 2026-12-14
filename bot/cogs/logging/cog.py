@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import inspect
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
 
 import discord
 from discord import app_commands
@@ -85,6 +85,117 @@ class LogNotificationMuteView(discord.ui.View):
             await interaction.followup.send(state_msg, ephemeral=True)
         except Exception:
             await interaction.response.send_message(state_msg, ephemeral=True)
+
+
+class LogCategoryPickerView(discord.ui.View):
+    """Interactive picker asking the server owner/admin which logging categories to create."""
+
+    def __init__(self, cog: "Logging", guild_id: int, is_muted: bool = False) -> None:
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.guild_id = guild_id
+        self.is_muted = is_muted
+        options = [
+            discord.SelectOption(
+                label=LOG_CATEGORY_TITLES.get(key, f"{key.upper()} LOGS"),
+                value=key,
+                description=f"Create {len(channels)} channels ({channels[0]}, ...)"[:100],
+            )
+            for key, channels in LOG_CHANNEL_MANIFEST.items()
+        ]
+        self.category_select.options = options
+        self.category_select.max_values = len(options)
+        self._sync_mute_btn()
+
+    def _sync_mute_btn(self) -> None:
+        if self.is_muted:
+            self.mute_btn.label = "Unmute Log Notifications"
+            self.mute_btn.emoji = "🔔"
+            self.mute_btn.style = discord.ButtonStyle.success
+        else:
+            self.mute_btn.label = "Mute Log Notifications"
+            self.mute_btn.emoji = "🔕"
+            self.mute_btn.style = discord.ButtonStyle.secondary
+
+    def _is_authorized(self, interaction: discord.Interaction) -> bool:
+        guild = getattr(interaction, "guild", None)
+        user = getattr(interaction, "user", None)
+        if not guild or not user:
+            return False
+        if getattr(guild, "owner_id", None) == getattr(user, "id", None):
+            return True
+        perms = getattr(user, "guild_permissions", None)
+        return bool(perms and getattr(perms, "administrator", False))
+
+    @discord.ui.select(
+        placeholder="📂 Pick which log categories you want to create...",
+        min_values=1,
+        max_values=12,
+        row=0,
+    )
+    async def category_select(
+        self,
+        interaction: discord.Interaction,
+        select: discord.ui.Select,
+    ) -> None:
+        if not self._is_authorized(interaction):
+            await interaction.response.send_message(
+                "❌ Only the server owner or an administrator can configure logging.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.defer(ephemeral=True)
+        selected = list(select.values)
+        ok, title, summary = await self.cog._run_autolog_setup(interaction.guild, categories=selected)
+        embed = EmbedBuilder.success(title=title, description=summary) if ok else EmbedBuilder.error(title=title, description=summary)
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+    @discord.ui.button(label="Create All 12 Categories", style=discord.ButtonStyle.primary, emoji="🚀", row=1)
+    async def create_all_btn(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ) -> None:
+        if not self._is_authorized(interaction):
+            await interaction.response.send_message(
+                "❌ Only the server owner or an administrator can configure logging.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.defer(ephemeral=True)
+        ok, title, summary = await self.cog._run_autolog_setup(interaction.guild, categories=None)
+        embed = EmbedBuilder.success(title=title, description=summary) if ok else EmbedBuilder.error(title=title, description=summary)
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+    @discord.ui.button(label="Mute Log Notifications", style=discord.ButtonStyle.secondary, emoji="🔕", row=1)
+    async def mute_btn(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ) -> None:
+        if not self._is_authorized(interaction):
+            await interaction.response.send_message(
+                "❌ Only the server owner or an administrator can change notification settings.",
+                ephemeral=True,
+            )
+            return
+        self.is_muted = not self.is_muted
+        repo = getattr(self.cog.bot, "logging_repo", None)
+        if repo and callable(getattr(repo, "update_settings", None)):
+            res = repo.update_settings(self.guild_id, silent_notifications=1 if self.is_muted else 0)
+            if inspect.isawaitable(res):
+                await res
+        self._sync_mute_btn()
+        msg = (
+            "🔕 **Log notifications muted.** All log embeds will post silently (`silent=True`)."
+            if self.is_muted
+            else "🔔 **Log notifications unmuted.** Log embeds will post normally."
+        )
+        try:
+            await interaction.response.edit_message(view=self)
+            await interaction.followup.send(msg, ephemeral=True)
+        except Exception:
+            await interaction.response.send_message(msg, ephemeral=True)
 
 
 class Logging(commands.GroupCog, group_name="logs", group_description="Audit log channels, event filters, and history"):
@@ -344,13 +455,12 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
         except Exception:
             logger.exception("Automatic logging setup failed for newly joined guild %s", guild.id)
 
-    async def _execute_autolog(self, ctx: UnifiedContext) -> None:
-        """Provision all dedicated Cyber Void logging destinations and verify delivery."""
-        await ctx.defer(ephemeral=True)
-        guild = ctx.guild
-        if guild is None:
-            return
-
+    async def _run_autolog_setup(
+        self,
+        guild: discord.Guild,
+        categories: Optional[Sequence[str]] = None,
+    ) -> tuple[bool, str, str]:
+        """Provision selected (or all) logging categories and return (ok, title, summary)."""
         from bot.services.logging_setup import (
             LoggingSetupError,
             provision_logging_channels,
@@ -371,20 +481,26 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
                 }
             else:
                 channels, setup_summary = await provision_logging_channels_with_summary(
-                    guild, logging_repo=self.bot.logging_repo
+                    guild,
+                    logging_repo=self.bot.logging_repo,
+                    categories=categories,
                 )
             if self.bot.logging_repo:
-                await self.bot.logging_repo.update_settings(
-                    guild.id,
-                    mod_log_channel=getattr(channels.get("mod-action-logs"), "id", None),
-                    message_log_channel=getattr(channels.get("message-delete-logs"), "id", None),
-                    member_log_channel=getattr(channels.get("member-join-logs"), "id", None),
-                    server_log_channel=getattr(channels.get("channel-update-logs"), "id", None),
-                    voice_log_channel=getattr(channels.get("voice-join-logs"), "id", None),
-                    status_log_channel=getattr(channels.get("bot-status-logs"), "id", None),
-                    invite_log_channel=getattr(channels.get("invite-create-logs"), "id", None),
-                    logging_enabled=1,
-                )
+                legacy_updates = {}
+                mapping = {
+                    "mod_log_channel": "mod-action-logs",
+                    "message_log_channel": "message-delete-logs",
+                    "member_log_channel": "member-join-logs",
+                    "server_log_channel": "channel-update-logs",
+                    "voice_log_channel": "voice-join-logs",
+                    "status_log_channel": "bot-status-logs",
+                    "invite_log_channel": "invite-create-logs",
+                }
+                for col, ch_name in mapping.items():
+                    if ch_name in channels or categories is None:
+                        legacy_updates[col] = getattr(channels.get(ch_name), "id", None)
+                legacy_updates["logging_enabled"] = 1
+                await self.bot.logging_repo.update_settings(guild.id, **legacy_updates)
 
             verified = 0
             failed = []
@@ -393,7 +509,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
                     message = await channel.send(
                         content=None,
                         embed=discord.Embed(
-                            title="KROVEX Cyber Void Setup Test",
+                            title="KROVEX Logging Setup Test",
                             description=(
                                 f"Delivery verification for `#{channel_name}`. "
                                 "This message confirms that KROVEX can post here."
@@ -428,34 +544,77 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
                 summary += "\n\n**Destinations needing attention:**\n" + "\n".join(
                     f"• `{item}`" for item in details[:15]
                 )
-                await ctx.send_error("Logging Setup Partially Complete", summary)
-                return
+                return False, "Logging Setup Partially Complete", summary
 
-            await ctx.send_success("KROVEX Cyber Void Logging Configured", summary)
+            return True, "KROVEX Logging Configured", summary
         except LoggingSetupError as exc:
-            await ctx.send_error("Logging Setup Failed", str(exc))
+            return False, "Logging Setup Failed", str(exc)
         except discord.Forbidden:
-            await ctx.send_error(
+            return (
+                False,
                 "Logging Setup Failed",
                 "Discord denied a required channel or permission operation. "
                 "Grant Manage Channels and the required message/embed permissions, then retry.",
             )
         except Exception as exc:
             logger.exception("Automatic logging setup failed for guild %s", guild.id)
-            await ctx.send_error(
-                "Logging Setup Failed",
-                f"An unexpected error occurred: `{type(exc).__name__}`.",
+            return False, "Logging Setup Failed", f"An unexpected error occurred: `{type(exc).__name__}`."
+
+    async def _execute_autolog(
+        self,
+        ctx: UnifiedContext,
+        *,
+        categories: Optional[Sequence[str]] = None,
+        ask_picker: bool = False,
+    ) -> None:
+        """Provision selected or all logging destinations and verify delivery."""
+        await ctx.defer(ephemeral=True)
+        guild = ctx.guild
+        if guild is None:
+            return
+
+        if ask_picker:
+            repo = getattr(self.bot, "logging_repo", None)
+            settings = await self._maybe_await(repo.get_settings(guild.id)) if repo and callable(getattr(repo, "get_settings", None)) else {}
+            is_muted = bool(settings.get("silent_notifications", 0)) if isinstance(settings, dict) else False
+            embed = EmbedBuilder.base(
+                title="🛠️ Choose Which Logs to Create",
+                description=(
+                    "Select one or more logging categories from the dropdown below to create only what you need, "
+                    "or click **Create All 12 Categories** (77 channels).\n\n"
+                    "You can also click **🔕 Mute Log Notifications** to post all logs silently."
+                ),
+                color=BRAND_COLOR,
             )
+            view = LogCategoryPickerView(self, guild.id, is_muted=is_muted)
+            await ctx.reply(embed=embed, view=view)
+            return
+
+        ok, title, summary = await self._run_autolog_setup(guild, categories=categories)
+        if ok:
+            await ctx.send_success(title, summary)
+        else:
+            await ctx.send_error(title, summary)
 
     @commands.command(name="autolog", help="Automatically configure all dedicated logging categories and channels.")
     @commands.has_permissions(administrator=True)
     async def autolog_prefix(self, ctx: commands.Context, action: str = "setup") -> None:
-        await self._execute_autolog(UnifiedContext.from_prefix(ctx))
+        await self._execute_autolog(UnifiedContext.from_prefix(ctx), ask_picker=(action.lower() == "pick"))
 
-    @app_commands.command(name="autolog", description="Automatically configure all dedicated logging categories and channels.")
+    @app_commands.command(name="autolog", description="Pick which logging categories to create or set up all 12 categories.")
+    @app_commands.describe(mode="Choose 'Pick Categories' (default) or 'Create All 12 Categories'")
+    @app_commands.choices(
+        mode=[
+            app_commands.Choice(name="Pick Categories (Interactive)", value="pick"),
+            app_commands.Choice(name="Create All 12 Categories", value="all"),
+        ]
+    )
     @app_commands.default_permissions(administrator=True)
-    async def autolog_slash(self, interaction: discord.Interaction) -> None:
-        await self._execute_autolog(UnifiedContext.from_interaction(interaction))
+    async def autolog_slash(self, interaction: discord.Interaction, mode: Optional[str] = "pick") -> None:
+        await self._execute_autolog(
+            UnifiedContext.from_interaction(interaction),
+            ask_picker=(mode != "all"),
+        )
 
     # ── 4. log reset, disable, enable ───────────────────────────────────────
 

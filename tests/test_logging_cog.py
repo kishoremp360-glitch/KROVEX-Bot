@@ -190,3 +190,67 @@ async def test_logging_service_sends_silent_when_notifications_muted(mock_bot):
 
     target_ch.send.assert_awaited_once()
     assert target_ch.send.call_args.kwargs.get("silent") is True
+
+
+@pytest.mark.asyncio
+async def test_autolog_ask_picker_shows_category_selector(mock_bot):
+    """Test /logs autolog interactive picker asks owner to choose which log categories to create."""
+    from bot.cogs.logging.cog import LogCategoryPickerView
+
+    cog = Logging(mock_bot)
+    ctx = _make_ctx()
+    ctx.defer = AsyncMock()
+
+    await cog._execute_autolog(ctx, ask_picker=True)
+
+    ctx.reply.assert_awaited_once()
+    view = ctx.reply.call_args.kwargs.get("view")
+    assert isinstance(view, LogCategoryPickerView)
+    assert len(view.category_select.options) == 12
+
+
+@pytest.mark.asyncio
+async def test_provision_logging_channels_filters_selected_categories():
+    """Test selective provisioning creates only the categories picked by the owner."""
+    from bot.services.logging_setup import provision_logging_channels_with_summary
+
+    guild = MagicMock(spec=discord.Guild)
+    guild.id = 777888
+    guild.roles = []
+    guild.categories = []
+    guild.text_channels = []
+    guild.default_role = MagicMock(spec=discord.Role)
+    me = MagicMock(spec=discord.Member)
+    me.guild_permissions = discord.Permissions(
+        manage_channels=True, view_channel=True, send_messages=True, embed_links=True
+    )
+    guild.me = me
+
+    async def fake_create_channel(name, topic=None, overwrites=None, reason=None):
+        ch = MagicMock(spec=discord.TextChannel)
+        ch.name = name
+        ch.id = abs(hash(name)) % 100000
+        ch.category_id = 1
+        ch.set_permissions = AsyncMock()
+        return ch
+
+    async def fake_create_category(name, overwrites=None, reason=None):
+        cat = MagicMock(spec=discord.CategoryChannel)
+        cat.name = name
+        cat.overwrites = overwrites or {}
+        cat.create_text_channel = AsyncMock(side_effect=fake_create_channel)
+        return cat
+
+    guild.create_category = AsyncMock(side_effect=fake_create_category)
+
+    channels, summary = await provision_logging_channels_with_summary(
+        guild, categories=["member", "security"]
+    )
+
+    assert summary["categories_created"] == 2
+    assert guild.create_category.await_count == 2
+    created_cats = [call.args[0] for call in guild.create_category.await_args_list]
+    assert created_cats == ["MEMBER LOGS", "SECURITY LOGS"]
+    assert "member-join-logs" in channels
+    assert "anti-nuke-logs" in channels
+    assert "ban-logs" not in channels
