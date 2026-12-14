@@ -394,16 +394,38 @@ class VaultCog(commands.Cog, name="vault"):
             logger.error("Error running 10s post-ready startup backup: %s", err)
 
     async def _handle_db_backup(self, backup_path: Path, backup_type: str) -> None:
-        """Automatic hook invoked whenever the database manager runs its backup loop."""
+        """Upload scheduled backup and mirror both backup/Vault outcomes to server logs."""
         try:
             logger.info("Auto-dispatching database backup to KROVEX VAULT: %s", backup_path.name)
-            await self.upload_encrypted_backup(
+            success, message, backup_id = await self.upload_encrypted_backup(
                 source_path=backup_path,
                 backup_type=backup_type,
                 actor_id=self.bot.user.id if self.bot.user else 0,
             )
+            for guild in self.bot.guilds:
+                self.bot.dispatch(
+                    "krovex_audit_event", guild, "backup",
+                    "SQLite Backup Created",
+                    f"Backup: {backup_path.name}\nType: {backup_type}",
+                    None, None, 0x22D3EE,
+                )
+                self.bot.dispatch(
+                    "krovex_audit_event", guild, "vault",
+                    "Vault Backup Uploaded" if success else "Vault Backup Upload Failed",
+                    (
+                        f"Backup ID: {backup_id or 'Unavailable'}\n{message}"
+                    )[:3500],
+                    None, None, 0x22C55E if success else 0xEF4444,
+                )
         except Exception as err:
-            logger.error("Failed to auto-dispatch backup to Vault: %s", err)
+            logger.exception("Failed to auto-dispatch backup to Vault: %s", err)
+            for guild in self.bot.guilds:
+                self.bot.dispatch(
+                    "krovex_audit_event", guild, "vault",
+                    "Vault Backup Handler Failed",
+                    f"Scheduled Vault backup handler failed: {type(err).__name__}.",
+                    None, None, 0xEF4444,
+                )
 
     async def upload_encrypted_backup(
         self,

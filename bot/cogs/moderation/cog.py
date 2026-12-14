@@ -30,6 +30,13 @@ class Moderation(commands.Cog, name="Moderation"):
         self.bot = bot
         self._tempban_task: Optional[asyncio.Task] = None
 
+    def _dispatch_audit(self, guild: discord.Guild, event_name: str, title: str, description: str, actor: discord.Member, target: Optional[Union[discord.Member, discord.User]] = None, color: int = 0x2B2D31) -> None:
+        """Send a structured moderation event to the shared logging service."""
+        self.bot.dispatch(
+            "krovex_audit_event", guild, event_name, title, description,
+            actor.id, target.id if target else None, color,
+        )
+
     async def cog_load(self) -> None:
         if self._tempban_task is None or self._tempban_task.done():
             self._tempban_task = asyncio.create_task(self._tempban_expiry_loop())
@@ -144,6 +151,7 @@ class Moderation(commands.Cog, name="Moderation"):
         try:
             delete_sec = max(0, min(7, delete_days)) * 86400
             await ctx.guild.ban(target, reason=f"{reason} (Executor: {author})", delete_message_seconds=delete_sec)
+            self._dispatch_audit(ctx.guild, "ban", "Member Banned", f"Member: {target.mention}\nReason: {reason}", author, target, 0xEF4444)
 
             if self.bot.moderation_repo:
                 await self.bot.moderation_repo.add_case(ModerationLog(
@@ -214,6 +222,7 @@ class Moderation(commands.Cog, name="Moderation"):
             user_id = int(user_id_str.strip("<@!>"))
             user = await self.bot.fetch_user(user_id)
             await ctx.guild.unban(user, reason=f"{reason} (Executor: {author})")
+            self._dispatch_audit(ctx.guild, "unban", "Member Unbanned", f"User: {user}\nReason: {reason}", author, user, 0x22C55E)
 
             if self.bot.moderation_repo:
                 await self.bot.moderation_repo.add_case(ModerationLog(
@@ -276,6 +285,7 @@ class Moderation(commands.Cog, name="Moderation"):
 
         try:
             await target.kick(reason=f"{reason} (Executor: {author})")
+            self._dispatch_audit(ctx.guild, "kick", "Member Kicked", f"Member: {target.mention}\nReason: {reason}", author, target, 0xF97316)
 
             if self.bot.moderation_repo:
                 await self.bot.moderation_repo.add_case(ModerationLog(
@@ -339,6 +349,7 @@ class Moderation(commands.Cog, name="Moderation"):
         try:
             until = datetime.now(timezone.utc) + timedelta(minutes=minutes)
             await target.timeout(until, reason=f"{reason} (Executor: {author})")
+            self._dispatch_audit(ctx.guild, "timeout", "Member Timed Out", f"Member: {target.mention}\nDuration: {minutes} minutes\nReason: {reason}", author, target, 0xEF4444)
 
             if self.bot.moderation_repo:
                 await self.bot.moderation_repo.add_case(ModerationLog(
@@ -390,6 +401,7 @@ class Moderation(commands.Cog, name="Moderation"):
 
         try:
             await target.timeout(None, reason=f"Untimeout: {reason} (Executor: {author})")
+            self._dispatch_audit(ctx.guild, "timeout", "Member Timeout Removed", f"Member: {target.mention}\nReason: {reason}", author, target, 0x22C55E)
 
             if self.bot.moderation_repo:
                 await self.bot.moderation_repo.add_case(ModerationLog(
@@ -448,6 +460,7 @@ class Moderation(commands.Cog, name="Moderation"):
 
         try:
             warn_id = await self.bot.moderation_repo.add_warning(ctx.guild.id, target.id, author.id, reason)
+            self._dispatch_audit(ctx.guild, "warning", "Formal Warning Issued", f"Member: {target.mention}\nWarning ID: {warn_id}\nReason: {reason}", author, target, 0xF59E0B)
             all_warns = await self.bot.moderation_repo.get_warnings(ctx.guild.id, target.id)
 
             embed = EmbedBuilder.success(
@@ -580,6 +593,7 @@ class Moderation(commands.Cog, name="Moderation"):
 
         try:
             deleted = await ctx.channel.purge(limit=amount)
+            self._dispatch_audit(ctx.guild, "purge", "Messages Purged", f"Channel: {ctx.channel.mention}\nDeleted: {len(deleted)} messages", author, None, 0xEF4444)
             msg = await ctx.reply(f"{KrovexEmoji.SUCCESS} Successfully purged **{len(deleted)}** message(s).")
             # Auto-delete notification after 5s if prefix
             if isinstance(ctx._source, commands.Context):
@@ -735,6 +749,7 @@ class Moderation(commands.Cog, name="Moderation"):
         try:
             await target.ban(reason=f"Softban by {author}: {reason}", delete_message_days=days)
             await ctx.guild.unban(target, reason=f"Softban release by {author}: {reason}")
+            self._dispatch_audit(ctx.guild, "ban", "Member Softbanned", f"Member: {target.mention}\nDeleted message days: {days}\nReason: {reason}", author, target, 0xF97316)
             if self.bot.moderation_repo:
                 await self.bot.moderation_repo.add_case(ModerationLog(
                     guild_id=ctx.guild.id,
@@ -878,6 +893,7 @@ class Moderation(commands.Cog, name="Moderation"):
         expires_at = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat()
         try:
             await target.ban(reason=f"Tempban ({minutes}m) by {author}: {reason}", delete_message_days=0)
+            self._dispatch_audit(ctx.guild, "ban", "Member Temporarily Banned", f"Member ID: {target.id}\nDuration: {minutes} minutes\nReason: {reason}", author, target, 0xF97316)
             db = getattr(self.bot, "db", None)
             if db is not None:
                 await db.execute(

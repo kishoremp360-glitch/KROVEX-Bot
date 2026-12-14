@@ -292,47 +292,57 @@ def test_p9_tc05_logging_redesign_and_channels():
         ctx.guild.categories = []
         ctx.guild.text_channels = []
 
-        cat = MagicMock(spec=discord.CategoryChannel)
-        cat.name = "⛨・KROVEX AUDIT VAULT"
-        cat.text_channels = []
-        ctx.guild.create_category = AsyncMock(return_value=cat)
+        created_categories = []
+
+        async def fake_create_category(name, overwrites=None, reason=None):
+            cat = MagicMock(spec=discord.CategoryChannel)
+            cat.name = name
+            cat.overwrites = overwrites or {}
+            cat.text_channels = []
+            cat.set_permissions = AsyncMock()
+            cat.create_text_channel = AsyncMock(side_effect=fake_create_channel)
+            created_categories.append(cat)
+            return cat
+
+        ctx.guild.create_category = AsyncMock(side_effect=fake_create_category)
 
         created_named_channels = {}
 
-        async def fake_create_channel(name, topic=None, reason=None):
+        async def fake_create_channel(name, topic=None, overwrites=None, reason=None):
             ch = MagicMock(spec=discord.TextChannel)
             ch.name = name
             ch.topic = topic
             ch.id = len(created_named_channels) + 100
+            ch.category_id = 1
             ch.mention = f"<#{ch.id}>"
             ch.send = AsyncMock()
+            ch.delete = AsyncMock()
+            ch.set_permissions = AsyncMock()
             ch.overwrites_for = MagicMock(return_value=MagicMock(read_messages=False))
             created_named_channels[name] = ch
-            cat.text_channels.append(ch)
             return ch
-
-        cat.create_text_channel = AsyncMock(side_effect=fake_create_channel)
 
         await cog._execute_autolog(ctx)
 
-        # Category created with canonical name
-        ctx.guild.create_category.assert_awaited_once()
-        assert ctx.guild.create_category.call_args.args[0] == "⛨・KROVEX AUDIT VAULT"
-
-        # Exactly 7 canonical channels created under category
-        assert cat.create_text_channel.await_count == 7
-        expected_channels = [
-            "security-feed",
-            "message-tracker",
-            "member-activity",
-            "voice-monitor",
-            "presence-tracker",
-            "invite-tracker",
-            "server-changes",
-        ]
-        created_names = [ch.name for ch in cat.text_channels]
-        for ec in expected_channels:
-            assert ec in created_names
+        # All 12 Cyber Void categories and 77 channels created
+        assert ctx.guild.create_category.await_count == 12
+        assert ctx.guild.create_category.call_args_list[0].args[0] == "IDENTITY MATRIX"
+        assert len(created_named_channels) == 77
+        for ec in [
+            "identity-arrivals",
+            "message-erasure",
+            "protocol-banishment",
+            "matrix-genesis",
+            "grid-genesis",
+            "frequency-arrivals",
+            "threat-nuke-detection",
+            "core-command-trace",
+            "system-boot-sequence",
+            "audio-playback",
+            "signal-invite-genesis",
+            "control-authentication",
+        ]:
+            assert ec in created_named_channels
     run_async(_test())
 
 

@@ -108,12 +108,20 @@ class GlobalErrorHandler:
 
         # 9. Generic unhandled error
         error_id = str(uuid.uuid4())[:8].upper()
+        cmd_name = ctx.command.qualified_name if ctx.command else "Unknown"
         logger.error(
             "Unhandled prefix error [Ref: %s] in command '%s': %s",
             error_id,
-            ctx.command.qualified_name if ctx.command else "Unknown",
+            cmd_name,
             error,
             exc_info=error,
+        )
+        self._emit_bot_error_audit(
+            getattr(ctx, "guild", None),
+            cmd_name,
+            error_id,
+            error,
+            getattr(getattr(ctx, "author", None), "id", None),
         )
 
         embed = EmbedBuilder.error(
@@ -195,12 +203,20 @@ class GlobalErrorHandler:
 
         # 6. Unhandled error
         error_id = str(uuid.uuid4())[:8].upper()
+        cmd_name = f"/{interaction.command.name}" if interaction.command else "Unknown"
         logger.error(
             "Unhandled slash error [Ref: %s] in command '%s': %s",
             error_id,
             interaction.command.name if interaction.command else "Unknown",
             error,
             exc_info=error,
+        )
+        self._emit_bot_error_audit(
+            getattr(interaction, "guild", None),
+            cmd_name,
+            error_id,
+            error,
+            getattr(getattr(interaction, "user", None), "id", None),
         )
 
         embed = EmbedBuilder.error(
@@ -238,4 +254,29 @@ class GlobalErrorHandler:
             logger.error("Failed to send error response to interaction: %s", exc)
         except Exception as err:
             logger.error("Failed to send error response to interaction: %s", err)
+
+    def _emit_bot_error_audit(
+        self,
+        guild: Optional[discord.Guild],
+        command_name: str,
+        error_id: str,
+        error: BaseException,
+        actor_id: Optional[int],
+    ) -> None:
+        """Forward unhandled command errors to KROVEX's system-error-terminal."""
+        if guild is None or not hasattr(self.bot, "dispatch"):
+            return
+        try:
+            self.bot.dispatch(
+                "krovex_audit_event",
+                guild,
+                "bot_error",
+                f"Unhandled Error [{error_id}]",
+                f"Command: `{command_name}`\nError: `{type(error).__name__}: {str(error)[:300]}`",
+                actor_id,
+                None,
+                0xEF4444,
+            )
+        except Exception:
+            pass
 

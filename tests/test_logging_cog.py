@@ -82,3 +82,65 @@ def test_token_sanitization():
     assert "sample_mock_token_string_24" not in sanitized
     assert "[REDACTED_TOKEN]" in sanitized
 
+
+
+@pytest.mark.asyncio
+async def test_logstatus_test_channel_delivers_without_recording_event(mock_bot):
+    """Test /logs logstatus test_channel sends a labeled test embed without logging a real event."""
+    mock_bot.logging_repo.log_event = AsyncMock()
+    cog = Logging(mock_bot)
+    ctx = _make_ctx()
+    target = MagicMock(spec=discord.TextChannel)
+    target.id = 888999
+    target.mention = "<#888999>"
+    target.send = AsyncMock()
+
+    await cog._execute_logstatus(ctx, test_channel=target)
+
+    target.send.assert_awaited_once()
+    sent_embed = target.send.call_args.kwargs["embed"]
+    assert "Cyber Void Logging Test" in sent_embed.title
+    mock_bot.logging_repo.log_event.assert_not_awaited()
+    ctx.send_success.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_logging_service_legacy_channel_fallback(mock_bot):
+    """Test LoggingService falls back to legacy *-logs channel if Cyber Void channel is not yet created."""
+    mock_bot.logging_repo.get_channel_destinations = AsyncMock(return_value={})
+    service = LoggingService(mock_bot)
+    guild = MagicMock(spec=discord.Guild)
+    guild.id = 222333
+    legacy_ch = MagicMock(spec=discord.TextChannel)
+    legacy_ch.name = "member-join-logs"
+    guild.text_channels = [legacy_ch]
+
+    resolved = await service._get_channel(guild, "members", "member_join")
+    assert resolved is legacy_ch
+
+
+@pytest.mark.asyncio
+async def test_global_error_handler_emits_bot_error_audit():
+    """Test GlobalErrorHandler dispatches krovex_audit_event for unhandled errors."""
+    from bot.core.error_handler import GlobalErrorHandler
+
+    bot = MagicMock()
+    bot.dispatch = MagicMock()
+    handler = GlobalErrorHandler(bot)
+
+    ctx = MagicMock()
+    ctx.guild = MagicMock(spec=discord.Guild)
+    ctx.guild.id = 333444
+    ctx.author = MagicMock()
+    ctx.author.id = 555666
+    ctx.command = MagicMock()
+    ctx.command.qualified_name = "boom"
+    ctx.reply = AsyncMock()
+
+    await handler.handle_prefix_error(ctx, RuntimeError("kaboom"))
+
+    bot.dispatch.assert_called_once()
+    args = bot.dispatch.call_args.args
+    assert args[0] == "krovex_audit_event"
+    assert args[1] is ctx.guild
+    assert args[2] == "bot_error"

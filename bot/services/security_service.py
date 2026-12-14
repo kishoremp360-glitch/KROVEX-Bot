@@ -794,13 +794,30 @@ class SecurityService(commands.Cog):
                     except Exception:
                         pass
 
+            incident_details = f"{detail} (count={count}, threshold={threshold}, level={response_level}; punishment={punishment_result})"
             await self.bot.security_repo.log_incident(
                 guild.id,
                 actor_id,
                 action_type,
-                f"{detail} (count={count}, threshold={threshold}, level={response_level}; punishment={punishment_result})",
+                incident_details,
                 effective_punishment,
             )
+            self.bot.dispatch(
+                "krovex_audit_event", guild, "anti_nuke", "Anti-Nuke Threshold Triggered",
+                f"Action: {action_type}\nActor ID: {actor_id}\n{incident_details}",
+                actor_id, None, 0xFB4565,
+            )
+            self.bot.dispatch(
+                "krovex_audit_event", guild, "security_incident", "Security Incident Recorded",
+                f"Action: {action_type}\nActor ID: {actor_id}\n{incident_details}",
+                actor_id, None, 0xFB4565,
+            )
+            if "webhook" in action_type.casefold():
+                self.bot.dispatch(
+                    "krovex_audit_event", guild, "webhook_security", "Webhook Security Event",
+                    f"Action: {action_type}\nActor ID: {actor_id}\n{incident_details}",
+                    actor_id, None, 0xFB4565,
+                )
 
             if response_level >= 1:
                 log_ch_id = settings.get("log_channel_id")
@@ -1004,6 +1021,25 @@ class SecurityService(commands.Cog):
                             target_id=after.id,
                             severity="high",
                         )
+                        self.bot.dispatch(
+                            "krovex_audit_event", guild, "quarantine", "Quarantine Bypass Blocked",
+                            f"Actor ID: {actor_id}\nTarget ID: {after.id}\nUnauthorized quarantine removal was reversed.",
+                            actor_id, after.id, 0xFB4565,
+                        )
+                        self.bot.dispatch(
+                            "krovex_audit_event", guild, "security_incident", "Quarantine Security Incident",
+                            f"Actor ID: {actor_id}\nTarget ID: {after.id}\nQuarantine role removal was blocked.",
+                            actor_id, after.id, 0xFB4565,
+                        )
+
+        if hasattr(self.bot, "joingate_repo") and self.bot.joingate_repo:
+            try:
+                joingate_settings = await self.bot.joingate_repo.get(guild.id)
+                unverified_role_id = getattr(joingate_settings, "unverified_role_id", None) or (joingate_settings.get("unverified_role_id") if isinstance(joingate_settings, dict) else None)
+                if unverified_role_id and int(unverified_role_id) in before_ids and int(unverified_role_id) not in after_ids:
+                    self.bot.dispatch("krovex_audit_event", guild, "verification", "Member Verification Completed", f"Member ID: {after.id}\\nUnverified role was removed.", None, after.id, 0x22C55E)
+            except Exception as exc:
+                logger.debug("Could not determine verification state for %s: %s", after.id, exc)
 
         added_roles = [r for r in after_roles if r.id not in before_ids]
         dangerous_roles = [
@@ -1101,6 +1137,7 @@ class SecurityService(commands.Cog):
                     u_role = guild.get_role(jg.unverified_role_id)
                     if u_role and u_role not in member.roles:
                         await member.add_roles(u_role, reason="KROVEX Joingate: New member quarantine")
+                        self.bot.dispatch("krovex_audit_event", guild, "verification", "Member Awaiting Verification", f"Member ID: {member.id}\\nUnverified role: {u_role.name}", None, member.id, 0xF59E0B)
             except Exception as jg_err:
                 logger.debug("Joingate on_member_join role assignment error: %s", jg_err)
 
@@ -1184,6 +1221,11 @@ class SecurityService(commands.Cog):
                     target_id=member.id,
                     severity="high" if risk_score >= 70 else "medium",
                 )
+                self.bot.dispatch(
+                    "krovex_audit_event", guild, "suspicious_account", "Suspicious Account Detected",
+                    f"Member ID: {member.id}\nRisk score: {risk_score}/100\nSignals: {', '.join(signals)}\nPunishment: {punishment_result}",
+                    None, member.id, 0xFB4565,
+                )
 
         # Raid burst containment + auto-lockdown with 15-minute expiry
         if settings.get("anti_raid") and join_count >= join_rate_max:
@@ -1220,6 +1262,16 @@ class SecurityService(commands.Cog):
                 punishment,
                 target_id=member.id,
                 severity="critical",
+            )
+            self.bot.dispatch(
+                "krovex_audit_event", guild, "anti_raid", "Anti-Raid Threshold Triggered",
+                f"Join rate: {join_count}/{join_rate_max} in {join_rate_window}s\nRisk: {risk_score}/100\nPunishment: {punishment_result}",
+                None, member.id, 0xFB4565,
+            )
+            self.bot.dispatch(
+                "krovex_audit_event", guild, "security_incident", "Raid Security Incident",
+                f"Join rate: {join_count}/{join_rate_max} in {join_rate_window}s\nMember ID: {member.id}\nPunishment: {punishment_result}",
+                None, member.id, 0xFB4565,
             )
 
     @commands.Cog.listener()

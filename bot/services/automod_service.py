@@ -130,6 +130,16 @@ class AutoModService(commands.Cog):
             "INSERT INTO automod_violations (guild_id, user_id, rule_type, matched_content, action_taken, channel_id) VALUES (?,?,?,?,?,?)",
             (guild_id, user_id, rule_type, matched[:500], action, channel_id)
         )
+        guild = self.bot.get_guild(guild_id) if hasattr(self.bot, "get_guild") else None
+        if guild:
+            is_spam = "spam" in rule_type.casefold() or "flood" in rule_type.casefold()
+            event_name = "anti_spam" if is_spam else "automod"
+            title = "Anti-Spam Violation" if is_spam else "AutoMod Violation"
+            self.bot.dispatch(
+                "krovex_audit_event", guild, event_name, title,
+                f"User ID: {user_id}\nRule: {rule_type}\nAction: {action}\nChannel ID: {channel_id}",
+                None, user_id, 0xEF4444,
+            )
 
     def _is_exempt(self, member: discord.Member, channel: discord.TextChannel,
                     exempt_roles: List[int], exempt_channels: List[int]) -> bool:

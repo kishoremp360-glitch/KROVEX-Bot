@@ -94,7 +94,7 @@ async def test_autolog_handles_permission_error_via_followup(mock_bot):
     # Sends error via followup
     interaction.followup.send.assert_awaited_once()
     sent_embed = interaction.followup.send.call_args.kwargs.get("embeds")[0]
-    assert "Missing Permissions" in sent_embed.title
+    assert "Logging Setup Failed" in sent_embed.title
 
 
 @pytest.mark.asyncio

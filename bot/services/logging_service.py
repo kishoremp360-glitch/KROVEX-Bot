@@ -6,12 +6,16 @@ Supports Voice, Status/Presence, Invites, Messages, Members, Roles, Channels, an
 """
 from __future__ import annotations
 
+import asyncio
+import inspect
+import json
 import re
 import time
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple, Union
 
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 from bot.utils.embeds import EmbedBuilder
@@ -21,7 +25,93 @@ if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 logger = get_logger("death_bot.services.logging")
-BRAND_COLOR = 0x2B2D31
+BRAND_COLOR = 0x8B5CF6
+
+from bot.services.logging_manifest import LOG_CHANNEL_MANIFEST, NEW_TO_LEGACY_CHANNEL_MAP
+
+# Dedicated Cyber Void destinations for every supported event type.
+EVENT_CHANNEL_MAP = {
+    "msg_delete": "message-erasure",
+    "msg_edit": "message-revisions",
+    "bulk_delete": "message-purge",
+    "member_join": "identity-arrivals",
+    "member_leave": "identity-departures",
+    "member_update": "identity-evolution",
+    "nick_change": "identity-aliases",
+    "role_change": "matrix-assignment",
+    "role_add": "matrix-assignment",
+    "role_remove": "matrix-revocation",
+    "role_create": "matrix-genesis",
+    "role_delete": "matrix-deletion",
+    "role_update": "matrix-evolution",
+    "role_permissions_update": "matrix-permission-shift",
+    "status_change": "system-presence-state",
+    "voice_join": "frequency-arrivals",
+    "voice_leave": "frequency-departures",
+    "voice_move": "frequency-transfers",
+    "voice_mute": "frequency-mute-state",
+    "voice_deafen": "frequency-deafen-state",
+    "voice_disconnect": "frequency-disconnects",
+    "voice_stream": "frequency-broadcasts",
+    "channel_create": "grid-genesis",
+    "channel_delete": "grid-erasure",
+    "server_update": "grid-server-state",
+    "channel_update": "grid-evolution",
+    "channel_permission_update": "grid-access-control",
+    "invite_create": "signal-invite-genesis",
+    "invite_delete": "signal-invite-revocation",
+    "boost_change": "signal-boost-events",
+    "emoji_update": "signal-emoji-registry",
+    "sticker_update": "signal-sticker-registry",
+    "scheduled_event": "signal-event-calendar",
+    "stage_event": "signal-stage-activity",
+    "stage_update": "signal-stage-activity",
+    "failed_app_command": "core-failure-trace",
+    "message_pin": "message-pins",
+    "message_unpin": "message-unpins",
+    "attachment": "message-attachments",
+    "bot_command": "core-command-trace",
+    "slash_command": "core-slash-interface",
+    "username_change": "identity-signatures",
+    "avatar_change": "identity-visuals",
+    "failed_command": "core-failure-trace",
+    "mod_action": "protocol-operations",
+    "warning": "protocol-warnings",
+    "kick": "protocol-ejection",
+    "ban": "protocol-banishment",
+    "unban": "protocol-restoration",
+    "timeout": "protocol-time-lock",
+    "purge": "protocol-cleansing",
+    "anti_nuke": "threat-nuke-detection",
+    "anti_raid": "threat-raid-detection",
+    "anti_spam": "threat-spam-detection",
+    "suspicious_account": "threat-identity-scan",
+    "webhook_security": "threat-webhook-watch",
+    "quarantine": "threat-containment",
+    "security_incident": "threat-incident-center",
+    "automod": "core-auto-enforcement",
+    "verification": "core-verification-gate",
+    "welcome": "core-welcome-sequence",
+    "ticket": "core-ticket-operations",
+    "giveaway": "core-giveaway-engine",
+    "music_play": "audio-playback",
+    "music_skip": "audio-skip-sequence",
+    "music_stop": "audio-session-termination",
+    "music_queue": "audio-queue-state",
+    "music_error": "audio-engine-errors",
+    "bot_startup": "system-boot-sequence",
+    "bot_shutdown": "system-shutdown-sequence",
+    "bot_error": "system-error-terminal",
+    "database": "system-database-watch",
+    "backup": "system-backup-vault",
+    "vault": "system-vault-integrity",
+    "api": "system-api-monitor",
+    "performance": "system-performance-pulse",
+    "dashboard_login": "control-authentication",
+    "dashboard_settings": "control-configuration",
+    "dashboard_admin": "control-operator-actions",
+    "dashboard_security": "control-security-monitor",
+}
 
 TOKEN_REGEX = re.compile(r"[a-zA-Z0-9_-]{23,28}\.[a-zA-Z0-9_-]{6,7}\.[a-zA-Z0-9_-]{27,}")
 
@@ -81,6 +171,10 @@ class LoggingService(commands.Cog):
         self._status_cooldowns: Dict[int, float] = {}  # user_id -> last_log_timestamp
         self._invite_cache: Dict[int, Dict[str, int]] = {}  # guild_id -> {invite_code: uses}
         self._recent_events: Dict[str, float] = {}  # event_dedup_key -> timestamp
+        self._startup_logged = False
+        self._outbox_task: Optional[asyncio.Task] = None
+        self._outbox_lock = asyncio.Lock()
+        self._last_performance_emit = 0.0
 
     def _is_duplicate_event(self, key: str, window: float = 3.0) -> bool:
         """Check and record event key in sliding deduplication window to suppress spam."""
@@ -159,7 +253,15 @@ class LoggingService(commands.Cog):
                 settings.get("status_log_channel"),
                 settings.get("invite_log_channel"),
             }
-            if channel.id in log_channels:
+            manifest_channels = {
+                name for names in LOG_CHANNEL_MANIFEST.values() for name in names
+            }
+            manifest_categories = {f"{key.upper()} LOGS" for key in LOG_CHANNEL_MANIFEST}
+            if (
+                channel.id in log_channels
+                or channel.name in manifest_channels
+                or channel.name in manifest_categories
+            ):
                 return True
         except Exception:
             pass
@@ -175,10 +277,58 @@ class LoggingService(commands.Cog):
 
         return False
 
-    async def _get_channel(self, guild: discord.Guild, category: str) -> Optional[discord.TextChannel]:
-        """Resolve destination text channel for an event category."""
+    async def _get_channel(
+        self,
+        guild: discord.Guild,
+        category: str,
+        event_name: Optional[str] = None,
+    ) -> Optional[discord.TextChannel]:
+        """Resolve a dedicated event destination, falling back to legacy settings."""
         if not hasattr(self.bot, "logging_repo") or not self.bot.logging_repo:
             return None
+
+        channel_name = EVENT_CHANNEL_MAP.get(event_name or "")
+        if event_name and not channel_name:
+            logger.warning(
+                "Unmapped audit event '%s' for guild %s; falling back to category '%s'",
+                event_name, guild.id, category,
+            )
+        if channel_name:
+            destinations: Dict[str, Any] = {}
+            get_destinations = getattr(self.bot.logging_repo, "get_channel_destinations", None)
+            if callable(get_destinations):
+                try:
+                    destination_result = get_destinations(guild.id)
+                    if inspect.isawaitable(destination_result):
+                        destinations = await destination_result
+                    elif isinstance(destination_result, dict):
+                        destinations = destination_result
+                    if isinstance(destinations, dict):
+                        record = destinations.get(channel_name, {})
+                        channel_id = record.get("channel_id") if isinstance(record, dict) else None
+                        if channel_id:
+                            saved_channel = guild.get_channel(int(channel_id))
+                            if isinstance(saved_channel, discord.TextChannel):
+                                return saved_channel
+                except Exception:
+                    logger.exception("Could not read saved log destination %s for guild %s", channel_name, guild.id)
+            guild_text_channels = getattr(guild, "text_channels", [])
+            channel = discord.utils.get(guild_text_channels, name=channel_name) if isinstance(guild_text_channels, (list, tuple)) else None
+            if isinstance(channel, discord.TextChannel):
+                return channel
+            legacy_name = NEW_TO_LEGACY_CHANNEL_MAP.get(channel_name)
+            if legacy_name:
+                if isinstance(destinations, dict):
+                    legacy_rec = destinations.get(legacy_name, {})
+                    legacy_id = legacy_rec.get("channel_id") if isinstance(legacy_rec, dict) else None
+                    if legacy_id:
+                        saved_legacy = guild.get_channel(int(legacy_id))
+                        if isinstance(saved_legacy, discord.TextChannel):
+                            return saved_legacy
+                legacy_ch = discord.utils.get(guild_text_channels, name=legacy_name) if isinstance(guild_text_channels, (list, tuple)) else None
+                if isinstance(legacy_ch, discord.TextChannel):
+                    return legacy_ch
+
         settings = await self.bot.logging_repo.get_settings(guild.id)
         field_map = {
             "messages": "message_log_channel",
@@ -190,17 +340,12 @@ class LoggingService(commands.Cog):
             "invites": "invite_log_channel",
         }
         col = field_map.get(category, "server_log_channel")
-        ch_id = (
-            settings.get(col)
-            or settings.get("server_log_channel")
-            or settings.get("mod_log_channel")
-        )
+        ch_id = settings.get(col) or settings.get("server_log_channel") or settings.get("mod_log_channel")
         if ch_id:
             ch = guild.get_channel(ch_id)
             if isinstance(ch, discord.TextChannel):
                 return ch
         return None
-
     async def _is_event_enabled(self, guild_id: int, event_name: str) -> bool:
         if hasattr(self.bot, "logging_repo") and self.bot.logging_repo:
             if not await self.bot.logging_repo.is_logging_enabled(guild_id):
@@ -222,21 +367,71 @@ class LoggingService(commands.Cog):
         if not await self._is_event_enabled(guild.id, event_name):
             return
 
-        # Ensure consistent KROVEX Audit Vault footer identity
+        # Ensure consistent KROVEX Cyber Void footer and UTC timestamp
         if embed:
+            if not embed.timestamp:
+                embed.timestamp = datetime.now(timezone.utc)
             if not embed.footer or not embed.footer.text:
-                embed.set_footer(text="KROVEX AUDIT VAULT • LOGGING ENGINE")
+                embed.set_footer(text="KROVEX CYBER VOID • LOGGING ENGINE")
             elif "KROVEX" not in embed.footer.text:
-                embed.set_footer(text=f"{embed.footer.text} • KROVEX AUDIT VAULT")
+                embed.set_footer(text=f"{embed.footer.text} • KROVEX CYBER VOID")
 
-        ch = await self._get_channel(guild, category)
-        if ch:
+        ch = await self._get_channel(guild, category, event_name)
+        delivery_error = None
+        repo = getattr(self.bot, "logging_repo", None)
+        enqueue = getattr(repo, "enqueue_log_delivery", None) if repo else None
+        delivery_id = None
+
+        # Persist the exact audit card before network I/O so failures survive restarts.
+        if callable(enqueue):
             try:
-                await ch.send(embed=embed)
+                delivery_id = await enqueue(
+                    guild.id,
+                    event_name,
+                    getattr(ch, "id", None),
+                    json.dumps(embed.to_dict(), separators=(",", ":")),
+                )
             except Exception:
-                pass
-        if hasattr(self.bot, "logging_repo") and self.bot.logging_repo:
-            await self.bot.logging_repo.log_event(guild.id, event_name, details, actor_id, target_id)
+                logger.exception("Could not persist audit delivery guild=%s event=%s", guild.id, event_name)
+
+        if ch:
+            for attempt in range(3):
+                try:
+                    await ch.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                    delivery_error = None
+                    if delivery_id is not None and hasattr(repo, "mark_log_delivery_sent"):
+                        await repo.mark_log_delivery_sent(delivery_id)
+                    break
+                except discord.Forbidden as exc:
+                    delivery_error = f"Forbidden: {exc}"
+                    break
+                except discord.HTTPException as exc:
+                    delivery_error = f"{type(exc).__name__}: {exc}"
+                    if attempt < 2:
+                        await asyncio.sleep(0.5 * (2 ** attempt))
+                except Exception as exc:
+                    delivery_error = f"{type(exc).__name__}: {exc}"
+                    break
+        else:
+            delivery_error = "No configured destination channel was found"
+
+        if delivery_error and delivery_id is not None and hasattr(repo, "retry_log_delivery"):
+            try:
+                await repo.retry_log_delivery(delivery_id, 0, delivery_error, 5)
+            except Exception:
+                logger.exception("Could not schedule audit delivery retry id=%s", delivery_id)
+
+        if delivery_error:
+            logger.warning(
+                "Log delivery queued/retry scheduled guild=%s event=%s channel=%s error=%s",
+                guild.id, event_name, getattr(ch, "id", None), delivery_error,
+            )
+
+        if repo:
+            audit_details = details
+            if delivery_error:
+                audit_details = f"{details} [delivery_failed: {delivery_error[:300]}]"
+            await repo.log_event(guild.id, event_name, audit_details, actor_id, target_id)
 
     async def _cache_guild_invites(self, guild: discord.Guild) -> None:
         """Cache guild invites for invite tracking."""
@@ -275,30 +470,92 @@ class LoggingService(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
-        if not before.guild or before.author.bot or before.content == after.content:
+        if not before.guild or before.author.bot or (before.content == after.content and before.pinned == after.pinned):
             return
         if await self._is_channel_ignored(before.guild, before.channel):
             return
-        if self._is_duplicate_event(f"msg_edit:{after.id}:{hash(after.content)}", window=2.0):
-            return
 
-        disp_name, handle = await self._format_user(before.author, before.guild)
-        old_c = _sanitize(before.content or "*Empty*")
-        new_c = _sanitize(after.content or "*Empty*")
+        if before.content != after.content:
+            if self._is_duplicate_event(f"msg_edit:{after.id}:{hash(after.content)}", window=2.0):
+                return
+            disp_name, handle = await self._format_user(before.author, before.guild)
+            old_c = _sanitize(before.content or "*Empty*")
+            new_c = _sanitize(after.content or "*Empty*")
+            embed = discord.Embed(
+                title="✏️ Message Edited",
+                description=(
+                    f"**User:** {disp_name}\\n"
+                    f"**Username:** {handle}\\n"
+                    f"**Channel:** {before.channel.mention}\\n"
+                    f"[Jump to Message]({after.jump_url})"
+                ),
+                color=0xFFA500,
+                timestamp=datetime.now(timezone.utc),
+            )
+            embed.add_field(name="Before", value=old_c[:1000], inline=False)
+            embed.add_field(name="After", value=new_c[:1000], inline=False)
+            await self._emit_log(before.guild, "messages", "msg_edit", embed, f"Edited message by {before.author.id}", actor_id=before.author.id)
+
+        if before.pinned != after.pinned:
+            pin_event = "message_pin" if after.pinned else "message_unpin"
+            if self._is_duplicate_event(f"{pin_event}:{after.id}", window=2.0):
+                return
+            pin_title = "Message Pinned" if after.pinned else "Message Unpinned"
+            pin_embed = discord.Embed(
+                title=pin_title,
+                description=f"**User:** {before.author.mention}\\n**Channel:** {before.channel.mention}\\n[Jump to Message]({after.jump_url})",
+                color=0x8B5CF6,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(before.guild, "messages", pin_event, pin_embed, f"{pin_title}: {after.id}", actor_id=before.author.id)
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message) -> None:
+        """Log attachment metadata without copying message contents."""
+        if not message.guild or message.author.bot or not message.attachments:
+            return
+        if await self._is_channel_ignored(message.guild, message.channel):
+            return
+        if self._is_duplicate_event(f"attachment:{message.id}", window=3.0):
+            return
         embed = discord.Embed(
-            title="✏️ Message Edited",
-            description=(
-                f"**User:** {disp_name}\n"
-                f"**Username:** {handle}\n"
-                f"**Channel:** {before.channel.mention}\n"
-                f"[Jump to Message]({after.jump_url})"
-            ),
-            color=0xFFA500,
+            title="Message Attachment",
+            description=f"**User:** {message.author.mention}\n**Channel:** {message.channel.mention}\n**Files:** {len(message.attachments)}",
+            color=0x22D3EE,
             timestamp=datetime.now(timezone.utc),
         )
-        embed.add_field(name="Before", value=old_c[:1000], inline=False)
-        embed.add_field(name="After", value=new_c[:1000], inline=False)
-        await self._emit_log(before.guild, "messages", "msg_edit", embed, f"Edited message by {before.author.id}", actor_id=before.author.id)
+        for attachment in message.attachments[:8]:
+            embed.add_field(
+                name=attachment.filename[:256],
+                value=f"{attachment.size} bytes • {attachment.content_type or 'unknown type'}",
+                inline=False,
+            )
+        await self._emit_log(message.guild, "messages", "attachment", embed, f"Attachment metadata for message {message.id}", actor_id=message.author.id)
+
+    @commands.Cog.listener()
+    async def on_user_update(self, before: discord.User, after: discord.User) -> None:
+        """Track username/avatar changes in guilds where the user is a member."""
+        if before.name == after.name and before.global_name == after.global_name and before.avatar == after.avatar:
+            return
+        for guild in self.bot.guilds:
+            member = guild.get_member(after.id)
+            if member is None:
+                continue
+            if before.name != after.name or before.global_name != after.global_name:
+                embed = discord.Embed(
+                    title="Username Updated",
+                    description=f"**Before:** {before.name}\n**After:** {after.name}\n**Display name:** {after.global_name or after.name}",
+                    color=BRAND_COLOR,
+                    timestamp=datetime.now(timezone.utc),
+                )
+                await self._emit_log(guild, "members", "username_change", embed, f"Username changed for user {after.id}", target_id=after.id)
+            if before.avatar != after.avatar:
+                embed = discord.Embed(
+                    title="Avatar Updated",
+                    description=f"**Member:** {member.mention}\n**Username:** @{after.name}",
+                    color=BRAND_COLOR,
+                    timestamp=datetime.now(timezone.utc),
+                )
+                await self._emit_log(guild, "members", "avatar_change", embed, f"Avatar changed for user {after.id}", target_id=after.id)
 
     @commands.Cog.listener()
     async def on_bulk_message_delete(self, messages: List[discord.Message]) -> None:
@@ -418,6 +675,31 @@ class LoggingService(commands.Cog):
             )
             await self._emit_log(guild, "members", "nick_change", embed, f"Nick changed: {before.nick} -> {after.nick}", target_id=after.id)
 
+        # General member metadata changes not covered by dedicated profile/role events.
+        if (
+            getattr(before, "pending", None) != getattr(after, "pending", None)
+            or getattr(before, "timed_out_until", None) != getattr(after, "timed_out_until", None)
+            or getattr(before, "flags", None) != getattr(after, "flags", None)
+        ):
+            embed = discord.Embed(
+                title="Member Account State Updated",
+                description=f"Member: {after.mention}\nPending verification: {getattr(before, 'pending', None)} → {getattr(after, 'pending', None)}\nTimeout state updated: {getattr(after, 'timed_out_until', None)}",
+                color=BRAND_COLOR,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(guild, "members", "member_update", embed, f"Member state updated: {after.id}", target_id=after.id)
+
+        # Server boost status changes
+        if before.premium_since != after.premium_since:
+            action = "started boosting" if after.premium_since else "stopped boosting"
+            embed = discord.Embed(
+                title="Server Boost Status Changed",
+                description=f"{after.mention} {action} the server.",
+                color=0xF47FFF if after.premium_since else BRAND_COLOR,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(guild, "members", "boost_change", embed, f"Member {after.id} {action}", target_id=after.id)
+
         # Role change
         if before.roles != after.roles:
             added = [r.mention for r in after.roles if r not in before.roles]
@@ -435,7 +717,10 @@ class LoggingService(commands.Cog):
                     color=BRAND_COLOR,
                     timestamp=datetime.now(timezone.utc),
                 )
-                await self._emit_log(guild, "members", "role_change", embed, f"Roles updated for {after.id}", target_id=after.id)
+                if added:
+                    await self._emit_log(guild, "members", "role_add", embed, f"Roles added for {after.id}", target_id=after.id)
+                if removed:
+                    await self._emit_log(guild, "members", "role_remove", embed, f"Roles removed for {after.id}", target_id=after.id)
 
     # ── 3. Member Status & Presence Events ──────────────────────────────────
 
@@ -521,6 +806,37 @@ class LoggingService(commands.Cog):
                 )
                 await self._emit_log(guild, "voice", "voice_move", embed, f"Moved VC {before.channel.id} -> {after.channel.id}", actor_id=member.id)
 
+        # Screenshare/stream state changes
+        if before.self_stream != after.self_stream:
+            action = "started streaming" if after.self_stream else "stopped streaming"
+            embed = discord.Embed(
+                title="Voice Stream State Changed",
+                description=f"{member.mention} {action} in {after.channel.mention if after.channel else 'a voice channel'}.",
+                color=0x22D3EE,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(guild, "voice", "voice_stream", embed, f"Voice stream state changed for {member.id}", actor_id=member.id)
+
+        # If a member left voice, only classify it as a forced disconnect when
+        # a matching recent audit-log entry confirms the moderator action.
+        if before.channel is not None and after.channel is None and guild.me.guild_permissions.view_audit_log:
+            try:
+                async for entry in guild.audit_logs(limit=5, action=discord.AuditLogAction.member_disconnect):
+                    if entry.target and entry.target.id == member.id:
+                        age_seconds = (datetime.now(timezone.utc) - entry.created_at).total_seconds()
+                        if 0 <= age_seconds <= 10:
+                            actor_id = entry.user.id if entry.user else None
+                            disconnect_embed = discord.Embed(
+                                title="Member Force-Disconnected from Voice",
+                                description=f"Member: {member.mention}\nChannel: {before.channel.mention}\nModerator: {entry.user.mention if entry.user else 'Unknown'}",
+                                color=0xEF4444,
+                                timestamp=datetime.now(timezone.utc),
+                            )
+                            await self._emit_log(guild, "voice", "voice_disconnect", disconnect_embed, f"Confirmed voice disconnect for {member.id}", actor_id=actor_id, target_id=member.id)
+                            break
+            except (discord.Forbidden, discord.HTTPException):
+                logger.debug("Voice disconnect attribution unavailable for guild %s", guild.id)
+
         # 2. Server mute / deafen changes
         if before.mute != after.mute:
             state_str = "Server Muted" if after.mute else "Server Unmuted"
@@ -560,6 +876,23 @@ class LoggingService(commands.Cog):
 
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
+        manifest_channels = {name for names in LOG_CHANNEL_MANIFEST.values() for name in names}
+        manifest_categories = {f"{key.upper()} LOGS" for key in LOG_CHANNEL_MANIFEST}
+        if channel.name in manifest_channels or channel.name in manifest_categories:
+            embed = discord.Embed(
+                title="Logging Destination Deleted",
+                description=f"Deleted destination: {channel.name}\nRun /autolog to repair the logging layout.",
+                color=0xFB4565,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(
+                channel.guild,
+                "security",
+                "security_incident",
+                embed,
+                f"Logging destination deleted: {channel.name} ({channel.id})",
+            )
+            return
         if await self._is_channel_ignored(channel.guild, channel):
             return
         if self._is_duplicate_event(f"channel_delete:{channel.id}", window=3.0):
@@ -589,7 +922,7 @@ class LoggingService(commands.Cog):
             timestamp=datetime.now(timezone.utc),
         )
         embed.set_footer(text=f"Role ID: {role.id}")
-        await self._emit_log(role.guild, "server", "role_change", embed, f"Role created: {role.name} ({role.id})")
+        await self._emit_log(role.guild, "server", "role_create", embed, f"Role created: {role.name} ({role.id})")
 
     @commands.Cog.listener()
     async def on_guild_role_delete(self, role: discord.Role) -> None:
@@ -606,7 +939,7 @@ class LoggingService(commands.Cog):
             timestamp=datetime.now(timezone.utc),
         )
         embed.set_footer(text=f"Role ID: {role.id}")
-        await self._emit_log(role.guild, "server", "role_change", embed, f"Role deleted: {role.name} ({role.id})")
+        await self._emit_log(role.guild, "server", "role_delete", embed, f"Role deleted: {role.name} ({role.id})")
 
     @commands.Cog.listener()
     async def on_guild_role_update(self, before: discord.Role, after: discord.Role) -> None:
@@ -623,17 +956,302 @@ class LoggingService(commands.Cog):
             changes.append(f"**Displayed separately:** `{before.hoist}` ➔ `{after.hoist}`")
         if before.mentionable != after.mentionable:
             changes.append(f"**Mentionable:** `{before.mentionable}` ➔ `{after.mentionable}`")
-        if not changes:
-            return
 
+        if changes:
+            embed = discord.Embed(
+                title="Role updated",
+                description=f"**Role:** {after.mention}\\n" + "\\n".join(changes),
+                color=0x2B2D31,
+                timestamp=datetime.now(timezone.utc),
+            )
+            embed.set_footer(text=f"Role ID: {after.id}")
+            await self._emit_log(after.guild, "server", "role_update", embed, f"Role updated: {after.name} ({after.id})")
+
+        if before.permissions != after.permissions:
+            permission_embed = discord.Embed(
+                title="Role Permissions Changed",
+                description=f"Role: {after.name}\\nPermission bitfield changed from {before.permissions.value} to {after.permissions.value}.",
+                color=0xF59E0B,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(after.guild, "server", "role_permissions_update", permission_embed, f"Role permissions changed: {after.id}")
+    @commands.Cog.listener()
+    async def on_guild_channel_update(self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel) -> None:
+        if await self._is_channel_ignored(after.guild, after):
+            return
+        changes = []
+        for field in ("name", "topic", "nsfw", "slowmode_delay"):
+            if getattr(before, field, None) != getattr(after, field, None):
+                changes.append(f"**{field.replace('_', ' ').title()}:** {getattr(before, field, None)} → {getattr(after, field, None)}")
+        if changes:
+            embed = discord.Embed(title="Channel Updated", description=f"{getattr(after, 'name', 'Unknown')}\n" + "\n".join(changes), color=BRAND_COLOR, timestamp=datetime.now(timezone.utc))
+            await self._emit_log(after.guild, "server", "channel_update", embed, f"Channel updated: {after.id}")
+        if getattr(before, "overwrites", {}) != getattr(after, "overwrites", {}):
+            embed = discord.Embed(title="Channel Permissions Updated", description=f"Channel: {after.name}\nPermission overwrites changed.", color=0xF59E0B, timestamp=datetime.now(timezone.utc))
+            await self._emit_log(after.guild, "server", "channel_permission_update", embed, f"Channel permissions changed: {after.id}")
+
+    @commands.Cog.listener()
+    async def on_invite_create(self, invite: discord.Invite) -> None:
+        if invite.guild is None:
+            return
+        inviter = invite.inviter.mention if invite.inviter else "Unknown"
+        channel = getattr(invite.channel, "mention", "Unknown")
+        embed = discord.Embed(title="Invite Created", description=f"Code: {invite.code}\nInviter: {inviter}\nChannel: {channel}", color=0x22C55E, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(invite.guild, "invites", "invite_create", embed, f"Invite created: {invite.code}", actor_id=invite.inviter.id if invite.inviter else None)
+
+    @commands.Cog.listener()
+    async def on_invite_delete(self, invite: discord.Invite) -> None:
+        if invite.guild is None:
+            return
+        channel = getattr(invite.channel, "mention", "Unknown")
+        embed = discord.Embed(title="Invite Deleted", description=f"Code: {invite.code}\nChannel: {channel}", color=0xEF4444, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(invite.guild, "invites", "invite_delete", embed, f"Invite deleted: {invite.code}")
+
+    @commands.Cog.listener()
+    async def on_guild_emojis_update(self, guild: discord.Guild, before: List[discord.Emoji], after: List[discord.Emoji]) -> None:
+        old = {emoji.id: emoji for emoji in before}
+        new = {emoji.id: emoji for emoji in after}
+        added = [emoji.name for emoji_id, emoji in new.items() if emoji_id not in old]
+        removed = [emoji.name for emoji_id, emoji in old.items() if emoji_id not in new]
+        renamed = [f"{old[eid].name} -> {new[eid].name}" for eid in old.keys() & new.keys() if old[eid].name != new[eid].name]
+        if not (added or removed or renamed):
+            return
+        embed = discord.Embed(title="Server Emojis Updated", description=f"Added: {', '.join(added) or 'None'}\nRemoved: {', '.join(removed) or 'None'}\nRenamed: {', '.join(renamed) or 'None'}", color=BRAND_COLOR, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(guild, "server", "emoji_update", embed, "Server emoji inventory changed")
+
+    @commands.Cog.listener()
+    async def on_guild_stickers_update(self, guild: discord.Guild, before: List[discord.GuildSticker], after: List[discord.GuildSticker]) -> None:
+        old = {sticker.id: sticker for sticker in before}
+        new = {sticker.id: sticker for sticker in after}
+        added = [sticker.name for sticker_id, sticker in new.items() if sticker_id not in old]
+        removed = [sticker.name for sticker_id, sticker in old.items() if sticker_id not in new]
+        if not (added or removed):
+            return
+        embed = discord.Embed(title="Server Stickers Updated", description=f"Added: {', '.join(added) or 'None'}\nRemoved: {', '.join(removed) or 'None'}", color=BRAND_COLOR, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(guild, "server", "sticker_update", embed, "Server sticker inventory changed")
+
+    @commands.Cog.listener()
+    async def on_guild_scheduled_event_create(self, event: discord.ScheduledEvent) -> None:
+        embed = discord.Embed(title="Scheduled Event Created", description=f"Name: {event.name}\nStart: {event.start_time}\nStatus: {event.status}", color=0x22C55E, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(event.guild, "server", "scheduled_event", embed, f"Scheduled event created: {event.id}")
+
+    @commands.Cog.listener()
+    async def on_guild_scheduled_event_delete(self, event: discord.ScheduledEvent) -> None:
+        embed = discord.Embed(title="Scheduled Event Deleted", description=f"Name: {event.name}\nStatus: {event.status}", color=0xEF4444, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(event.guild, "server", "scheduled_event", embed, f"Scheduled event deleted: {event.id}")
+
+    @commands.Cog.listener()
+    async def on_guild_scheduled_event_update(self, before: discord.ScheduledEvent, after: discord.ScheduledEvent) -> None:
+        if before.name == after.name and before.start_time == after.start_time and before.status == after.status:
+            return
+        embed = discord.Embed(title="Scheduled Event Updated", description=f"Name: {before.name} -> {after.name}\nStart: {before.start_time} -> {after.start_time}\nStatus: {before.status} -> {after.status}", color=BRAND_COLOR, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(after.guild, "server", "scheduled_event", embed, f"Scheduled event updated: {after.id}")
+
+    @commands.Cog.listener()
+    async def on_stage_instance_create(self, stage: discord.StageInstance) -> None:
+        embed = discord.Embed(title="Stage Session Started", description=f"Channel: {stage.channel.mention}\nTopic: {stage.topic}", color=0x22C55E, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(stage.guild, "server", "stage_event", embed, f"Stage session started: {stage.id}")
+
+    @commands.Cog.listener()
+    async def on_stage_instance_delete(self, stage: discord.StageInstance) -> None:
+        embed = discord.Embed(title="Stage Session Ended", description=f"Channel: {stage.channel.mention}\nTopic: {stage.topic}", color=0xEF4444, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(stage.guild, "server", "stage_event", embed, f"Stage session ended: {stage.id}")
+
+    @commands.Cog.listener()
+    async def on_command_completion(self, ctx: commands.Context) -> None:
+        if ctx.guild is None or ctx.command is None:
+            return
+        embed = discord.Embed(title="Prefix Command Executed", description=f"Command: {ctx.command.qualified_name}\nUser: {ctx.author.mention}\nChannel: {ctx.channel.mention}", color=0x22D3EE, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(ctx.guild, "server", "bot_command", embed, f"Prefix command executed: {ctx.command.qualified_name}", actor_id=ctx.author.id)
+
+    @commands.Cog.listener()
+    async def on_app_command_completion(self, interaction: discord.Interaction, command: app_commands.Command) -> None:
+        if interaction.guild is None:
+            return
+        command_name = getattr(command, "qualified_name", getattr(command, "name", "unknown"))
+        channel = interaction.channel.mention if interaction.channel else "Unknown"
+        embed = discord.Embed(title="Slash Command Executed", description=f"Command: /{command_name}\nUser: {interaction.user.mention}\nChannel: {channel}", color=0x22D3EE, timestamp=datetime.now(timezone.utc))
+        await self._emit_log(interaction.guild, "server", "slash_command", embed, f"Slash command executed: {command_name}", actor_id=interaction.user.id)
+
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        """Start durable delivery recovery and write one startup event per process."""
+        if self._outbox_task is None or self._outbox_task.done():
+            self._outbox_task = asyncio.create_task(
+                self._log_outbox_loop(), name="krovex-log-outbox"
+            )
+        if self._startup_logged:
+            return
+        self._startup_logged = True
+        for guild in self.bot.guilds:
+            await self.on_krovex_audit_event(
+                guild,
+                "bot_startup",
+                "KROVEX Online",
+                f"KROVEX connected successfully and is ready in {guild.name}.",
+                None,
+                None,
+                0x22C55E,
+            )
+            await self.on_krovex_audit_event(
+                guild,
+                "database",
+                "SQLite Database Ready",
+                "KROVEX database services are initialized and available.",
+                None,
+                None,
+                0x22C55E,
+            )
+
+    async def _log_outbox_loop(self) -> None:
+        """Retry persisted audit cards until delivered or dead-lettered."""
+        await self.bot.wait_until_ready()
+        while not self.bot.is_closed():
+            try:
+                await self._drain_log_outbox()
+                now = time.monotonic()
+                if now - self._last_performance_emit >= 900:
+                    self._last_performance_emit = now
+                    latency_ms = max(0, int(float(getattr(self.bot, "latency", 0.0) or 0.0) * 1000))
+                    uptime = int(getattr(self.bot, "uptime_seconds", 0) or 0)
+                    snapshot = (
+                        f"Gateway latency: {latency_ms} ms\n"
+                        f"Connected servers: {len(getattr(self.bot, 'guilds', []))}\n"
+                        f"Cached users: {len(getattr(self.bot, 'users', []))}\n"
+                        f"Process uptime: {uptime} seconds"
+                    )
+                    for guild in getattr(self.bot, "guilds", []):
+                        await self.on_krovex_audit_event(
+                            guild, "performance", "KROVEX Runtime Snapshot",
+                            snapshot, None, None, 0x22D3EE,
+                        )
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Unexpected error while draining KROVEX audit outbox")
+            await asyncio.sleep(5)
+
+    async def _drain_log_outbox(self, limit: int = 25) -> None:
+        repo = getattr(self.bot, "logging_repo", None)
+        fetch_due = getattr(repo, "get_due_log_deliveries", None) if repo else None
+        if not callable(fetch_due):
+            return
+        async with self._outbox_lock:
+            rows = await fetch_due(limit)
+            for row in rows:
+                delivery_id = int(row["id"])
+                guild_id = int(row["guild_id"])
+                event_name = str(row["event_name"])
+                attempts = int(row.get("attempts", 0))
+                try:
+                    guild = self.bot.get_guild(guild_id)
+                    if guild is None:
+                        raise RuntimeError("Guild is not currently available in cache")
+                    channel = guild.get_channel(int(row["channel_id"])) if row.get("channel_id") else None
+                    if not isinstance(channel, discord.TextChannel):
+                        channel_name = EVENT_CHANNEL_MAP.get(event_name)
+                        category = next(
+                            (key for key, names in LOG_CHANNEL_MANIFEST.items() if channel_name in names),
+                            "system",
+                        )
+                        channel = await self._get_channel(guild, category, event_name)
+                    if not isinstance(channel, discord.TextChannel):
+                        raise RuntimeError("Log destination channel is unavailable")
+                    embed = discord.Embed.from_dict(json.loads(row["embed_json"]))
+                    await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                    await repo.mark_log_delivery_sent(delivery_id)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    delay = min(900, 5 * (2 ** min(attempts, 7)))
+                    try:
+                        await repo.retry_log_delivery(
+                            delivery_id, attempts, f"{type(exc).__name__}: {exc}", delay
+                        )
+                    except Exception:
+                        logger.exception("Could not update failed audit outbox row id=%s", delivery_id)
+                    logger.warning(
+                        "Audit outbox delivery deferred id=%s guild=%s event=%s retry_in=%ss error=%s",
+                        delivery_id, guild_id, event_name, delay, exc,
+                    )
+
+    async def cog_unload(self) -> None:
+        """Stop the retry worker cleanly during extension unload."""
+        task = self._outbox_task
+        self._outbox_task = None
+        if task and not task.done():
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+    @commands.Cog.listener()
+    async def on_krovex_audit_event(
+        self,
+        guild: discord.Guild,
+        event_name: str,
+        title: str,
+        description: str,
+        actor_id: Optional[int] = None,
+        target_id: Optional[int] = None,
+        color: int = BRAND_COLOR,
+    ) -> None:
+        """Receive structured audit events emitted by KROVEX internal subsystems."""
+        channel_name = EVENT_CHANNEL_MAP.get(event_name)
+        if not channel_name:
+            logger.warning("Unmapped internal audit event received: %s", event_name)
+            return
+        category = next(
+            (key for key, names in LOG_CHANNEL_MANIFEST.items() if channel_name in names),
+            "system",
+        )
         embed = discord.Embed(
-            title="Role updated",
-            description=f"**Role:** {after.mention}\n" + "\n".join(changes),
-            color=0x2B2D31,
+            title=title[:256],
+            description=description[:4000],
+            color=color,
             timestamp=datetime.now(timezone.utc),
         )
-        embed.set_footer(text=f"Role ID: {after.id}")
-        await self._emit_log(after.guild, "server", "role_change", embed, f"Role updated: {after.name} ({after.id})")
+        details = f"{title}: {description}"
+        await self._emit_log(guild, category, event_name, embed, details, actor_id, target_id)
+
+    @commands.Cog.listener()
+    async def on_command_error(self, ctx: commands.Context, error: commands.CommandError) -> None:
+        if ctx.guild is None:
+            return
+        command_name = ctx.command.qualified_name if ctx.command else "unknown"
+        embed = discord.Embed(
+            title="Prefix Command Failed",
+            description=f"Command: {command_name}\\nUser: {ctx.author.mention}\\nError type: {type(error).__name__}",
+            color=0xEF4444,
+            timestamp=datetime.now(timezone.utc),
+        )
+        await self._emit_log(ctx.guild, "automation", "failed_command", embed, f"Prefix command failed: {command_name} ({type(error).__name__})", actor_id=ctx.author.id)
+    @commands.Cog.listener()
+    async def on_stage_instance_update(self, before: discord.StageInstance, after: discord.StageInstance) -> None:
+        if before.topic == after.topic and before.channel_id == after.channel_id:
+            return
+        embed = discord.Embed(
+            title="Stage Session Updated",
+            description=f"Channel: {after.channel.mention}\nTopic: {before.topic} -> {after.topic}",
+            color=BRAND_COLOR,
+            timestamp=datetime.now(timezone.utc),
+        )
+        await self._emit_log(after.guild, "server", "stage_update", embed, f"Stage session updated: {after.id}")
+
+    @commands.Cog.listener()
+    async def on_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError) -> None:
+        if interaction.guild is None:
+            return
+        command_name = getattr(getattr(interaction, "command", None), "qualified_name", "unknown")
+        channel = interaction.channel.mention if interaction.channel else "Unknown"
+        embed = discord.Embed(
+            title="Slash Command Failed",
+            description=f"Command: /{command_name}\nUser: {interaction.user.mention}\nChannel: {channel}\nError type: {type(error).__name__}",
+            color=0xEF4444,
+            timestamp=datetime.now(timezone.utc),
+        )
+        await self._emit_log(interaction.guild, "automation", "failed_app_command", embed, f"Slash command failed: {command_name} ({type(error).__name__})", actor_id=interaction.user.id)
 
     @commands.Cog.listener()
     async def on_guild_update(self, before: discord.Guild, after: discord.Guild) -> None:

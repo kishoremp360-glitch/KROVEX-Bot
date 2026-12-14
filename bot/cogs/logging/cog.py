@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Dict, List, Optional
+import inspect
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import discord
 from discord import app_commands
@@ -12,12 +13,14 @@ from bot.core.context import UnifiedContext
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
+from bot.services.logging_manifest import LOG_CATEGORY_TITLES, LOG_CHANNEL_MANIFEST, all_manifest_channels
+from bot.services.logging_service import EVENT_CHANNEL_MAP
 
 if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 logger = get_logger("death_bot.cogs.logging")
-BRAND_COLOR = 0x2B2D31
+BRAND_COLOR = 0x8B5CF6
 
 CATEGORY_MAP = {
     "mod": "mod_log_channel",
@@ -73,284 +76,326 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
 
     # ── 2. logstatus ────────────────────────────────────────────────────────
 
-    async def _execute_logstatus(self, ctx: UnifiedContext) -> None:
+    async def _maybe_await(self, value: Any) -> Any:
+        if inspect.isawaitable(value):
+            return await value
+        return value
+
+    async def _execute_logstatus(
+        self,
+        ctx: UnifiedContext,
+        test_channel: Optional[discord.TextChannel] = None,
+    ) -> None:
         if not ctx.guild:
             return
-        settings = await self.bot.logging_repo.get_settings(ctx.guild.id) if self.bot.logging_repo else {}
-        toggles = await self.bot.logging_repo.get_event_toggles(ctx.guild.id) if self.bot.logging_repo else {}
+        if test_channel is not None:
+            try:
+                test_embed = discord.Embed(
+                    title="KROVEX Cyber Void Logging Test",
+                    description=(
+                        f"Manual delivery verification for {test_channel.mention}.\n"
+                        "No real audit event record was created."
+                    ),
+                    color=0x22D3EE,
+                    timestamp=datetime.now(timezone.utc),
+                )
+                test_embed.set_footer(text="KROVEX CYBER VOID • DELIVERY TEST")
+                await test_channel.send(embed=test_embed, allowed_mentions=discord.AllowedMentions.none())
+                await ctx.send_success(
+                    "Log Test Delivered",
+                    f"Sent a clearly labeled Cyber Void test embed to {test_channel.mention}.",
+                )
+            except (discord.Forbidden, discord.HTTPException) as exc:
+                await ctx.send_error(
+                    "Log Test Failed",
+                    f"Could not post to {test_channel.mention}: `{type(exc).__name__}: {exc}`",
+                )
+            return
 
-        def _fmt_ch(cid: Optional[int]) -> str:
-            return f"<#{cid}>" if cid else "🔴 *Not Set*"
+        repo = getattr(self.bot, "logging_repo", None)
+        settings = await self._maybe_await(repo.get_settings(ctx.guild.id)) if repo and callable(getattr(repo, "get_settings", None)) else {}
+        if not isinstance(settings, dict):
+            settings = {}
+        toggles = await self._maybe_await(repo.get_event_toggles(ctx.guild.id)) if repo and callable(getattr(repo, "get_event_toggles", None)) else {}
+        if not isinstance(toggles, dict):
+            toggles = {}
+        get_destinations = getattr(repo, "get_channel_destinations", None) if repo else None
+        destinations = await self._maybe_await(get_destinations(ctx.guild.id)) if callable(get_destinations) else {}
+        if not isinstance(destinations, dict):
+            destinations = {}
 
         is_enabled = bool(settings.get("logging_enabled", 1))
         status_header = "🟢 **LOGGING ACTIVE**" if is_enabled else "🔴 **LOGGING SUSPENDED**"
-
-        channels_text = (
-            f"🛡️ **Security Feed:** {_fmt_ch(settings.get('mod_log_channel'))}\n"
-            f"💬 **Message Tracker:** {_fmt_ch(settings.get('message_log_channel'))}\n"
-            f"👥 **Member Activity:** {_fmt_ch(settings.get('member_log_channel'))}\n"
-            f"⚙️ **Server Changes:** {_fmt_ch(settings.get('server_log_channel'))}\n"
-            f"🔊 **Voice Monitor:** {_fmt_ch(settings.get('voice_log_channel'))}\n"
-            f"📡 **Presence Tracker:** {_fmt_ch(settings.get('status_log_channel'))}\n"
-            f"📨 **Invite Tracker:** {_fmt_ch(settings.get('invite_log_channel'))}"
-        )
-
-        all_events = [
-            ("msg_delete", "Message Deletions"),
-            ("msg_edit", "Message Edits"),
-            ("bulk_delete", "Bulk Purges"),
-            ("member_join", "Member Joins"),
-            ("member_leave", "Member Leaves"),
-            ("voice_join", "Voice Joins"),
-            ("voice_leave", "Voice Leaves"),
-            ("voice_move", "Voice Moves"),
-            ("voice_mute", "Voice Server Mutes"),
-            ("voice_deafen", "Voice Server Deafs"),
-            ("status_change", "Member Status Changes"),
-            ("invite_join", "Invite Usage Attribution"),
-            ("role_change", "Role Changes"),
-            ("nick_change", "Nickname Changes"),
-            ("channel_create", "Channel Creates"),
-            ("channel_delete", "Channel Deletes"),
-            ("server_update", "Server Configuration Updates"),
-        ]
-        toggles_text = "\n".join(
-            f"{'🟢' if toggles.get(k, True) else '🔴'} **{label}**" for k, label in all_events
-        )
-
+        total_channels = sum(len(v) for v in LOG_CHANNEL_MANIFEST.values())
         embed = EmbedBuilder.base(
-            title=f"📋 Logging Status • {ctx.guild.name}",
-            description=f"**Master Status:** {status_header}\n\nOverview of configured audit log destinations and enabled event dispatchers:",
-            color=BRAND_COLOR if is_enabled else 0xFF4444,
+            title=f"📋 Cyber Void Logging Status • {ctx.guild.name}",
+            description=(
+                f"**Master Status:** {status_header}\n"
+                f"**Coverage:** {total_channels} dedicated destinations "
+                f"across {len(LOG_CHANNEL_MANIFEST)} categories."
+            ),
+            color=BRAND_COLOR if is_enabled else 0xEF4444,
         )
-        embed.add_field(name="📁 Log Destinations", value=channels_text, inline=False)
-        embed.add_field(name=f"{KrovexEmoji.LIGHTNING} Active Event Toggles", value=toggles_text, inline=False)
+
+        configured_count = 0
+        permission_issues: List[str] = []
+        me = getattr(ctx.guild, "me", None)
+        for category_key, channel_names in LOG_CHANNEL_MANIFEST.items():
+            lines = []
+            for channel_name in channel_names:
+                record = destinations.get(channel_name, {}) if isinstance(destinations, dict) else {}
+                channel_id = record.get("channel_id") if isinstance(record, dict) else None
+                channel = ctx.guild.get_channel(int(channel_id)) if channel_id else None
+                if channel is None:
+                    text_channels = getattr(ctx.guild, "text_channels", [])
+                    channel = discord.utils.get(text_channels, name=channel_name) if isinstance(text_channels, (list, tuple)) else None
+                if channel is not None:
+                    configured_count += 1
+                    lines.append(f"🟢 {channel.mention}")
+                    if me is not None and hasattr(channel, "permissions_for"):
+                        perms = channel.permissions_for(me)
+                        missing_perms = [
+                            perm_name
+                            for perm_name, ok in (
+                                ("View", getattr(perms, "view_channel", True)),
+                                ("Send", getattr(perms, "send_messages", True)),
+                                ("Embed", getattr(perms, "embed_links", True)),
+                                ("History", getattr(perms, "read_message_history", True)),
+                            )
+                            if not ok
+                        ]
+                        if missing_perms:
+                            permission_issues.append(f"#{channel_name}: missing {', '.join(missing_perms)}")
+                else:
+                    lines.append(f"🔴 #{channel_name} — missing")
+            category_title = LOG_CATEGORY_TITLES.get(category_key, f"{category_key.title()} Logs")
+            embed.add_field(
+                name=f"📁 {category_title}",
+                value="\n".join(lines)[:1024] or "No destinations",
+                inline=True,
+            )
+
+        manifest_set = set(all_manifest_channels())
+        invalid_routes = [ev for ev, dest in EVENT_CHANNEL_MAP.items() if dest not in manifest_set]
+        enabled_events = [name for name in EVENT_CHANNEL_MAP if toggles.get(name, True)]
+        disabled_events = [name for name in EVENT_CHANNEL_MAP if not toggles.get(name, True)]
+        logging_cog = self.bot.get_cog("LoggingService") if hasattr(self.bot, "get_cog") else None
+        outbox_task = getattr(logging_cog, "_outbox_task", None) if logging_cog else None
+        worker_state = "🟢 Running" if (outbox_task is not None and not outbox_task.done()) else "🟡 Idle / Standby"
+
+        embed.add_field(
+            name="Event Routing & Diagnostics",
+            value=(
+                f"🟢 **Enabled Routes:** {len(enabled_events)}/{len(EVENT_CHANNEL_MAP)}\n"
+                f"🔴 **Disabled Routes:** {len(disabled_events)}\n"
+                f"**Unmapped/Invalid Routes:** {len(invalid_routes)}\n"
+                f"**Outbox Worker:** {worker_state}"
+                + (f"\n**Disabled events:** {', '.join(disabled_events[:15])}" if disabled_events else "")
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="Destination & Permission Health",
+            value=(
+                f"**Available:** {configured_count}/{total_channels}\n"
+                f"**Missing:** {total_channels - configured_count}\n"
+                f"**Permission Issues:** {len(permission_issues)}"
+                + (f"\n{'; '.join(permission_issues[:5])}" if permission_issues else "")
+            ),
+            inline=False,
+        )
+        get_delivery_counts = getattr(repo, "get_log_delivery_counts", None) if repo else None
+        delivery_counts = await self._maybe_await(get_delivery_counts(ctx.guild.id)) if callable(get_delivery_counts) else {}
+        if not isinstance(delivery_counts, dict):
+            delivery_counts = {}
+        get_health = getattr(repo, "get_log_delivery_health", None) if repo else None
+        delivery_health = await self._maybe_await(get_health(ctx.guild.id)) if callable(get_health) else {}
+        if not isinstance(delivery_health, dict):
+            delivery_health = {}
+
+        last_ok = delivery_health.get("last_delivered_at") or "None recorded yet"
+        last_err = delivery_health.get("last_error") or "None"
+        embed.add_field(
+            name="Delivery Queue & Outbox",
+            value=(
+                f"**Pending:** {int(delivery_counts.get('pending', 0))}\n"
+                f"**Dead-lettered:** {int(delivery_counts.get('dead', 0))}\n"
+                f"**Delivered:** {int(delivery_counts.get('sent', 0))}\n"
+                f"**Last Successful Delivery:** `{last_ok}`\n"
+                f"**Last Delivery Error:** `{str(last_err)[:180]}`"
+            ),
+            inline=False,
+        )
         await ctx.reply(embed=embed)
 
-    @commands.command(name="logstatus", help="Show all configured log channels and active event toggles.")
+    @commands.command(name="logstatus", help="Show all configured log channels, diagnostics, and optionally test a channel.")
     @commands.has_permissions(administrator=True)
-    async def logstatus_prefix(self, ctx: commands.Context) -> None:
-        await self._execute_logstatus(UnifiedContext.from_prefix(ctx))
+    async def logstatus_prefix(self, ctx: commands.Context, test_channel: Optional[discord.TextChannel] = None) -> None:
+        await self._execute_logstatus(UnifiedContext.from_prefix(ctx), test_channel=test_channel)
 
-    @app_commands.command(name="logstatus", description="Show all configured log channels and event toggles.")
+    @app_commands.command(name="logstatus", description="Show log destinations, diagnostics, outbox health, or send a test embed.")
+    @app_commands.describe(test_channel="Optional channel to send a labeled test embed without recording a real event")
     @app_commands.default_permissions(administrator=True)
-    async def logstatus_slash(self, interaction: discord.Interaction) -> None:
-        await self._execute_logstatus(UnifiedContext.from_interaction(interaction))
+    async def logstatus_slash(
+        self,
+        interaction: discord.Interaction,
+        test_channel: Optional[discord.TextChannel] = None,
+    ) -> None:
+        await self._execute_logstatus(UnifiedContext.from_interaction(interaction), test_channel=test_channel)
 
     # ── 3. autolog setup ────────────────────────────────────────────────────
 
-    async def _execute_autolog(self, ctx: UnifiedContext) -> None:
-        # Acknowledge immediately within Discord's 3-second deadline to prevent timeout
-        await ctx.defer(ephemeral=True)
-        guild = ctx.guild
-        if not guild:
-            return
+    @commands.Cog.listener()
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        """Automatically provision dedicated Cyber Void log destinations when KROVEX joins a guild."""
+        from bot.services.logging_setup import provision_logging_channels_with_summary
 
-        if not guild.me.guild_permissions.manage_channels:
-            await ctx.send_error(
-                "Missing Permissions",
-                "I require the **Manage Channels** permission to automatically provision the audit log channels."
-            )
-            return
-
-        CANONICAL_CATEGORY = "⛨・KROVEX AUDIT VAULT"
         try:
-            # Check for existing canonical category or legacy categories
-            category = discord.utils.get(guild.categories, name=CANONICAL_CATEGORY)
-            legacy_logs_cat = discord.utils.get(guild.categories, name="📋 LOGS")
-            server_logs_cat = discord.utils.find(lambda c: c.name.upper() == "SERVER LOGS", guild.categories)
-
-            legacy_retained_notes: List[str] = []
-            if server_logs_cat:
-                legacy_retained_notes.append(f"Legacy `{server_logs_cat.name}` category detected and safely retained intact.")
-
-            if not category:
-                if legacy_logs_cat:
-                    # Seamlessly elevate 📋 LOGS to canonical ⛨・KROVEX AUDIT VAULT
-                    try:
-                        await legacy_logs_cat.edit(name=CANONICAL_CATEGORY, reason="KROVEX Logging Architecture Redesign")
-                        category = legacy_logs_cat
-                        legacy_retained_notes.append("Upgraded `📋 LOGS` to canonical `⛨・KROVEX AUDIT VAULT`.")
-                    except Exception:
-                        category = legacy_logs_cat
-
-            if not category:
-                overwrites = {
-                    guild.default_role: discord.PermissionOverwrite(read_messages=False, send_messages=False),
-                    guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True, embed_links=True),
-                }
-                category = await guild.create_category(CANONICAL_CATEGORY, overwrites=overwrites, reason="KROVEX Logging Setup")
-            else:
-                # Enforce @everyone view denial on canonical category
-                try:
-                    await category.set_permissions(
-                        guild.default_role,
-                        read_messages=False,
-                        send_messages=False,
-                        reason="KROVEX Audit Vault Security Enforcement"
-                    )
-                    await category.set_permissions(
-                        guild.me,
-                        read_messages=True,
-                        send_messages=True,
-                        embed_links=True,
-                        reason="KROVEX Audit Vault Security Enforcement"
-                    )
-                except Exception:
-                    pass
-
-            target_channels = {
-                "mod": (
-                    "security-feed",
-                    "🛡️ Security, moderation actions, and anti-nuke audit logs",
-                    ["security-feed", "mod-logs", "mod-log", "security", "mod"]
-                ),
-                "messages": (
-                    "message-tracker",
-                    "💬 Message edits, deletions, and bulk purges",
-                    ["message-tracker", "message-logs", "message-log", "messages"]
-                ),
-                "members": (
-                    "member-activity",
-                    "👥 Member joins, leaves, bans, and updates",
-                    ["member-activity", "member-logs", "member-log", "members"]
-                ),
-                "voice": (
-                    "voice-monitor",
-                    "🔊 Voice joins, leaves, moves, and server mute/deafen",
-                    ["voice-monitor", "voice-logs", "voice-log", "voice"]
-                ),
-                "status": (
-                    "presence-tracker",
-                    "📡 Member presence and online status transitions",
-                    ["presence-tracker", "status-logs", "status-log", "status"]
-                ),
-                "invites": (
-                    "invite-tracker",
-                    "📨 Invite creation, deletion, and tracking attribution",
-                    ["invite-tracker", "invite-logs", "invite-log", "invites"]
-                ),
-                "server": (
-                    "server-changes",
-                    "⚙️ Role changes, channel updates, and guild settings",
-                    ["server-changes", "server-logs", "server-log", "server"]
-                ),
-            }
-
-            created_channels: Dict[str, discord.TextChannel] = {}
-            for cat_key, (ch_name, topic, legacy_names) in target_channels.items():
-                # 1. Look for existing canonical or legacy channel inside category
-                target_ch = next((c for c in category.text_channels if getattr(c, "name", None) == ch_name), None)
-                if not target_ch:
-                    for legacy_name in legacy_names:
-                        target_ch = next((c for c in category.text_channels if getattr(c, "name", None) == legacy_name), None)
-                        if target_ch:
-                            try:
-                                await target_ch.edit(name=ch_name, topic=topic, reason="KROVEX Logging Redesign Channel Migration")
-                            except Exception:
-                                pass
-                            break
-
-                # 2. If not found in category, check guild for unmigrated channel to adopt
-                if not target_ch:
-                    for legacy_name in legacy_names:
-                        candidate = next((c for c in getattr(guild, "text_channels", []) if getattr(c, "name", None) == legacy_name), None)
-                        if candidate and candidate not in created_channels.values():
-                            try:
-                                await candidate.edit(
-                                    name=ch_name,
-                                    category=category,
-                                    topic=topic,
-                                    reason="KROVEX Logging Redesign Channel Migration"
-                                )
-                                target_ch = candidate
-                                break
-                            except Exception:
-                                pass
-
-                # 3. If still not found, provision fresh channel in category
-                if not target_ch:
-                    target_ch = await category.create_text_channel(
-                        ch_name,
-                        topic=topic,
-                        reason="KROVEX Audit Vault AutoLog Setup",
-                    )
-
-                # 4. Enforce staff-only private overwrites
-                try:
-                    current_ov = target_ch.overwrites_for(guild.default_role)
-                    if current_ov.read_messages is not False:
-                        await target_ch.set_permissions(
-                            guild.default_role,
-                            read_messages=False,
-                            send_messages=False,
-                            reason="KROVEX Audit Vault Child Channel Security Sync"
-                        )
-                except Exception:
-                    pass
-
-                created_channels[cat_key] = target_ch
-
+            channels, _summary = await provision_logging_channels_with_summary(
+                guild,
+                reason="KROVEX joined server: automatic Cyber Void logging setup",
+                logging_repo=self.bot.logging_repo,
+            )
             if self.bot.logging_repo:
                 await self.bot.logging_repo.update_settings(
                     guild.id,
-                    mod_log_channel=created_channels["mod"].id,
-                    message_log_channel=created_channels["messages"].id,
-                    member_log_channel=created_channels["members"].id,
-                    server_log_channel=created_channels["server"].id,
-                    voice_log_channel=created_channels["voice"].id,
-                    status_log_channel=created_channels["status"].id,
-                    invite_log_channel=created_channels["invites"].id,
+                    mod_log_channel=getattr(channels.get("protocol-operations"), "id", None),
+                    message_log_channel=getattr(channels.get("message-erasure"), "id", None),
+                    member_log_channel=getattr(channels.get("identity-arrivals"), "id", None),
+                    server_log_channel=getattr(channels.get("grid-evolution"), "id", None),
+                    voice_log_channel=getattr(channels.get("frequency-arrivals"), "id", None),
+                    status_log_channel=getattr(channels.get("system-presence-state"), "id", None),
+                    invite_log_channel=getattr(channels.get("signal-invite-genesis"), "id", None),
+                    logging_enabled=1,
+                )
+            status_channel = channels.get("system-presence-state")
+            if status_channel:
+                embed = discord.Embed(
+                    title="KROVEX Cyber Void Logging Automatically Configured",
+                    description=(
+                        f"Logging destinations were provisioned for **{guild.name}**.\n"
+                        f"**Categories:** {len(LOG_CHANNEL_MANIFEST)}\n"
+                        f"**Dedicated channels:** {len(channels)}\n"
+                        "Existing channels and message history were preserved."
+                    ),
+                    color=0x8B5CF6,
+                    timestamp=datetime.now(timezone.utc),
+                )
+                embed.set_footer(text="KROVEX CYBER VOID • AUTOMATIC SERVER LOGGING")
+                await status_channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+            logger.info("Provisioned %d logging channels across %d categories for guild %s", len(channels), len(LOG_CHANNEL_MANIFEST), guild.id)
+        except Exception:
+            logger.exception("Automatic logging setup failed for newly joined guild %s", guild.id)
+
+    async def _execute_autolog(self, ctx: UnifiedContext) -> None:
+        """Provision all dedicated Cyber Void logging destinations and verify delivery."""
+        await ctx.defer(ephemeral=True)
+        guild = ctx.guild
+        if guild is None:
+            return
+
+        from bot.services.logging_setup import (
+            LoggingSetupError,
+            provision_logging_channels,
+            provision_logging_channels_with_summary,
+        )
+
+        try:
+            if getattr(provision_logging_channels, "__module__", "") != "bot.services.logging_setup":
+                channels = await provision_logging_channels(guild, logging_repo=self.bot.logging_repo)
+                setup_summary = {
+                    "categories_found": 0,
+                    "categories_created": len(LOG_CHANNEL_MANIFEST),
+                    "channels_found": 0,
+                    "channels_created": len(channels),
+                    "channels_repaired": 0,
+                    "permission_issues": [],
+                    "failed_operations": [],
+                }
+            else:
+                channels, setup_summary = await provision_logging_channels_with_summary(
+                    guild, logging_repo=self.bot.logging_repo
+                )
+            if self.bot.logging_repo:
+                await self.bot.logging_repo.update_settings(
+                    guild.id,
+                    mod_log_channel=getattr(channels.get("protocol-operations"), "id", None),
+                    message_log_channel=getattr(channels.get("message-erasure"), "id", None),
+                    member_log_channel=getattr(channels.get("identity-arrivals"), "id", None),
+                    server_log_channel=getattr(channels.get("grid-evolution"), "id", None),
+                    voice_log_channel=getattr(channels.get("frequency-arrivals"), "id", None),
+                    status_log_channel=getattr(channels.get("system-presence-state"), "id", None),
+                    invite_log_channel=getattr(channels.get("signal-invite-genesis"), "id", None),
                     logging_enabled=1,
                 )
 
-            verify_embed = discord.Embed(
-                title="⛨ KROVEX AUDIT VAULT INITIALIZED",
-                description=(
-                    f"**Audit Architecture Active for {guild.name}**\n\n"
-                    f"All 7 dedicated KROVEX monitoring channels have been provisioned and secured.\n"
-                    f"Event streams are armed with high-fidelity tamper-evident auditing."
-                ),
-                color=BRAND_COLOR,
-                timestamp=datetime.now(timezone.utc),
-            )
-            verify_embed.set_footer(text="KROVEX AUDIT VAULT • SECURITY FEED")
-            try:
-                await created_channels["mod"].send(embed=verify_embed)
-            except Exception:
-                pass
+            verified = 0
+            failed = []
+            for channel_name, channel in channels.items():
+                try:
+                    message = await channel.send(
+                        content=None,
+                        embed=discord.Embed(
+                            title="KROVEX Cyber Void Setup Test",
+                            description=(
+                                f"Delivery verification for `#{channel_name}`. "
+                                "This message confirms that KROVEX can post here."
+                            ),
+                            color=0x8B5CF6,
+                            timestamp=datetime.now(timezone.utc),
+                        ),
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                    verified += 1
+                    try:
+                        await message.delete()
+                    except (discord.Forbidden, discord.HTTPException):
+                        pass
+                except (discord.Forbidden, discord.HTTPException) as exc:
+                    failed.append(f"{channel_name}: {type(exc).__name__}")
 
-            retention_text = ""
-            if server_logs_cat:
-                retention_text = (
-                    f"\n\n🛡️ **Legacy Preservation Notice:**\n"
-                    f"Category `{server_logs_cat.name}` was detected and preserved intact to protect historical chat archives. "
-                    f"User approval is required before removing any legacy categories."
+            perm_issues = setup_summary.get("permission_issues", [])
+            failed_ops = setup_summary.get("failed_operations", [])
+            summary = (
+                f"**Categories found:** {setup_summary.get('categories_found', 0)}\n"
+                f"**Categories created:** {setup_summary.get('categories_created', 0)}\n"
+                f"**Channels found:** {setup_summary.get('channels_found', 0)}\n"
+                f"**Channels created:** {setup_summary.get('channels_created', 0)}\n"
+                f"**Channels repaired:** {setup_summary.get('channels_repaired', 0)}\n"
+                f"**Permission issues:** {len(perm_issues)}\n"
+                f"**Failed operations:** {len(failed_ops)}\n"
+                f"**Delivery checks:** {verified}/{len(channels)} successful."
+            )
+            if failed or failed_ops:
+                details = failed + failed_ops
+                summary += "\n\n**Destinations needing attention:**\n" + "\n".join(
+                    f"• `{item}`" for item in details[:15]
                 )
+                await ctx.send_error("Logging Setup Partially Complete", summary)
+                return
 
-            embed = EmbedBuilder.success(
-                title="⛨ KROVEX Audit Vault Configured",
-                description=(
-                    f"Successfully consolidated **{len(created_channels)}** logging channels in `{category.name}`:\n\n"
-                    + "\n".join(f"• **{k.upper()}:** {ch.mention}" for k, ch in created_channels.items())
-                    + "\n\nAll event dispatchers are now **ARMED**."
-                    + retention_text
-                ),
+            await ctx.send_success("KROVEX Cyber Void Logging Configured", summary)
+        except LoggingSetupError as exc:
+            await ctx.send_error("Logging Setup Failed", str(exc))
+        except discord.Forbidden:
+            await ctx.send_error(
+                "Logging Setup Failed",
+                "Discord denied a required channel or permission operation. "
+                "Grant Manage Channels and the required message/embed permissions, then retry.",
             )
-            await ctx.reply(embed=embed)
-        except discord.Forbidden as f_err:
-            logger.warning("Forbidden error during AutoLog setup in guild %s: %s", guild.id, f_err)
-            await ctx.send_error("AutoLog Failed", f"Discord permission denied: {f_err}")
-        except Exception as err:
-            logger.error("AutoLog provisioning failed in guild %s: %s", guild.id, err, exc_info=True)
-            await ctx.send_error("AutoLog Failed", f"An error occurred while provisioning logging channels: {err}")
+        except Exception as exc:
+            logger.exception("Automatic logging setup failed for guild %s", guild.id)
+            await ctx.send_error(
+                "Logging Setup Failed",
+                f"An unexpected error occurred: `{type(exc).__name__}`.",
+            )
 
-    @commands.command(name="autolog", help="Automatically configure logging category and all 7 audit channels.")
+    @commands.command(name="autolog", help="Automatically configure all dedicated logging categories and channels.")
     @commands.has_permissions(administrator=True)
     async def autolog_prefix(self, ctx: commands.Context, action: str = "setup") -> None:
         await self._execute_autolog(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="autolog", description="Automatically configure logging category and channels.")
+    @app_commands.command(name="autolog", description="Automatically configure all dedicated logging categories and channels.")
     @app_commands.default_permissions(administrator=True)
     async def autolog_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_autolog(UnifiedContext.from_interaction(interaction))

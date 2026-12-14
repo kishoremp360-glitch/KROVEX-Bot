@@ -1370,6 +1370,131 @@ class LoggingRepository:
             row = await self.db.fetchone("SELECT * FROM logging_settings WHERE guild_id = ?", (guild_id,))
         return dict(row) if row else {}
 
+    async def set_channel_destinations(
+        self,
+        guild_id: int,
+        destinations: Dict[str, Tuple[int, Optional[int]]],
+    ) -> None:
+        """Persist channel and parent-category IDs by stable manifest key."""
+        for channel_key, (channel_id, category_id) in destinations.items():
+            await self.db.execute(
+                """INSERT INTO logging_channel_destinations
+                       (guild_id, channel_key, channel_id, category_id, updated_at)
+                   VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                   ON CONFLICT(guild_id, channel_key) DO UPDATE SET
+                       channel_id = excluded.channel_id,
+                       category_id = excluded.category_id,
+                       updated_at = CURRENT_TIMESTAMP""",
+                (guild_id, channel_key, channel_id, category_id),
+            )
+
+    async def get_channel_destinations(
+        self,
+        guild_id: int,
+    ) -> Dict[str, Dict[str, Optional[int]]]:
+        """Return stable manifest keys mapped to saved channel/category IDs."""
+        rows = await self.db.fetchall(
+            """SELECT channel_key, channel_id, category_id
+               FROM logging_channel_destinations WHERE guild_id = ?""",
+            (guild_id,),
+        )
+        return {
+            row["channel_key"]: {
+                "channel_id": row["channel_id"],
+                "category_id": row["category_id"],
+            }
+            for row in rows
+        }
+    async def enqueue_log_delivery(
+        self,
+        guild_id: int,
+        event_name: str,
+        channel_id: Optional[int],
+        embed_json: str,
+    ) -> int:
+        """Persist a Discord audit card before attempting network delivery."""
+        cursor = await self.db.execute(
+            """INSERT INTO logging_delivery_outbox
+                   (guild_id, event_name, channel_id, embed_json, next_attempt_at)
+               VALUES (?, ?, ?, ?, CAST(strftime('%s', 'now') AS INTEGER))""",
+            (guild_id, event_name, channel_id, embed_json),
+        )
+        return int(cursor.lastrowid)
+
+    async def get_due_log_deliveries(self, limit: int = 25) -> List[Dict[str, Any]]:
+        """Return pending outbox rows whose retry time has arrived."""
+        return await self.db.fetchall(
+            """SELECT * FROM logging_delivery_outbox
+               WHERE status = 'pending'
+                 AND next_attempt_at <= CAST(strftime('%s', 'now') AS INTEGER)
+               ORDER BY id ASC LIMIT ?""",
+            (max(1, min(int(limit), 100)),),
+        )
+
+    async def mark_log_delivery_sent(self, delivery_id: int) -> None:
+        await self.db.execute(
+            """UPDATE logging_delivery_outbox
+               SET status = 'sent', delivered_at = CURRENT_TIMESTAMP, last_error = NULL
+               WHERE id = ? AND status = 'pending'""",
+            (delivery_id,),
+        )
+
+    async def retry_log_delivery(
+        self,
+        delivery_id: int,
+        attempts: int,
+        error: str,
+        delay_seconds: int,
+        max_attempts: int = 10,
+    ) -> None:
+        """Schedule a retry, or dead-letter the row after the retry budget."""
+        next_attempts = int(attempts) + 1
+        status = "dead" if next_attempts >= max_attempts else "pending"
+        await self.db.execute(
+            """UPDATE logging_delivery_outbox
+               SET attempts = ?, status = ?,
+                   next_attempt_at = CAST(strftime('%s', 'now') AS INTEGER) + ?,
+                   last_error = ?
+               WHERE id = ? AND status = 'pending'""",
+            (next_attempts, status, max(1, int(delay_seconds)), str(error)[:1000], delivery_id),
+        )
+
+    async def get_log_delivery_counts(self, guild_id: Optional[int] = None) -> Dict[str, int]:
+        """Expose pending/dead/sent counts for diagnostics without payload contents."""
+        if guild_id is None:
+            rows = await self.db.fetchall(
+                "SELECT status, COUNT(*) AS total FROM logging_delivery_outbox GROUP BY status"
+            )
+        else:
+            rows = await self.db.fetchall(
+                "SELECT status, COUNT(*) AS total FROM logging_delivery_outbox WHERE guild_id = ? GROUP BY status",
+                (guild_id,),
+            )
+        return {str(row["status"]): int(row["total"]) for row in rows}
+
+    async def get_log_delivery_health(self, guild_id: int) -> Dict[str, Optional[str]]:
+        """Return last successful delivery timestamp and last delivery error for diagnostics."""
+        last_sent_row = await self.db.fetchone(
+            """SELECT delivered_at FROM logging_delivery_outbox
+               WHERE guild_id = ? AND status = 'sent' AND delivered_at IS NOT NULL
+               ORDER BY id DESC LIMIT 1""",
+            (guild_id,),
+        )
+        last_err_row = await self.db.fetchone(
+            """SELECT event_name, last_error FROM logging_delivery_outbox
+               WHERE guild_id = ? AND last_error IS NOT NULL AND last_error != ''
+               ORDER BY id DESC LIMIT 1""",
+            (guild_id,),
+        )
+        return {
+            "last_delivered_at": str(last_sent_row["delivered_at"]) if last_sent_row else None,
+            "last_error": (
+                f"{last_err_row['event_name']}: {last_err_row['last_error']}"
+                if last_err_row
+                else None
+            ),
+        }
+
     async def update_settings(self, guild_id: int, **kwargs: Any) -> None:
         if not kwargs:
             return

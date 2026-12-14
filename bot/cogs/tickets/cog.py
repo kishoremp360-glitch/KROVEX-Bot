@@ -164,6 +164,7 @@ class TicketsCog(commands.GroupCog, group_name="ticket"):
                 topic=f"Support ticket for {user.name} ({user.id})",
             )
             await self.bot.ticket_repo.create_ticket(guild.id, ch.id, user.id, cat_id)
+            self.bot.dispatch("krovex_audit_event", guild, "ticket", "Support Ticket Created", f"Ticket channel: {ch.name}\nCreator ID: {user.id}", user.id, user.id, 0x22D3EE)
 
             embed = EmbedBuilder.base(
                 title=f"{KrovexEmoji.TICKET} Support Ticket #{ticket_counter:04d}",
@@ -197,6 +198,7 @@ class TicketsCog(commands.GroupCog, group_name="ticket"):
             return
 
         await self.bot.ticket_repo.reopen_ticket(ctx.channel.id)
+        self.bot.dispatch("krovex_audit_event", ctx.guild, "ticket", "Support Ticket Reopened", f"Channel: {ctx.channel.name}\nActor ID: {ctx.author.id}", ctx.author.id, ticket.get("creator_id"), 0x22C55E)
         await ctx.send_success("Ticket Reopened", "This ticket is now active again.")
 
     async def _execute_claim(self, ctx: UnifiedContext) -> None:
@@ -211,6 +213,7 @@ class TicketsCog(commands.GroupCog, group_name="ticket"):
             return
 
         await self.bot.ticket_repo.claim_ticket(ctx.channel.id, ctx.author.id)
+        self.bot.dispatch("krovex_audit_event", ctx.guild, "ticket", "Support Ticket Claimed", f"Channel: {ctx.channel.name}\nStaff ID: {ctx.author.id}", ctx.author.id, ticket.get("creator_id"), 0x22C55E)
         await ctx.send_success("Ticket Claimed", f"Ticket is now claimed by {ctx.author.mention}.")
 
     async def _execute_unclaim(self, ctx: UnifiedContext) -> None:

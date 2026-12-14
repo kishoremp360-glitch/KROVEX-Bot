@@ -9,7 +9,7 @@ Verifies:
 
 import hashlib
 import pytest
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 from pathlib import Path
 from cryptography.fernet import Fernet
 
@@ -44,12 +44,19 @@ def test_vault_owner_authorization():
     assert cog._is_owner(123456789012345678) is False
     assert cog._is_owner(999999999999999999) is False
 
-def test_vault_aes_encryption_and_checksum_integrity():
+def test_vault_aes_encryption_and_checksum_integrity(tmp_path: Path, monkeypatch):
+    # Keep this crypto test isolated from machine-specific keys and require
+    # an explicit test key; production must continue to fail closed if absent.
+    monkeypatch.setattr("bot.cogs.vault.cog.KEY_FILE", tmp_path / ".vault_key")
+    monkeypatch.delenv("VAULT_ENCRYPTION_KEY", raising=False)
+
     bot = MagicMock()
     bot.config = MagicMock()
     bot.config.owner_ids = [1457380609641938981]
+    bot.config.vault_encryption_key = Fernet.generate_key().decode("utf-8")
 
     cog = VaultCog(bot)
+    assert cog._fernet is not None
 
     sample_db_payload = b"SQLite format 3\x00SAMPLE_KROVEX_DB_PAYLOAD_FOR_TESTING"
     raw_sha = hashlib.sha256(sample_db_payload).hexdigest()
@@ -117,3 +124,30 @@ def test_is_database_non_empty_and_startup_backup_guard(tmp_path, monkeypatch):
             await mgr.close()
 
     asyncio.run(_run())
+
+
+@pytest.mark.asyncio
+async def test_scheduled_backup_handler_emits_backup_and_vault_audit_events(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.setattr("bot.cogs.vault.cog.KEY_FILE", Path(tmp_path) / "missing-vault.key")
+    bot = MagicMock()
+    bot.config = MagicMock()
+    bot.config.owner_ids = [12345]
+    bot.config.vault_encryption_key = Fernet.generate_key().decode("utf-8")
+    bot.db_manager = None
+    bot.guilds = [MagicMock(id=777)]
+    bot.user = MagicMock(id=999)
+
+    cog = VaultCog(bot)
+    cog.upload_encrypted_backup = AsyncMock(
+        return_value=(True, "Backup successfully encrypted and committed.", "KVLT-TEST")
+    )
+
+    await cog._handle_db_backup(Path(tmp_path) / "backup.sqlite", "automatic")
+
+    cog.upload_encrypted_backup.assert_awaited_once()
+    assert bot.dispatch.call_count == 2
+    assert bot.dispatch.call_args_list[0].args[2] == "backup"
+    assert bot.dispatch.call_args_list[1].args[2] == "vault"
+    assert "KVLT-TEST" in bot.dispatch.call_args_list[1].args[4]

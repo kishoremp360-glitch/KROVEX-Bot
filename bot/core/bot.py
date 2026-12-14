@@ -534,6 +534,22 @@ class DeathBot(commands.AutoShardedBot):
         """Gracefully release network, database, and process resources upon shutdown."""
         logger.info("Shutting down Death Bot...")
 
+        logging_cog = self.get_cog("LoggingService")
+        if logging_cog is not None and hasattr(logging_cog, "on_krovex_audit_event"):
+            for guild in self.guilds:
+                try:
+                    await logging_cog.on_krovex_audit_event(
+                        guild,
+                        "bot_shutdown",
+                        "KROVEX Shutting Down",
+                        "KROVEX is performing a graceful shutdown.",
+                        None,
+                        None,
+                        0xF59E0B,
+                    )
+                except Exception:
+                    logger.warning("Could not deliver shutdown audit event for guild %s", guild.id)
+
         # Flush a final encrypted Vault backup before closing HTTP/DB (important for ephemeral hosts like Render)
         if getattr(self, "db_manager", None) and (
             getattr(self.db_manager, "_connection", None) or getattr(self.db_manager, "conn", None)
@@ -549,11 +565,24 @@ class DeathBot(commands.AutoShardedBot):
                             logger.info("Skipping pre-shutdown Vault backup: database has no persisted user/guild data.")
                             return
                         backup_path = await self.db_manager.create_backup()
-                        await vault_cog.upload_encrypted_backup(
+                        success, message, backup_id = await vault_cog.upload_encrypted_backup(
                             source_path=backup_path,
                             backup_type="pre-update",
                             actor_id=self.user.id if self.user else 0,
                         )
+                        for guild in self.guilds:
+                            self.dispatch(
+                                "krovex_audit_event", guild, "backup",
+                                "Pre-shutdown Backup Created",
+                                f"Backup: {backup_path.name}\nType: pre-update",
+                                None, None, 0x22D3EE,
+                            )
+                            self.dispatch(
+                                "krovex_audit_event", guild, "vault",
+                                "Pre-shutdown Vault Upload Complete" if success else "Pre-shutdown Vault Upload Failed",
+                                f"Backup ID: {backup_id or 'Unavailable'}\n{message}"[:3500],
+                                None, None, 0x22C55E if success else 0xEF4444,
+                            )
 
                     await asyncio.wait_for(_flush_shutdown_backup(), timeout=8.0)
                 except asyncio.TimeoutError:
