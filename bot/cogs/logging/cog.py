@@ -133,6 +133,17 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
                   f"**Missing:** {sum(len(v) for v in LOG_CHANNEL_MANIFEST.values()) - configured_count}",
             inline=False,
         )
+        get_delivery_counts = getattr(repo, "get_log_delivery_counts", None) if repo else None
+        delivery_counts = await get_delivery_counts(ctx.guild.id) if callable(get_delivery_counts) else {}
+        embed.add_field(
+            name="Delivery Queue",
+            value=(
+                f"**Pending:** {int(delivery_counts.get('pending', 0))}\n"
+                f"**Dead-lettered:** {int(delivery_counts.get('dead', 0))}\n"
+                f"**Delivered:** {int(delivery_counts.get('sent', 0))}"
+            ),
+            inline=False,
+        )
         await ctx.reply(embed=embed)
 
     @commands.command(name="logstatus", help="Show all configured log channels and active event toggles.")
