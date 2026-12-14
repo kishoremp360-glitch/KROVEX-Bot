@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import re
 import time
 from datetime import datetime, timezone
@@ -171,6 +172,8 @@ class LoggingService(commands.Cog):
         self._invite_cache: Dict[int, Dict[str, int]] = {}  # guild_id -> {invite_code: uses}
         self._recent_events: Dict[str, float] = {}  # event_dedup_key -> timestamp
         self._startup_logged = False
+        self._outbox_task: Optional[asyncio.Task] = None
+        self._outbox_lock = asyncio.Lock()
 
     def _is_duplicate_event(self, key: str, window: float = 3.0) -> bool:
         """Check and record event key in sliding deduplication window to suppress spam."""
@@ -354,14 +357,29 @@ class LoggingService(commands.Cog):
 
         ch = await self._get_channel(guild, category, event_name)
         delivery_error = None
+        repo = getattr(self.bot, "logging_repo", None)
+        enqueue = getattr(repo, "enqueue_log_delivery", None) if repo else None
+        delivery_id = None
+
+        # Persist the exact audit card before network I/O so failures survive restarts.
+        if callable(enqueue):
+            try:
+                delivery_id = await enqueue(
+                    guild.id,
+                    event_name,
+                    getattr(ch, "id", None),
+                    json.dumps(embed.to_dict(), separators=(",", ":")),
+                )
+            except Exception:
+                logger.exception("Could not persist audit delivery guild=%s event=%s", guild.id, event_name)
+
         if ch:
             for attempt in range(3):
                 try:
-                    await ch.send(
-                        embed=embed,
-                        allowed_mentions=discord.AllowedMentions.none(),
-                    )
+                    await ch.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
                     delivery_error = None
+                    if delivery_id is not None and hasattr(repo, "mark_log_delivery_sent"):
+                        await repo.mark_log_delivery_sent(delivery_id)
                     break
                 except discord.Forbidden as exc:
                     delivery_error = f"Forbidden: {exc}"
@@ -376,17 +394,23 @@ class LoggingService(commands.Cog):
         else:
             delivery_error = "No configured destination channel was found"
 
+        if delivery_error and delivery_id is not None and hasattr(repo, "retry_log_delivery"):
+            try:
+                await repo.retry_log_delivery(delivery_id, 0, delivery_error, 5)
+            except Exception:
+                logger.exception("Could not schedule audit delivery retry id=%s", delivery_id)
+
         if delivery_error:
             logger.warning(
-                "Log delivery failed guild=%s event=%s channel=%s error=%s",
+                "Log delivery queued/retry scheduled guild=%s event=%s channel=%s error=%s",
                 guild.id, event_name, getattr(ch, "id", None), delivery_error,
             )
 
-        if hasattr(self.bot, "logging_repo") and self.bot.logging_repo:
+        if repo:
             audit_details = details
             if delivery_error:
-                audit_details = f"{details} [delivery_failed: {delivery_error[:300]}]"
-            await self.bot.logging_repo.log_event(guild.id, event_name, audit_details, actor_id, target_id)
+                audit_details = f"{details} [delivery_queued: {delivery_error[:300]}]"
+            await repo.log_event(guild.id, event_name, audit_details, actor_id, target_id)
 
     async def _cache_guild_invites(self, guild: discord.Guild) -> None:
         """Cache guild invites for invite tracking."""
@@ -1030,7 +1054,11 @@ class LoggingService(commands.Cog):
 
     @commands.Cog.listener()
     async def on_ready(self) -> None:
-        """Write one startup event per process, after guild cache is available."""
+        """Start durable delivery recovery and write one startup event per process."""
+        if self._outbox_task is None or self._outbox_task.done():
+            self._outbox_task = asyncio.create_task(
+                self._log_outbox_loop(), name="krovex-log-outbox"
+            )
         if self._startup_logged:
             return
         self._startup_logged = True
@@ -1053,6 +1081,73 @@ class LoggingService(commands.Cog):
                 None,
                 0x22C55E,
             )
+
+    async def _log_outbox_loop(self) -> None:
+        """Retry persisted audit cards until delivered or dead-lettered."""
+        await self.bot.wait_until_ready()
+        while not self.bot.is_closed():
+            try:
+                await self._drain_log_outbox()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Unexpected error while draining KROVEX audit outbox")
+            await asyncio.sleep(5)
+
+    async def _drain_log_outbox(self, limit: int = 25) -> None:
+        repo = getattr(self.bot, "logging_repo", None)
+        fetch_due = getattr(repo, "get_due_log_deliveries", None) if repo else None
+        if not callable(fetch_due):
+            return
+        async with self._outbox_lock:
+            rows = await fetch_due(limit)
+            for row in rows:
+                delivery_id = int(row["id"])
+                guild_id = int(row["guild_id"])
+                event_name = str(row["event_name"])
+                attempts = int(row.get("attempts", 0))
+                try:
+                    guild = self.bot.get_guild(guild_id)
+                    if guild is None:
+                        raise RuntimeError("Guild is not currently available in cache")
+                    channel = guild.get_channel(int(row["channel_id"])) if row.get("channel_id") else None
+                    if not isinstance(channel, discord.TextChannel):
+                        channel_name = EVENT_CHANNEL_MAP.get(event_name)
+                        category = next(
+                            (key for key, names in LOG_CHANNEL_MANIFEST.items() if channel_name in names),
+                            "system",
+                        )
+                        channel = await self._get_channel(guild, category, event_name)
+                    if not isinstance(channel, discord.TextChannel):
+                        raise RuntimeError("Log destination channel is unavailable")
+                    embed = discord.Embed.from_dict(json.loads(row["embed_json"]))
+                    await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                    await repo.mark_log_delivery_sent(delivery_id)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    delay = min(900, 5 * (2 ** min(attempts, 7)))
+                    try:
+                        await repo.retry_log_delivery(
+                            delivery_id, attempts, f"{type(exc).__name__}: {exc}", delay
+                        )
+                    except Exception:
+                        logger.exception("Could not update failed audit outbox row id=%s", delivery_id)
+                    logger.warning(
+                        "Audit outbox delivery deferred id=%s guild=%s event=%s retry_in=%ss error=%s",
+                        delivery_id, guild_id, event_name, delay, exc,
+                    )
+
+    async def cog_unload(self) -> None:
+        """Stop the retry worker cleanly during extension unload."""
+        task = self._outbox_task
+        self._outbox_task = None
+        if task and not task.done():
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
     @commands.Cog.listener()
     async def on_krovex_audit_event(
