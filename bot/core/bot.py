@@ -413,50 +413,6 @@ class DeathBot(commands.AutoShardedBot):
             self.db_manager = SQLiteDatabaseManager()
             await self.db_manager.connect()
 
-            async def _audit_backup_created(backup_path, backup_type: str) -> None:
-                """Mirror scheduled SQLite backup and Vault outcomes into guild audit channels."""
-                logging_cog = self.get_cog("LoggingService")
-                vault_cog = next(
-                    (cog for cog in self.cogs.values() if hasattr(cog, "upload_encrypted_backup")),
-                    None,
-                )
-                backup_description = (
-                    f"SQLite backup created: {backup_path.name}\n"
-                    f"Backup type: {backup_type}"
-                )
-                for guild in self.guilds:
-                    self.dispatch(
-                        "krovex_audit_event", guild, "backup",
-                        "SQLite Backup Created", backup_description,
-                        None, None, 0x22D3EE,
-                    )
-                if vault_cog is None:
-                    return
-                try:
-                    await vault_cog.upload_encrypted_backup(
-                        source_path=backup_path,
-                        backup_type=backup_type,
-                        actor_id=self.user.id if self.user else 0,
-                    )
-                    for guild in self.guilds:
-                        self.dispatch(
-                            "krovex_audit_event", guild, "vault",
-                            "Vault Backup Uploaded",
-                            f"Encrypted backup uploaded successfully ({backup_path.name}).",
-                            None, None, 0x22C55E,
-                        )
-                except Exception as backup_error:
-                    logger.exception("Scheduled encrypted Vault upload failed")
-                    for guild in self.guilds:
-                        self.dispatch(
-                            "krovex_audit_event", guild, "vault",
-                            "Vault Backup Upload Failed",
-                            f"Encrypted backup upload failed: {type(backup_error).__name__}.",
-                            None, None, 0xEF4444,
-                        )
-
-            self.db_manager.on_backup_created = _audit_backup_created
-
             # Initialize repositories with central SQLite database manager
             self.guild_repo = GuildRepository(self.db_manager)
             self.user_repo = UserRepository(self.db_manager)
