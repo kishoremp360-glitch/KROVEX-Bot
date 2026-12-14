@@ -10,6 +10,7 @@ from discord.ext import commands
 
 from bot.core.context import UnifiedContext
 from bot.services.community_platform import CommunityPlatformService
+from bot.services.entertainment_platform import ALLOWED_WATCHLIST_STATUSES, EntertainmentService
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
@@ -509,6 +510,67 @@ class Social(commands.GroupCog, group_name="social"):
             await ctx.send_success("Vote Recorded", msg)
         else:
             await ctx.send_error("Vote Failed", msg)
+
+    @app_commands.command(name="watchlist", description="Manage your personal anime watchlist")
+    @app_commands.describe(
+        action="add, list, or remove",
+        title="Anime title (for add/remove)",
+        status="Watch status (for add)",
+        rating="Optional rating 1-10 (for add)",
+    )
+    @app_commands.choices(
+        action=[
+            app_commands.Choice(name="list", value="list"),
+            app_commands.Choice(name="add", value="add"),
+            app_commands.Choice(name="remove", value="remove"),
+        ],
+        status=[app_commands.Choice(name=s, value=s) for s in ALLOWED_WATCHLIST_STATUSES],
+    )
+    async def watchlist_slash(
+        self,
+        interaction: discord.Interaction,
+        action: str = "list",
+        title: Optional[str] = None,
+        status: str = "plan_to_watch",
+        rating: Optional[int] = None,
+    ) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild:
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        svc = EntertainmentService(db)
+        if action == "add":
+            if not title:
+                await ctx.send_error("Missing Title", "Provide an anime `title`.")
+                return
+            await svc.add_to_watchlist(ctx.guild.id, ctx.author.id, title, status=status, rating=rating)
+            await ctx.send_success("Watchlist Updated", f"Saved **{title[:80]}** as `{status}`.")
+            return
+        if action == "remove":
+            if not title or not await svc.remove_from_watchlist(ctx.guild.id, ctx.author.id, title):
+                await ctx.send_error("Not Found", "Provide a title currently in your watchlist.")
+                return
+            await ctx.send_success("Removed", f"Removed **{title[:80]}** from your watchlist.")
+            return
+        items = await svc.list_watchlist(ctx.guild.id, ctx.author.id)
+        desc = "\n".join(
+            f"• **{it['title']}** (`{it['status']}`" + (f" • ⭐ {it['rating']}/10)" if it.get("rating") else ")")
+            for it in items
+        ) or "Your watchlist is empty. Use `/social watchlist add`!"
+        await ctx.reply(embed=EmbedBuilder.base(title=f"🍿 Anime Watchlist • {ctx.author.display_name}", description=desc, color=0x8B5CF6))
+
+    @app_commands.command(name="animerec", description="Get curated anime recommendations by genre")
+    @app_commands.describe(genre="Optional genre (action, sci-fi, fantasy, slice-of-life, mystery)")
+    async def animerec_slash(self, interaction: discord.Interaction, genre: Optional[str] = None) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        recs = EntertainmentService.recommend_anime(genre)
+        lines = [f"• **{r['title']}** (`{r['genre']}`) — {r['note']}" for r in recs]
+        await ctx.reply(embed=EmbedBuilder.base(title="🎬 Anime Recommendations", description="\n".join(lines), color=0x22D3EE))
 
     # ── Prefix Commands ──────────────────────────────────────────────────────
 

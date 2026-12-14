@@ -21,6 +21,7 @@ from bot.cogs.minigames.views import (
     TriviaView,
 )
 from bot.core.context import UnifiedContext
+from bot.services.entertainment_platform import EntertainmentService
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
@@ -628,6 +629,91 @@ class MinigamesCog(commands.GroupCog, group_name="game"):
             await fun_cog._execute_roll(UnifiedContext.from_interaction(interaction), dice)
         else:
             await interaction.response.send_message("Roll subsystem offline.", ephemeral=True)
+
+    @app_commands.command(name="tournament", description="Create or view trivia tournaments.")
+    @app_commands.describe(
+        action="create, score, standings, or close",
+        title="Tournament title (for create)",
+        tournament_id="Tournament ID (for score/standings/close)",
+        member="Winner to award points (for score)",
+        points="Points to award (for score, default 10)",
+    )
+    @app_commands.choices(
+        action=[
+            app_commands.Choice(name="create", value="create"),
+            app_commands.Choice(name="score", value="score"),
+            app_commands.Choice(name="standings", value="standings"),
+            app_commands.Choice(name="close", value="close"),
+        ]
+    )
+    async def slash_tournament(
+        self,
+        interaction: discord.Interaction,
+        action: str = "standings",
+        title: Optional[str] = None,
+        tournament_id: Optional[int] = None,
+        member: Optional[discord.Member] = None,
+        points: int = 10,
+    ) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=False)
+        if not ctx.guild:
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        svc = EntertainmentService(db)
+        if action in ("create", "score", "close"):
+            if not isinstance(ctx.author, discord.Member) or not (
+                ctx.author.guild_permissions.manage_messages or ctx.author.guild_permissions.administrator
+            ):
+                await ctx.send_error("Permission Denied", "Moderator permissions are required to manage tournaments.")
+                return
+
+        if action == "create":
+            if not title:
+                await ctx.send_error("Missing Title", "Provide a `title` for the tournament.")
+                return
+            tid = await svc.create_tournament(ctx.guild.id, ctx.author.id, title)
+            await ctx.send_success("Tournament Created", f"Started **{title}** (`#{tid}`).")
+            return
+
+        if not tournament_id:
+            await ctx.send_error("Missing ID", "Provide `tournament_id`.")
+            return
+
+        if action == "score":
+            target = member or ctx.author
+            ok = await svc.record_tournament_score(ctx.guild.id, tournament_id, target.id, points_delta=max(1, min(points, 100)))
+            if not ok:
+                await ctx.send_error("Score Failed", "Tournament not found or already closed.")
+                return
+            await ctx.send_success("Points Recorded", f"Awarded `+{max(1, min(points, 100))}` pts to {target.mention} in `#{tournament_id}`.")
+            return
+
+        if action == "close":
+            if not await svc.close_tournament(ctx.guild.id, tournament_id):
+                await ctx.send_error("Close Failed", "Tournament not found or already closed.")
+                return
+            await ctx.send_success("Tournament Closed", f"Closed tournament `#{tournament_id}`.")
+            return
+
+        data = await svc.get_tournament_standings(ctx.guild.id, tournament_id)
+        if not data:
+            await ctx.send_error("Not Found", f"Tournament `#{tournament_id}` was not found.")
+            return
+        lines = [
+            f"`#{i}.` <@{s['user_id']}> — **{s['points']} pts** ({s['correct_answers']} correct)"
+            for i, s in enumerate(data["standings"], start=1)
+        ] or ["No scores recorded yet."]
+        await ctx.reply(
+            embed=EmbedBuilder.base(
+                title=f"🏆 {data['title']} (#{data['id']} • {data['status'].upper()})",
+                description="\n".join(lines),
+                color=0x8B5CF6,
+            )
+        )
 
     # =========================================================
     # PREFIX COMMANDS (16 commands)

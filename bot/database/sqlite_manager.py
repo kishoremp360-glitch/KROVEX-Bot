@@ -1027,6 +1027,37 @@ CREATE TABLE IF NOT EXISTS community_polls (
 );
 
 -- ========================================================
+-- KROVEX GAMING & ENTERTAINMENT (Phase 8)
+-- ========================================================
+CREATE TABLE IF NOT EXISTS trivia_tournaments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    status TEXT NOT NULL DEFAULT 'open',
+    created_by INTEGER NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS trivia_tournament_scores (
+    tournament_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    points INTEGER NOT NULL DEFAULT 0,
+    correct_answers INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (tournament_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS anime_watchlist (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'plan_to_watch',
+    rating INTEGER,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, user_id, title)
+);
+
+-- ========================================================
 -- KROVEX ULTIMATE VOICE CONTROL CENTRE
 -- ========================================================
 CREATE TABLE IF NOT EXISTS vc_action_logs (
