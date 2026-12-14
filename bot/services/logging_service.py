@@ -174,6 +174,7 @@ class LoggingService(commands.Cog):
         self._startup_logged = False
         self._outbox_task: Optional[asyncio.Task] = None
         self._outbox_lock = asyncio.Lock()
+        self._last_performance_emit = 0.0
 
     def _is_duplicate_event(self, key: str, window: float = 3.0) -> bool:
         """Check and record event key in sliding deduplication window to suppress spam."""
@@ -1088,6 +1089,22 @@ class LoggingService(commands.Cog):
         while not self.bot.is_closed():
             try:
                 await self._drain_log_outbox()
+                now = time.monotonic()
+                if now - self._last_performance_emit >= 900:
+                    self._last_performance_emit = now
+                    latency_ms = max(0, int(float(getattr(self.bot, "latency", 0.0) or 0.0) * 1000))
+                    uptime = int(getattr(self.bot, "uptime_seconds", 0) or 0)
+                    snapshot = (
+                        f"Gateway latency: {latency_ms} ms\n"
+                        f"Connected servers: {len(getattr(self.bot, 'guilds', []))}\n"
+                        f"Cached users: {len(getattr(self.bot, 'users', []))}\n"
+                        f"Process uptime: {uptime} seconds"
+                    )
+                    for guild in getattr(self.bot, "guilds", []):
+                        await self.on_krovex_audit_event(
+                            guild, "performance", "KROVEX Runtime Snapshot",
+                            snapshot, None, None, 0x22D3EE,
+                        )
             except asyncio.CancelledError:
                 raise
             except Exception:
