@@ -1125,6 +1125,40 @@ CREATE TABLE IF NOT EXISTS modmail_messages (
 CREATE INDEX IF NOT EXISTS idx_modmail_messages_thread ON modmail_messages(thread_id);
 
 -- ========================================================
+-- KROVEX WORKFLOW & AUTOMATION ENGINE (Phase 4)
+-- ========================================================
+CREATE TABLE IF NOT EXISTS workflow_definitions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    trigger_event TEXT NOT NULL,
+    conditions_json TEXT NOT NULL DEFAULT '[]',
+    actions_json TEXT NOT NULL DEFAULT '[]',
+    enabled BOOLEAN NOT NULL DEFAULT 1,
+    cooldown_seconds INTEGER NOT NULL DEFAULT 5,
+    created_by INTEGER,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(guild_id, name)
+);
+CREATE INDEX IF NOT EXISTS idx_workflow_defs_guild_trigger ON workflow_definitions(guild_id, enabled, trigger_event);
+
+CREATE TABLE IF NOT EXISTS workflow_executions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    workflow_id INTEGER NOT NULL,
+    trigger_event TEXT NOT NULL,
+    idempotency_key TEXT,
+    status TEXT NOT NULL,
+    depth INTEGER NOT NULL DEFAULT 0,
+    result_summary TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_workflow_exec_guild ON workflow_executions(guild_id, workflow_id);
+CREATE INDEX IF NOT EXISTS idx_workflow_exec_idem ON workflow_executions(guild_id, workflow_id, idempotency_key);
+
+-- ========================================================
 -- KROVEX SOCIAL, REPUTATION & MARRIAGES SUBSYSTEM
 -- ========================================================
 CREATE TABLE IF NOT EXISTS reputation_logs (

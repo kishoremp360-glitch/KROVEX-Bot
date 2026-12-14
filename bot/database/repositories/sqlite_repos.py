@@ -4382,3 +4382,182 @@ class CorePlatformRepository:
             (guild_id,),
         )
         return {str(r["flag_name"]): bool(r["enabled"]) for r in rows}
+
+
+class WorkflowRepository:
+    """Repository for declarative automation workflows and execution history (Phase 4)."""
+
+    def __init__(self, db: SQLiteDatabaseManager) -> None:
+        self.db = db
+
+    @staticmethod
+    def _decode_row(row: Optional[Any]) -> Optional[Dict[str, Any]]:
+        if not row:
+            return None
+        data = dict(row)
+        for key, field_name in (("conditions", "conditions_json"), ("actions", "actions_json")):
+            raw = data.get(field_name, "[]")
+            try:
+                parsed = json.loads(raw) if isinstance(raw, str) else raw
+                data[key] = parsed if isinstance(parsed, list) else []
+            except Exception:
+                data[key] = []
+        data["enabled"] = bool(data.get("enabled", 1))
+        return data
+
+    async def create_workflow(
+        self,
+        guild_id: int,
+        name: str,
+        trigger_event: str,
+        conditions: List[Dict[str, Any]],
+        actions: List[Dict[str, Any]],
+        *,
+        description: str = "",
+        enabled: bool = True,
+        cooldown_seconds: int = 5,
+        created_by: Optional[int] = None,
+    ) -> int:
+        cursor = await self.db.execute(
+            """INSERT INTO workflow_definitions
+               (guild_id, name, description, trigger_event, conditions_json, actions_json, enabled, cooldown_seconds, created_by)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                guild_id,
+                name.strip()[:80],
+                description.strip()[:240],
+                trigger_event.strip(),
+                json.dumps(conditions),
+                json.dumps(actions),
+                1 if enabled else 0,
+                max(0, int(cooldown_seconds)),
+                created_by,
+            ),
+        )
+        rowid = getattr(cursor, "lastrowid", 0)
+        return rowid if isinstance(rowid, int) else 0
+
+    async def update_workflow(
+        self,
+        guild_id: int,
+        workflow_id: int,
+        *,
+        description: Optional[str] = None,
+        trigger_event: Optional[str] = None,
+        conditions: Optional[List[Dict[str, Any]]] = None,
+        actions: Optional[List[Dict[str, Any]]] = None,
+        enabled: Optional[bool] = None,
+        cooldown_seconds: Optional[int] = None,
+    ) -> bool:
+        updates: List[str] = []
+        params: List[Any] = []
+        if description is not None:
+            updates.append("description = ?")
+            params.append(description.strip()[:240])
+        if trigger_event is not None:
+            updates.append("trigger_event = ?")
+            params.append(trigger_event.strip())
+        if conditions is not None:
+            updates.append("conditions_json = ?")
+            params.append(json.dumps(conditions))
+        if actions is not None:
+            updates.append("actions_json = ?")
+            params.append(json.dumps(actions))
+        if enabled is not None:
+            updates.append("enabled = ?")
+            params.append(1 if enabled else 0)
+        if cooldown_seconds is not None:
+            updates.append("cooldown_seconds = ?")
+            params.append(max(0, int(cooldown_seconds)))
+        if not updates:
+            return False
+        updates.append("updated_at = CURRENT_TIMESTAMP")
+        params.extend([guild_id, workflow_id])
+        cursor = await self.db.execute(
+            f"UPDATE workflow_definitions SET {', '.join(updates)} WHERE guild_id = ? AND id = ?",
+            tuple(params),
+        )
+        return bool(getattr(cursor, "rowcount", 0))
+
+    async def get_workflow(self, guild_id: int, workflow_id: int) -> Optional[Dict[str, Any]]:
+        row = await self.db.fetchone(
+            "SELECT * FROM workflow_definitions WHERE guild_id = ? AND id = ?",
+            (guild_id, workflow_id),
+        )
+        return self._decode_row(row)
+
+    async def list_workflows(
+        self,
+        guild_id: int,
+        *,
+        trigger_event: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> List[Dict[str, Any]]:
+        clauses = ["guild_id = ?"]
+        params: List[Any] = [guild_id]
+        if enabled_only:
+            clauses.append("enabled = 1")
+        if trigger_event:
+            clauses.append("trigger_event = ?")
+            params.append(trigger_event)
+        rows = await self.db.fetchall(
+            f"SELECT * FROM workflow_definitions WHERE {' AND '.join(clauses)} ORDER BY id DESC",
+            tuple(params),
+        )
+        return [d for d in (self._decode_row(r) for r in rows) if d is not None]
+
+    async def set_workflow_enabled(self, guild_id: int, workflow_id: int, enabled: bool) -> bool:
+        return await self.update_workflow(guild_id, workflow_id, enabled=enabled)
+
+    async def delete_workflow(self, guild_id: int, workflow_id: int) -> bool:
+        cursor = await self.db.execute(
+            "DELETE FROM workflow_definitions WHERE guild_id = ? AND id = ?",
+            (guild_id, workflow_id),
+        )
+        return bool(getattr(cursor, "rowcount", 0))
+
+    async def has_execution_key(self, guild_id: int, workflow_id: int, idempotency_key: str) -> bool:
+        row = await self.db.fetchone(
+            "SELECT 1 FROM workflow_executions WHERE guild_id = ? AND workflow_id = ? AND idempotency_key = ? LIMIT 1",
+            (guild_id, workflow_id, idempotency_key),
+        )
+        return row is not None
+
+    async def record_execution(
+        self,
+        guild_id: int,
+        workflow_id: int,
+        trigger_event: str,
+        status: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        depth: int = 0,
+        result_summary: str = "",
+    ) -> int:
+        cursor = await self.db.execute(
+            """INSERT INTO workflow_executions
+               (guild_id, workflow_id, trigger_event, idempotency_key, status, depth, result_summary)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (guild_id, workflow_id, trigger_event, idempotency_key, status, int(depth), result_summary[:400]),
+        )
+        rowid = getattr(cursor, "lastrowid", 0)
+        return rowid if isinstance(rowid, int) else 0
+
+    async def list_executions(
+        self,
+        guild_id: int,
+        workflow_id: Optional[int] = None,
+        limit: int = 20,
+    ) -> List[Dict[str, Any]]:
+        safe_limit = max(1, min(limit, 50))
+        if workflow_id is not None:
+            rows = await self.db.fetchall(
+                "SELECT * FROM workflow_executions WHERE guild_id = ? AND workflow_id = ? ORDER BY id DESC LIMIT ?",
+                (guild_id, workflow_id, safe_limit),
+            )
+        else:
+            rows = await self.db.fetchall(
+                "SELECT * FROM workflow_executions WHERE guild_id = ? ORDER BY id DESC LIMIT ?",
+                (guild_id, safe_limit),
+            )
+        return [dict(r) for r in rows]

@@ -57,12 +57,14 @@ from bot.database.repositories import (
     SuggestionRepository,
     RoleSetupRepository,
     CorePlatformRepository,
+    WorkflowRepository,
 )
 from bot.services.ai import GeminiProvider, SoulService
 from bot.services.custom_command_service import CustomCommandService
 from bot.services.music_service import MusicService
 from bot.services.voice_service import VoiceService
 from bot.services.welcome_service import WelcomeService
+from bot.services.workflow_engine import WorkflowEngine
 from bot.utils.logger import get_logger
 
 logger = get_logger("death_bot.core")
@@ -205,6 +207,8 @@ class DeathBot(commands.AutoShardedBot):
         self.suggestion_repo: Optional[SuggestionRepository] = None
         self.role_setup_repo: Optional[RoleSetupRepository] = None
         self.core_repo: Optional[CorePlatformRepository] = None
+        self.workflow_repo: Optional[WorkflowRepository] = None
+        self.workflow_engine: Optional[WorkflowEngine] = None
 
         # Core platform infrastructure
         self.event_bus = EventBus()
@@ -468,7 +472,9 @@ class DeathBot(commands.AutoShardedBot):
             self.module_registry = ModuleRegistry(self.core_repo)
             self.feature_flags = FeatureFlagService(self.core_repo)
             await self.module_registry.sync_to_db()
-            self.core_repo = CorePlatformRepository(self.db_manager)
+            self.workflow_repo = WorkflowRepository(self.db_manager)
+            self.workflow_engine = WorkflowEngine(self, self.workflow_repo)
+            self.workflow_engine.attach_to_event_bus(self.event_bus)
             logger.info("Central SQLite database and all repositories initialized successfully.")
         except Exception as err:
             logger.error("Failed to initialize SQLite database: %s", err, exc_info=True)
