@@ -297,3 +297,58 @@ async def test_log_delete_only_removes_krovex_managed_channels(mock_bot):
     log_cat.delete.assert_awaited_once()
     unrelated_cat.delete.assert_not_awaited()
     mock_bot.logging_repo.delete_channel_destinations.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_voice_self_mute_and_self_deafen_emit_logs(mock_bot):
+    """Test on_voice_state_update logs self_mute and self_deaf changes to voice-mute-logs and voice-deafen-logs."""
+    mock_bot.logging_repo.is_logging_enabled = AsyncMock(return_value=True)
+    mock_bot.logging_repo.is_event_enabled = AsyncMock(return_value=True)
+    mock_bot.logging_repo.get_channel_destinations = AsyncMock(return_value={})
+    mock_bot.logging_repo.log_event = AsyncMock()
+
+    service = LoggingService(mock_bot)
+    guild = MagicMock(spec=discord.Guild)
+    guild.id = 888999
+    mute_ch = MagicMock(spec=discord.TextChannel)
+    mute_ch.id = 1001
+    mute_ch.name = "voice-mute-logs"
+    mute_ch.send = AsyncMock()
+    deaf_ch = MagicMock(spec=discord.TextChannel)
+    deaf_ch.id = 1002
+    deaf_ch.name = "voice-deafen-logs"
+    deaf_ch.send = AsyncMock()
+    guild.text_channels = [mute_ch, deaf_ch]
+
+    member = MagicMock(spec=discord.Member)
+    member.id = 123456
+    member.bot = False
+    member.display_name = "Rai"
+    member.name = "rai"
+    member.mention = "<@123456>"
+    member.guild = guild
+
+    vc = MagicMock(spec=discord.VoiceChannel)
+    vc.id = 555
+    vc.name = "General"
+
+    before = MagicMock(spec=discord.VoiceState)
+    before.channel = vc
+    before.mute = False
+    before.deaf = False
+    before.self_mute = False
+    before.self_deaf = False
+    before.self_stream = False
+
+    after = MagicMock(spec=discord.VoiceState)
+    after.channel = vc
+    after.mute = False
+    after.deaf = False
+    after.self_mute = True
+    after.self_deaf = True
+    after.self_stream = False
+
+    await service.on_voice_state_update(member, before, after)
+
+    mute_ch.send.assert_awaited_once()
+    deaf_ch.send.assert_awaited_once()

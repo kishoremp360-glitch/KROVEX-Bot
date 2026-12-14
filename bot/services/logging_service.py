@@ -712,6 +712,19 @@ class LoggingService(commands.Cog):
             )
             await self._emit_log(guild, "members", "member_update", embed, f"Member state updated: {after.id}", target_id=after.id)
 
+        if getattr(before, "timed_out_until", None) != getattr(after, "timed_out_until", None):
+            until = getattr(after, "timed_out_until", None)
+            timeout_embed = discord.Embed(
+                title="⏳ Member Timeout Updated" if until else "✅ Member Timeout Removed",
+                description=(
+                    f"**Member:** {after.mention}\n"
+                    f"**Timeout Until:** `{until.isoformat()}`" if until else f"**Member:** {after.mention}\nTimeout was cleared or expired."
+                ),
+                color=0xF59E0B if until else 0x22C55E,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(guild, "mod", "timeout", timeout_embed, f"Timeout updated for {after.id}: {until}", target_id=after.id)
+
         # Server boost status changes
         if before.premium_since != after.premium_since:
             action = "started boosting" if after.premium_since else "stopped boosting"
@@ -860,26 +873,72 @@ class LoggingService(commands.Cog):
             except (discord.Forbidden, discord.HTTPException):
                 logger.debug("Voice disconnect attribution unavailable for guild %s", guild.id)
 
-        # 2. Server mute / deafen changes
+        # 2. Server & self mute / deafen changes
         if before.mute != after.mute:
             state_str = "Server Muted" if after.mute else "Server Unmuted"
             embed = discord.Embed(
                 title=f"🎙️ Voice State: {state_str}",
                 description=f"**User:** {disp_name}\n**Username:** {handle}\nMember was **{state_str.lower()}**.",
-                color=0xFF4444 if after.mute else 0x00F5A0,
+                color=0xEF4444 if after.mute else 0x22C55E,
                 timestamp=datetime.now(timezone.utc),
             )
-            await self._emit_log(guild, "voice", "voice_mute", embed, f"VC Mute: {after.mute}", actor_id=member.id)
+            await self._emit_log(guild, "voice", "voice_mute", embed, f"VC Server Mute: {after.mute}", actor_id=member.id)
+
+        if before.self_mute != after.self_mute:
+            state_str = "Self Muted" if after.self_mute else "Self Unmuted"
+            ch_str = f" in **#{after.channel.name}**" if after.channel else ""
+            embed = discord.Embed(
+                title=f"🎙️ Voice State: {state_str}",
+                description=f"**User:** {disp_name}\n**Username:** {handle}\nMember **{state_str.lower()}**{ch_str}.",
+                color=0xF59E0B if after.self_mute else 0x22C55E,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(guild, "voice", "voice_mute", embed, f"VC Self Mute: {after.self_mute}", actor_id=member.id)
 
         if before.deaf != after.deaf:
             state_str = "Server Deafened" if after.deaf else "Server Undeafened"
             embed = discord.Embed(
                 title=f"🎧 Voice State: {state_str}",
                 description=f"**User:** {disp_name}\n**Username:** {handle}\nMember was **{state_str.lower()}**.",
-                color=0xFF4444 if after.deaf else 0x00F5A0,
+                color=0xEF4444 if after.deaf else 0x22C55E,
                 timestamp=datetime.now(timezone.utc),
             )
-            await self._emit_log(guild, "voice", "voice_deafen", embed, f"VC Deaf: {after.deaf}", actor_id=member.id)
+            await self._emit_log(guild, "voice", "voice_deafen", embed, f"VC Server Deaf: {after.deaf}", actor_id=member.id)
+
+        if before.self_deaf != after.self_deaf:
+            state_str = "Self Deafened" if after.self_deaf else "Self Undeafened"
+            ch_str = f" in **#{after.channel.name}**" if after.channel else ""
+            embed = discord.Embed(
+                title=f"🎧 Voice State: {state_str}",
+                description=f"**User:** {disp_name}\n**Username:** {handle}\nMember **{state_str.lower()}**{ch_str}.",
+                color=0xF59E0B if after.self_deaf else 0x22C55E,
+                timestamp=datetime.now(timezone.utc),
+            )
+            await self._emit_log(guild, "voice", "voice_deafen", embed, f"VC Self Deaf: {after.self_deaf}", actor_id=member.id)
+
+    @commands.Cog.listener()
+    async def on_member_ban(self, guild: discord.Guild, user: Union[discord.User, discord.Member]) -> None:
+        if self._is_duplicate_event(f"ban:{guild.id}:{user.id}", window=3.0):
+            return
+        embed = discord.Embed(
+            title="🔨 Member Banned",
+            description=f"**User:** {user.mention} (`{user.id}`)",
+            color=0xEF4444,
+            timestamp=datetime.now(timezone.utc),
+        )
+        await self._emit_log(guild, "mod", "ban", embed, f"Member banned: {user.id}", target_id=user.id)
+
+    @commands.Cog.listener()
+    async def on_member_unban(self, guild: discord.Guild, user: discord.User) -> None:
+        if self._is_duplicate_event(f"unban:{guild.id}:{user.id}", window=3.0):
+            return
+        embed = discord.Embed(
+            title="🔓 Member Unbanned",
+            description=f"**User:** {user.mention} (`{user.id}`)",
+            color=0x22C55E,
+            timestamp=datetime.now(timezone.utc),
+        )
+        await self._emit_log(guild, "mod", "unban", embed, f"Member unbanned: {user.id}", target_id=user.id)
 
     # ── 5. Channel & Role Events ────────────────────────────────────────────
 
