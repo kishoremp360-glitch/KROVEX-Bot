@@ -960,6 +960,27 @@ CREATE TABLE IF NOT EXISTS soul_guild_settings (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS soul_knowledge_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    content TEXT NOT NULL,
+    created_by INTEGER,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(guild_id, title)
+);
+CREATE INDEX IF NOT EXISTS idx_soul_knowledge_guild ON soul_knowledge_entries(guild_id, category);
+
+CREATE TABLE IF NOT EXISTS soul_usage_counters (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    usage_date TEXT NOT NULL,
+    request_count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, user_id, usage_date)
+);
+
 -- ========================================================
 -- KROVEX ULTIMATE VOICE CONTROL CENTRE
 -- ========================================================
@@ -1406,6 +1427,8 @@ class SQLiteDatabaseManager:
             ("moderation_logs", "reversal_reason", "TEXT"),
             ("moderation_logs", "mod_notes", "TEXT NOT NULL DEFAULT ''"),
             ("moderation_logs", "status", "TEXT NOT NULL DEFAULT 'active'"),
+            ("soul_guild_settings", "persona_prompt", "TEXT NOT NULL DEFAULT ''"),
+            ("soul_guild_settings", "user_daily_limit", "INTEGER NOT NULL DEFAULT 40"),
         ]
         for tbl, col, col_def in alter_stmts:
             try:

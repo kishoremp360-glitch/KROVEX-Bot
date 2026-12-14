@@ -25,6 +25,14 @@ from discord.ext import commands
 
 from bot.core.checks import is_bot_owner
 from bot.core.context import UnifiedContext
+from bot.services.ai.evolution import (
+    ALLOWED_KNOWLEDGE_CATEGORIES,
+    ALLOWED_PERSONA_STYLES,
+    SoulHelpDeskAdvisor,
+    SoulKnowledgeService,
+    SoulPersonaService,
+    SoulQuotaService,
+)
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
@@ -621,6 +629,234 @@ class Soul(commands.Cog, name="Soul"):
     @soul_slash_group.command(name="usage", description="View SOUL assistant activity and statistics")
     async def soul_usage_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_soul_usage(interaction)
+
+    @soul_slash_group.command(name="configure", description="Configure SOUL enablement, quotas, and cooldown (Admin only)")
+    @app_commands.describe(
+        enabled="Enable or disable SOUL in this server",
+        daily_limit="Server-wide daily SOUL request limit",
+        user_limit="Per-user daily SOUL request limit",
+        cooldown="Cooldown in seconds between SOUL responses",
+    )
+    @app_commands.default_permissions(administrator=True)
+    async def soul_configure_slash(
+        self,
+        interaction: discord.Interaction,
+        enabled: Optional[bool] = None,
+        daily_limit: Optional[int] = None,
+        user_limit: Optional[int] = None,
+        cooldown: Optional[float] = None,
+    ) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild or not isinstance(ctx.author, discord.Member) or not ctx.author.guild_permissions.administrator:
+            await ctx.send_error("Permission Denied", "Administrator permission is required.")
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        svc = SoulPersonaService(db)
+        cfg = await svc.configure_guild(
+            ctx.guild.id,
+            enabled=enabled,
+            daily_quota_limit=daily_limit,
+            user_daily_limit=user_limit,
+            cooldown_seconds=cooldown,
+        )
+        await ctx.send_success(
+            "SOUL Configured",
+            f"**Enabled:** `{bool(cfg.get('enabled', 1))}` | **Guild Limit:** `{cfg.get('daily_quota_limit', 500)}/day`\n"
+            f"**User Limit:** `{cfg.get('user_daily_limit', 40)}/day` | **Cooldown:** `{cfg.get('cooldown_seconds', 3.0)}s`",
+        )
+
+    @soul_slash_group.command(name="persona", description="Customize SOUL's per-server persona style and prompt (Admin only)")
+    @app_commands.describe(style="Persona preset style", custom_prompt="Optional per-server persona instructions")
+    @app_commands.choices(style=[app_commands.Choice(name=s, value=s) for s in ALLOWED_PERSONA_STYLES])
+    @app_commands.default_permissions(administrator=True)
+    async def soul_persona_slash(
+        self,
+        interaction: discord.Interaction,
+        style: Optional[str] = None,
+        custom_prompt: Optional[str] = None,
+    ) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild or not isinstance(ctx.author, discord.Member) or not ctx.author.guild_permissions.administrator:
+            await ctx.send_error("Permission Denied", "Administrator permission is required.")
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        svc = SoulPersonaService(db)
+        cfg = await svc.configure_guild(ctx.guild.id, personality_style=style, persona_prompt=custom_prompt)
+        await ctx.send_success(
+            "SOUL Persona Updated",
+            f"**Style:** `{cfg.get('personality_style')}`\n**Custom Prompt:** {cfg.get('persona_prompt') or '*Default*'}",
+        )
+
+    @soul_slash_group.command(name="knowledge", description="Manage or search this server's SOUL knowledge base")
+    @app_commands.describe(
+        action="add, list, search, or delete",
+        title="Entry title (for add)",
+        content="Entry content (for add)",
+        category="Entry category (for add/list)",
+        query="Search terms (for search)",
+        entry_id="Entry ID (for delete)",
+    )
+    @app_commands.choices(
+        action=[
+            app_commands.Choice(name="list", value="list"),
+            app_commands.Choice(name="search", value="search"),
+            app_commands.Choice(name="add", value="add"),
+            app_commands.Choice(name="delete", value="delete"),
+        ],
+        category=[app_commands.Choice(name=c, value=c) for c in ALLOWED_KNOWLEDGE_CATEGORIES],
+    )
+    async def soul_knowledge_slash(
+        self,
+        interaction: discord.Interaction,
+        action: str = "list",
+        title: Optional[str] = None,
+        content: Optional[str] = None,
+        category: str = "general",
+        query: Optional[str] = None,
+        entry_id: Optional[int] = None,
+    ) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild:
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        kb = SoulKnowledgeService(db)
+
+        if action in ("add", "delete"):
+            if not isinstance(ctx.author, discord.Member) or not (
+                ctx.author.guild_permissions.administrator or ctx.author.guild_permissions.manage_guild
+            ):
+                await ctx.send_error("Permission Denied", "Manage Server permission is required to edit knowledge.")
+                return
+
+        if action == "add":
+            if not title or not content:
+                await ctx.send_error("Missing Fields", "Provide both `title` and `content`.")
+                return
+            eid = await kb.add_entry(ctx.guild.id, title, content, category=category, created_by=ctx.author.id)
+            await ctx.send_success("Knowledge Saved", f"Saved entry `#{eid}` (**{title[:80]}**) in `{category}`.")
+            return
+
+        if action == "delete":
+            if not entry_id or not await kb.delete_entry(ctx.guild.id, entry_id):
+                await ctx.send_error("Not Found", "Provide a valid `entry_id` belonging to this server.")
+                return
+            await ctx.send_success("Knowledge Deleted", f"Deleted knowledge entry `#{entry_id}`.")
+            return
+
+        if action == "search":
+            matches = await kb.search_entries(ctx.guild.id, query or "")
+            if not matches:
+                await ctx.send_info("No Matches", "No knowledge entries matched your query.")
+                return
+            lines = [f"`#{e['id']}` **[{e['category']}] {e['title']}** — {e['content'][:160]}" for e in matches]
+            await ctx.reply(embed=EmbedBuilder.base(title="📚 SOUL Knowledge Search", description="\n".join(lines), color=0x8B5CF6))
+            return
+
+        entries = await kb.list_entries(ctx.guild.id, category=category if category != "general" else None)
+        if not entries:
+            await ctx.send_info("Knowledge Empty", "No SOUL knowledge entries yet. Admins can add them with `/soul knowledge add`.")
+            return
+        lines = [f"`#{e['id']}` **[{e['category']}] {e['title']}** — {e['content'][:120]}" for e in entries[:15]]
+        await ctx.reply(embed=EmbedBuilder.base(title=f"📚 SOUL Knowledge • {ctx.guild.name}", description="\n".join(lines), color=0x8B5CF6))
+
+    @soul_slash_group.command(name="helpdesk", description="Summarize a modmail thread using SOUL Help Desk (Staff only)")
+    @app_commands.describe(thread_id="Modmail thread ID to summarize")
+    @app_commands.default_permissions(manage_messages=True)
+    async def soul_helpdesk_slash(self, interaction: discord.Interaction, thread_id: int) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild or not isinstance(ctx.author, discord.Member) or not ctx.author.guild_permissions.manage_messages:
+            await ctx.send_error("Permission Denied", "Manage Messages permission is required.")
+            return
+        mod_repo = getattr(self.bot, "mod_repo", None)
+        if not mod_repo:
+            await ctx.send_error("Unavailable", "Moderation repository is unavailable.")
+            return
+        thread = await mod_repo.get_modmail_thread(ctx.guild.id, thread_id)
+        if not thread:
+            await ctx.send_error("Not Found", f"Modmail thread `#{thread_id}` was not found.")
+            return
+        msgs = await mod_repo.get_modmail_messages(thread_id, limit=25)
+        summary = SoulHelpDeskAdvisor.summarize_messages(msgs, subject=thread.get("subject", "Inquiry"))
+        await ctx.reply(embed=EmbedBuilder.base(title=f"🤖 SOUL Help Desk Summary • #{thread_id}", description=summary, color=0x22D3EE))
+
+    @soul_slash_group.command(name="advisory", description="Get a read-only SOUL moderation advisory for a member (Staff only)")
+    @app_commands.describe(member="Target member")
+    @app_commands.default_permissions(manage_messages=True)
+    async def soul_advisory_slash(self, interaction: discord.Interaction, member: discord.Member) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild or not isinstance(ctx.author, discord.Member) or not ctx.author.guild_permissions.manage_messages:
+            await ctx.send_error("Permission Denied", "Manage Messages permission is required.")
+            return
+        mod_repo = getattr(self.bot, "mod_repo", None)
+        cases = await mod_repo.get_user_cases(ctx.guild.id, member.id) if mod_repo else []
+        adv = SoulHelpDeskAdvisor.moderation_advisory(cases, target_label=member.mention)
+        await ctx.reply(
+            embed=EmbedBuilder.base(
+                title=f"🛡️ SOUL Moderation Advisory (Read-Only)",
+                description=(
+                    f"**Target:** {adv['target']}\n"
+                    f"**Prior Cases:** `{adv['total_cases']}` | **Risk:** `{adv['risk_level']}`\n"
+                    f"**Recommendation:** {adv['recommendation']}\n\n"
+                    "*Advisory only — KROVEX never auto-punishes from AI recommendations.*"
+                ),
+                color=0x8B5CF6,
+            )
+        )
+
+    @soul_slash_group.command(name="tools", description="List SOUL AI tools available in this environment")
+    async def soul_tools_slash(self, interaction: discord.Interaction) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        soul_svc = getattr(self.bot, "soul_service", None)
+        registry = getattr(soul_svc, "tool_registry", None) if soul_svc else None
+        tool_names = []
+        if registry and hasattr(registry, "list_tools"):
+            tool_names = [t.name if hasattr(t, "name") else str(t) for t in registry.list_tools()]
+        elif registry and hasattr(registry, "_tools"):
+            tool_names = sorted(registry._tools.keys())
+        desc = "\n".join(f"• `{name}`" for name in tool_names[:25]) or "No AI tools registered."
+        await ctx.reply(embed=EmbedBuilder.base(title="🧰 SOUL Registered Tools", description=desc, color=0x22D3EE))
+
+    @soul_slash_group.command(name="diagnostics", description="View SOUL provider, quota, and knowledge diagnostics (Admin only)")
+    @app_commands.default_permissions(administrator=True)
+    async def soul_diagnostics_slash(self, interaction: discord.Interaction) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild or not isinstance(ctx.author, discord.Member) or not ctx.author.guild_permissions.administrator:
+            await ctx.send_error("Permission Denied", "Administrator permission is required.")
+            return
+        db = getattr(self.bot, "db_manager", None)
+        cfg = await SoulPersonaService(db).get_guild_config(ctx.guild.id) if db else {}
+        usage = await SoulQuotaService(db).get_usage_summary(ctx.guild.id, ctx.author.id) if db else {"guild_used": 0, "user_used": 0}
+        kb_count = len(await SoulKnowledgeService(db).list_entries(ctx.guild.id, limit=50)) if db else 0
+        provider_ok = getattr(self.bot, "soul_provider", None) is not None
+        await ctx.reply(
+            embed=EmbedBuilder.base(
+                title=f"🩺 SOUL Diagnostics • {ctx.guild.name}",
+                description=(
+                    f"**Provider Ready:** `{'YES' if provider_ok else 'NO (Offline/Fallback)'}`\n"
+                    f"**Persona Style:** `{cfg.get('personality_style', 'tanglish_bro')}`\n"
+                    f"**Knowledge Entries:** `{kb_count}`\n"
+                    f"**Daily Usage:** Guild `{usage['guild_used']}/{cfg.get('daily_quota_limit', 500)}` | You `{usage['user_used']}/{cfg.get('user_daily_limit', 40)}`\n"
+                    f"**Session Isolation:** `guild_id + channel_id + user_id`"
+                ),
+                color=0x22C55E if provider_ok else 0xF59E0B,
+            )
+        )
 
 
 async def setup(bot: DeathBot) -> None:
