@@ -104,14 +104,25 @@ async def provision_logging_channels_with_summary(
         if not isinstance(category, discord.CategoryChannel):
             category = None
 
+        def _is_admin_role(r: Any) -> bool:
+            r_name = (getattr(r, "name", "") or "").casefold().strip()
+            r_perms = getattr(r, "permissions", None)
+            return r_name in {"owner", "admin", "administrator"} or bool(
+                r_perms and getattr(r_perms, "administrator", False)
+            )
+
+        guild_owner = getattr(guild, "owner", None)
+        owner_override = {guild_owner: staff_read_overwrite} if isinstance(guild_owner, discord.Member) else {}
+
         category_overwrites: Dict[Any, discord.PermissionOverwrite] = {
             guild.default_role: everyone_overwrite,
             me: bot_overwrite,
+            **owner_override,
             **{
                 role: staff_read_overwrite
                 for role in guild_roles
                 if (
-                    role.name.casefold().strip() in {"owner", "admin", "administrator"}
+                    _is_admin_role(role)
                     or (role.name.casefold().strip() in {"moderator", "mod"} and category_key in moderator_categories)
                     or (role.name.casefold().strip() in {"helper", "support"} and category_key in helper_categories)
                 )
@@ -120,10 +131,11 @@ async def provision_logging_channels_with_summary(
         owner_admin_only_overwrites: Dict[Any, discord.PermissionOverwrite] = {
             guild.default_role: everyone_overwrite,
             me: bot_overwrite,
+            **owner_override,
             **{
                 role: staff_read_overwrite
                 for role in guild_roles
-                if role.name.casefold().strip() in {"owner", "admin", "administrator"}
+                if _is_admin_role(role)
             },
         }
 
