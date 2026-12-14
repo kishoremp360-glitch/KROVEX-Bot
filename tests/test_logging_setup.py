@@ -130,9 +130,9 @@ async def test_new_category_visibility_is_limited_by_staff_role():
     await provision_logging_channels(guild)
 
     categories = {call.args[0]: call.kwargs["overwrites"] for call in guild.create_category.await_args_list}
-    message_acl = categories["MESSAGE LOGS"]
-    security_acl = categories["SECURITY LOGS"]
-    automation_acl = categories["AUTOMATION LOGS"]
+    message_acl = categories["MESSAGE ARCHIVE"]
+    security_acl = categories["THREAT INTELLIGENCE"]
+    automation_acl = categories["AUTOMATION CORE"]
 
     assert message_acl[moderator].view_channel is True
     assert moderator not in security_acl

@@ -25,92 +25,92 @@ if TYPE_CHECKING:
     from bot.core.bot import DeathBot
 
 logger = get_logger("death_bot.services.logging")
-BRAND_COLOR = 0x2B2D31
+BRAND_COLOR = 0x8B5CF6
 
-from bot.services.logging_manifest import LOG_CHANNEL_MANIFEST
+from bot.services.logging_manifest import LOG_CHANNEL_MANIFEST, NEW_TO_LEGACY_CHANNEL_MAP
 
-# Dedicated destinations for event types currently emitted by LoggingService.
+# Dedicated Cyber Void destinations for every supported event type.
 EVENT_CHANNEL_MAP = {
-    "msg_delete": "message-delete-logs",
-    "msg_edit": "message-edit-logs",
-    "bulk_delete": "bulk-delete-logs",
-    "member_join": "member-join-logs",
-    "member_leave": "member-leave-logs",
-    "member_update": "member-update-logs",
-    "nick_change": "nickname-change-logs",
-    "role_change": "role-add-logs",
-    "role_add": "role-add-logs",
-    "role_remove": "role-remove-logs",
-    "role_create": "role-create-logs",
-    "role_delete": "role-delete-logs",
-    "role_update": "role-update-logs",
-    "role_permissions_update": "permission-change-logs",
-    "status_change": "bot-status-logs",
-    "voice_join": "voice-join-logs",
-    "voice_leave": "voice-leave-logs",
-    "voice_move": "voice-move-logs",
-    "voice_mute": "voice-mute-logs",
-    "voice_deafen": "voice-deafen-logs",
-    "voice_disconnect": "voice-disconnect-logs",
-    "voice_stream": "voice-stream-logs",
-    "channel_create": "channel-create-logs",
-    "channel_delete": "channel-delete-logs",
-    "server_update": "server-update-logs",
-    "channel_update": "channel-update-logs",
-    "channel_permission_update": "channel-permission-logs",
-    "invite_create": "invite-create-logs",
-    "invite_delete": "invite-delete-logs",
-    "boost_change": "boost-logs",
-    "emoji_update": "emoji-logs",
-    "sticker_update": "sticker-logs",
-    "scheduled_event": "event-logs",
-    "stage_event": "stage-logs",
-    "stage_update": "stage-logs",
-    "failed_app_command": "failed-command-logs",
-    "message_pin": "message-pin-logs",
-    "message_unpin": "message-unpin-logs",
-    "attachment": "attachment-logs",
-    "bot_command": "bot-command-logs",
-    "slash_command": "slash-command-logs",
-    "username_change": "username-change-logs",
-    "avatar_change": "avatar-change-logs",
-    "failed_command": "failed-command-logs",
-    "mod_action": "mod-action-logs",
-    "warning": "warning-logs",
-    "kick": "kick-logs",
-    "ban": "ban-logs",
-    "unban": "unban-logs",
-    "timeout": "timeout-logs",
-    "purge": "purge-logs",
-    "anti_nuke": "anti-nuke-logs",
-    "anti_raid": "anti-raid-logs",
-    "anti_spam": "anti-spam-logs",
-    "suspicious_account": "suspicious-account-logs",
-    "webhook_security": "webhook-security-logs",
-    "quarantine": "quarantine-logs",
-    "security_incident": "security-incident-logs",
-    "automod": "automod-logs",
-    "verification": "verification-logs",
-    "welcome": "welcome-logs",
-    "ticket": "ticket-logs",
-    "giveaway": "giveaway-logs",
-    "music_play": "music-play-logs",
-    "music_skip": "music-skip-logs",
-    "music_stop": "music-stop-logs",
-    "music_queue": "music-queue-logs",
-    "music_error": "music-error-logs",
-    "bot_startup": "bot-startup-logs",
-    "bot_shutdown": "bot-shutdown-logs",
-    "bot_error": "bot-error-logs",
-    "database": "database-logs",
-    "backup": "backup-logs",
-    "vault": "vault-logs",
-    "api": "api-logs",
-    "performance": "performance-logs",
-    "dashboard_login": "dashboard-login-logs",
-    "dashboard_settings": "dashboard-settings-logs",
-    "dashboard_admin": "dashboard-admin-logs",
-    "dashboard_security": "dashboard-security-logs",
+    "msg_delete": "message-erasure",
+    "msg_edit": "message-revisions",
+    "bulk_delete": "message-purge",
+    "member_join": "identity-arrivals",
+    "member_leave": "identity-departures",
+    "member_update": "identity-evolution",
+    "nick_change": "identity-aliases",
+    "role_change": "matrix-assignment",
+    "role_add": "matrix-assignment",
+    "role_remove": "matrix-revocation",
+    "role_create": "matrix-genesis",
+    "role_delete": "matrix-deletion",
+    "role_update": "matrix-evolution",
+    "role_permissions_update": "matrix-permission-shift",
+    "status_change": "system-presence-state",
+    "voice_join": "frequency-arrivals",
+    "voice_leave": "frequency-departures",
+    "voice_move": "frequency-transfers",
+    "voice_mute": "frequency-mute-state",
+    "voice_deafen": "frequency-deafen-state",
+    "voice_disconnect": "frequency-disconnects",
+    "voice_stream": "frequency-broadcasts",
+    "channel_create": "grid-genesis",
+    "channel_delete": "grid-erasure",
+    "server_update": "grid-server-state",
+    "channel_update": "grid-evolution",
+    "channel_permission_update": "grid-access-control",
+    "invite_create": "signal-invite-genesis",
+    "invite_delete": "signal-invite-revocation",
+    "boost_change": "signal-boost-events",
+    "emoji_update": "signal-emoji-registry",
+    "sticker_update": "signal-sticker-registry",
+    "scheduled_event": "signal-event-calendar",
+    "stage_event": "signal-stage-activity",
+    "stage_update": "signal-stage-activity",
+    "failed_app_command": "core-failure-trace",
+    "message_pin": "message-pins",
+    "message_unpin": "message-unpins",
+    "attachment": "message-attachments",
+    "bot_command": "core-command-trace",
+    "slash_command": "core-slash-interface",
+    "username_change": "identity-signatures",
+    "avatar_change": "identity-visuals",
+    "failed_command": "core-failure-trace",
+    "mod_action": "protocol-operations",
+    "warning": "protocol-warnings",
+    "kick": "protocol-ejection",
+    "ban": "protocol-banishment",
+    "unban": "protocol-restoration",
+    "timeout": "protocol-time-lock",
+    "purge": "protocol-cleansing",
+    "anti_nuke": "threat-nuke-detection",
+    "anti_raid": "threat-raid-detection",
+    "anti_spam": "threat-spam-detection",
+    "suspicious_account": "threat-identity-scan",
+    "webhook_security": "threat-webhook-watch",
+    "quarantine": "threat-containment",
+    "security_incident": "threat-incident-center",
+    "automod": "core-auto-enforcement",
+    "verification": "core-verification-gate",
+    "welcome": "core-welcome-sequence",
+    "ticket": "core-ticket-operations",
+    "giveaway": "core-giveaway-engine",
+    "music_play": "audio-playback",
+    "music_skip": "audio-skip-sequence",
+    "music_stop": "audio-session-termination",
+    "music_queue": "audio-queue-state",
+    "music_error": "audio-engine-errors",
+    "bot_startup": "system-boot-sequence",
+    "bot_shutdown": "system-shutdown-sequence",
+    "bot_error": "system-error-terminal",
+    "database": "system-database-watch",
+    "backup": "system-backup-vault",
+    "vault": "system-vault-integrity",
+    "api": "system-api-monitor",
+    "performance": "system-performance-pulse",
+    "dashboard_login": "control-authentication",
+    "dashboard_settings": "control-configuration",
+    "dashboard_admin": "control-operator-actions",
+    "dashboard_security": "control-security-monitor",
 }
 
 TOKEN_REGEX = re.compile(r"[a-zA-Z0-9_-]{23,28}\.[a-zA-Z0-9_-]{6,7}\.[a-zA-Z0-9_-]{27,}")
@@ -288,14 +288,20 @@ class LoggingService(commands.Cog):
             return None
 
         channel_name = EVENT_CHANNEL_MAP.get(event_name or "")
+        if event_name and not channel_name:
+            logger.warning(
+                "Unmapped audit event '%s' for guild %s; falling back to category '%s'",
+                event_name, guild.id, category,
+            )
         if channel_name:
+            destinations: Dict[str, Any] = {}
             get_destinations = getattr(self.bot.logging_repo, "get_channel_destinations", None)
             if callable(get_destinations):
                 try:
                     destination_result = get_destinations(guild.id)
                     if inspect.isawaitable(destination_result):
                         destinations = await destination_result
-                    else:
+                    elif isinstance(destination_result, dict):
                         destinations = destination_result
                     if isinstance(destinations, dict):
                         record = destinations.get(channel_name, {})
@@ -310,6 +316,18 @@ class LoggingService(commands.Cog):
             channel = discord.utils.get(guild_text_channels, name=channel_name) if isinstance(guild_text_channels, (list, tuple)) else None
             if isinstance(channel, discord.TextChannel):
                 return channel
+            legacy_name = NEW_TO_LEGACY_CHANNEL_MAP.get(channel_name)
+            if legacy_name:
+                if isinstance(destinations, dict):
+                    legacy_rec = destinations.get(legacy_name, {})
+                    legacy_id = legacy_rec.get("channel_id") if isinstance(legacy_rec, dict) else None
+                    if legacy_id:
+                        saved_legacy = guild.get_channel(int(legacy_id))
+                        if isinstance(saved_legacy, discord.TextChannel):
+                            return saved_legacy
+                legacy_ch = discord.utils.get(guild_text_channels, name=legacy_name) if isinstance(guild_text_channels, (list, tuple)) else None
+                if isinstance(legacy_ch, discord.TextChannel):
+                    return legacy_ch
 
         settings = await self.bot.logging_repo.get_settings(guild.id)
         field_map = {
@@ -349,12 +367,14 @@ class LoggingService(commands.Cog):
         if not await self._is_event_enabled(guild.id, event_name):
             return
 
-        # Ensure consistent KROVEX Audit Vault footer identity
+        # Ensure consistent KROVEX Cyber Void footer and UTC timestamp
         if embed:
+            if not embed.timestamp:
+                embed.timestamp = datetime.now(timezone.utc)
             if not embed.footer or not embed.footer.text:
-                embed.set_footer(text="KROVEX AUDIT VAULT • LOGGING ENGINE")
+                embed.set_footer(text="KROVEX CYBER VOID • LOGGING ENGINE")
             elif "KROVEX" not in embed.footer.text:
-                embed.set_footer(text=f"{embed.footer.text} • KROVEX AUDIT VAULT")
+                embed.set_footer(text=f"{embed.footer.text} • KROVEX CYBER VOID")
 
         ch = await self._get_channel(guild, category, event_name)
         delivery_error = None

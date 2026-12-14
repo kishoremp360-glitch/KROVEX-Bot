@@ -1472,6 +1472,29 @@ class LoggingRepository:
             )
         return {str(row["status"]): int(row["total"]) for row in rows}
 
+    async def get_log_delivery_health(self, guild_id: int) -> Dict[str, Optional[str]]:
+        """Return last successful delivery timestamp and last delivery error for diagnostics."""
+        last_sent_row = await self.db.fetchone(
+            """SELECT delivered_at FROM logging_delivery_outbox
+               WHERE guild_id = ? AND status = 'sent' AND delivered_at IS NOT NULL
+               ORDER BY id DESC LIMIT 1""",
+            (guild_id,),
+        )
+        last_err_row = await self.db.fetchone(
+            """SELECT event_name, last_error FROM logging_delivery_outbox
+               WHERE guild_id = ? AND last_error IS NOT NULL AND last_error != ''
+               ORDER BY id DESC LIMIT 1""",
+            (guild_id,),
+        )
+        return {
+            "last_delivered_at": str(last_sent_row["delivered_at"]) if last_sent_row else None,
+            "last_error": (
+                f"{last_err_row['event_name']}: {last_err_row['last_error']}"
+                if last_err_row
+                else None
+            ),
+        }
+
     async def update_settings(self, guild_id: int, **kwargs: Any) -> None:
         if not kwargs:
             return

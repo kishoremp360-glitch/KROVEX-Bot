@@ -1,136 +1,240 @@
-"""Canonical manifest for KROVEX's automatic server logging channels.
-
-Keep this manifest declarative. Channel creation and event routing consume the
-same source of truth so a provisioned channel cannot silently lack a route.
-"""
-
+"""Centralized manifest for KROVEX's 12 Cyber Void logging categories and 77 channels."""
 from __future__ import annotations
 
-from typing import Final
+from typing import Dict, List, Set
 
-LOG_CATEGORY_NAME: Final[str] = "⛨・KROVEX AUDIT VAULT"
+LOG_CATEGORY_NAME = "⛨・KROVEX AUDIT VAULT"
 
-# category key -> (Discord category display name, channel names)
-LOG_CHANNEL_MANIFEST: Final[dict[str, tuple[str, ...]]] = {
-    "member": (
-        "member-join-logs",
-        "member-leave-logs",
-        "member-update-logs",
-        "nickname-change-logs",
-        "username-change-logs",
-        "avatar-change-logs",
-    ),
-    "message": (
-        "message-delete-logs",
-        "message-edit-logs",
-        "bulk-delete-logs",
-        "message-pin-logs",
-        "message-unpin-logs",
-        "attachment-logs",
-    ),
-    "moderation": (
-        "ban-logs",
-        "unban-logs",
-        "kick-logs",
-        "timeout-logs",
-        "warning-logs",
-        "purge-logs",
-        "mod-action-logs",
-    ),
-    "role": (
-        "role-create-logs",
-        "role-delete-logs",
-        "role-update-logs",
-        "role-add-logs",
-        "role-remove-logs",
-        "permission-change-logs",
-    ),
-    "channel": (
-        "channel-create-logs",
-        "channel-delete-logs",
-        "channel-update-logs",
-        "channel-permission-logs",
-        "server-update-logs",
-    ),
-    "voice": (
-        "voice-join-logs",
-        "voice-leave-logs",
-        "voice-move-logs",
-        "voice-mute-logs",
-        "voice-deafen-logs",
-        "voice-disconnect-logs",
-        "voice-stream-logs",
-    ),
-    "security": (
-        "anti-nuke-logs",
-        "anti-raid-logs",
-        "anti-spam-logs",
-        "suspicious-account-logs",
-        "webhook-security-logs",
-        "quarantine-logs",
-        "security-incident-logs",
-    ),
-    "automation": (
-        "bot-command-logs",
-        "slash-command-logs",
-        "failed-command-logs",
-        "automod-logs",
-        "verification-logs",
-        "welcome-logs",
-        "ticket-logs",
-        "giveaway-logs",
-    ),
-    "system": (
-        "bot-startup-logs",
-        "bot-shutdown-logs",
-        "bot-status-logs",
-        "bot-error-logs",
-        "database-logs",
-        "backup-logs",
-        "vault-logs",
-        "api-logs",
-        "performance-logs",
-    ),
-    "music": (
-        "music-play-logs",
-        "music-skip-logs",
-        "music-stop-logs",
-        "music-queue-logs",
-        "music-error-logs",
-    ),
-    "community": (
-        "invite-create-logs",
-        "invite-delete-logs",
-        "boost-logs",
-        "emoji-logs",
-        "sticker-logs",
-        "event-logs",
-        "stage-logs",
-    ),
-    "dashboard": (
-        "dashboard-login-logs",
-        "dashboard-settings-logs",
-        "dashboard-admin-logs",
-        "dashboard-security-logs",
-    ),
+CYBER_VOID_COLORS: Dict[str, int] = {
+    "purple": 0x8B5CF6,
+    "cyan": 0x22D3EE,
+    "success": 0x22C55E,
+    "warning": 0xF59E0B,
+    "error": 0xEF4444,
 }
 
-LOG_CHANNEL_COUNT: Final[int] = sum(
-    len(channels) for channels in LOG_CHANNEL_MANIFEST.values()
-)
+LOG_CATEGORY_TITLES: Dict[str, str] = {
+    "member": "IDENTITY MATRIX",
+    "message": "MESSAGE ARCHIVE",
+    "moderation": "ENFORCEMENT PROTOCOL",
+    "role": "ROLE MATRIX",
+    "channel": "CHANNEL GRID",
+    "voice": "VOICE NETWORK",
+    "security": "THREAT INTELLIGENCE",
+    "automation": "AUTOMATION CORE",
+    "system": "SYSTEM CORE",
+    "music": "AUDIO ENGINE",
+    "community": "COMMUNITY SIGNAL",
+    "dashboard": "CONTROL MATRIX",
+}
 
-# These destinations contain operational or security-sensitive metadata.
-OWNER_RESTRICTED_CHANNELS: Final[frozenset[str]] = frozenset(
-    {
-        "bot-error-logs",
-        "database-logs",
-        "backup-logs",
-        "vault-logs",
-        "anti-nuke-logs",
-        "anti-raid-logs",
-        "security-incident-logs",
-        "dashboard-login-logs",
-        "dashboard-admin-logs",
-        "dashboard-security-logs",
-    }
-)
+LOG_CHANNEL_MANIFEST: Dict[str, List[str]] = {
+    "member": [
+        "identity-arrivals",
+        "identity-departures",
+        "identity-evolution",
+        "identity-aliases",
+        "identity-signatures",
+        "identity-visuals",
+    ],
+    "message": [
+        "message-erasure",
+        "message-revisions",
+        "message-purge",
+        "message-pins",
+        "message-unpins",
+        "message-attachments",
+    ],
+    "moderation": [
+        "protocol-banishment",
+        "protocol-restoration",
+        "protocol-ejection",
+        "protocol-time-lock",
+        "protocol-warnings",
+        "protocol-cleansing",
+        "protocol-operations",
+    ],
+    "role": [
+        "matrix-genesis",
+        "matrix-deletion",
+        "matrix-evolution",
+        "matrix-assignment",
+        "matrix-revocation",
+        "matrix-permission-shift",
+    ],
+    "channel": [
+        "grid-genesis",
+        "grid-erasure",
+        "grid-evolution",
+        "grid-access-control",
+        "grid-server-state",
+    ],
+    "voice": [
+        "frequency-arrivals",
+        "frequency-departures",
+        "frequency-transfers",
+        "frequency-mute-state",
+        "frequency-deafen-state",
+        "frequency-disconnects",
+        "frequency-broadcasts",
+    ],
+    "security": [
+        "threat-nuke-detection",
+        "threat-raid-detection",
+        "threat-spam-detection",
+        "threat-identity-scan",
+        "threat-webhook-watch",
+        "threat-containment",
+        "threat-incident-center",
+    ],
+    "automation": [
+        "core-command-trace",
+        "core-slash-interface",
+        "core-failure-trace",
+        "core-auto-enforcement",
+        "core-verification-gate",
+        "core-welcome-sequence",
+        "core-ticket-operations",
+        "core-giveaway-engine",
+    ],
+    "system": [
+        "system-boot-sequence",
+        "system-shutdown-sequence",
+        "system-presence-state",
+        "system-error-terminal",
+        "system-database-watch",
+        "system-backup-vault",
+        "system-vault-integrity",
+        "system-api-monitor",
+        "system-performance-pulse",
+    ],
+    "music": [
+        "audio-playback",
+        "audio-skip-sequence",
+        "audio-session-termination",
+        "audio-queue-state",
+        "audio-engine-errors",
+    ],
+    "community": [
+        "signal-invite-genesis",
+        "signal-invite-revocation",
+        "signal-boost-events",
+        "signal-emoji-registry",
+        "signal-sticker-registry",
+        "signal-event-calendar",
+        "signal-stage-activity",
+    ],
+    "dashboard": [
+        "control-authentication",
+        "control-configuration",
+        "control-operator-actions",
+        "control-security-monitor",
+    ],
+}
+
+# Safe mapping from previous *-logs channel names to finalized Cyber Void destinations.
+LEGACY_CHANNEL_MIGRATION_MAP: Dict[str, str] = {
+    "member-join-logs": "identity-arrivals",
+    "member-leave-logs": "identity-departures",
+    "member-update-logs": "identity-evolution",
+    "nickname-change-logs": "identity-aliases",
+    "username-change-logs": "identity-signatures",
+    "avatar-change-logs": "identity-visuals",
+    "message-delete-logs": "message-erasure",
+    "message-edit-logs": "message-revisions",
+    "bulk-delete-logs": "message-purge",
+    "message-pin-logs": "message-pins",
+    "message-unpin-logs": "message-unpins",
+    "attachment-logs": "message-attachments",
+    "ban-logs": "protocol-banishment",
+    "unban-logs": "protocol-restoration",
+    "kick-logs": "protocol-ejection",
+    "timeout-logs": "protocol-time-lock",
+    "warning-logs": "protocol-warnings",
+    "purge-logs": "protocol-cleansing",
+    "mod-action-logs": "protocol-operations",
+    "role-create-logs": "matrix-genesis",
+    "role-delete-logs": "matrix-deletion",
+    "role-update-logs": "matrix-evolution",
+    "role-add-logs": "matrix-assignment",
+    "role-remove-logs": "matrix-revocation",
+    "permission-change-logs": "matrix-permission-shift",
+    "channel-create-logs": "grid-genesis",
+    "channel-delete-logs": "grid-erasure",
+    "channel-update-logs": "grid-evolution",
+    "channel-permission-logs": "grid-access-control",
+    "server-update-logs": "grid-server-state",
+    "voice-join-logs": "frequency-arrivals",
+    "voice-leave-logs": "frequency-departures",
+    "voice-move-logs": "frequency-transfers",
+    "voice-mute-logs": "frequency-mute-state",
+    "voice-deafen-logs": "frequency-deafen-state",
+    "voice-disconnect-logs": "frequency-disconnects",
+    "voice-stream-logs": "frequency-broadcasts",
+    "anti-nuke-logs": "threat-nuke-detection",
+    "anti-raid-logs": "threat-raid-detection",
+    "anti-spam-logs": "threat-spam-detection",
+    "suspicious-account-logs": "threat-identity-scan",
+    "webhook-security-logs": "threat-webhook-watch",
+    "quarantine-logs": "threat-containment",
+    "security-incident-logs": "threat-incident-center",
+    "bot-command-logs": "core-command-trace",
+    "slash-command-logs": "core-slash-interface",
+    "failed-command-logs": "core-failure-trace",
+    "automod-logs": "core-auto-enforcement",
+    "verification-logs": "core-verification-gate",
+    "welcome-logs": "core-welcome-sequence",
+    "ticket-logs": "core-ticket-operations",
+    "giveaway-logs": "core-giveaway-engine",
+    "bot-startup-logs": "system-boot-sequence",
+    "bot-shutdown-logs": "system-shutdown-sequence",
+    "bot-status-logs": "system-presence-state",
+    "bot-error-logs": "system-error-terminal",
+    "database-logs": "system-database-watch",
+    "backup-logs": "system-backup-vault",
+    "vault-logs": "system-vault-integrity",
+    "api-logs": "system-api-monitor",
+    "performance-logs": "system-performance-pulse",
+    "music-play-logs": "audio-playback",
+    "music-skip-logs": "audio-skip-sequence",
+    "music-stop-logs": "audio-session-termination",
+    "music-queue-logs": "audio-queue-state",
+    "music-error-logs": "audio-engine-errors",
+    "invite-create-logs": "signal-invite-genesis",
+    "invite-delete-logs": "signal-invite-revocation",
+    "boost-logs": "signal-boost-events",
+    "emoji-logs": "signal-emoji-registry",
+    "sticker-logs": "signal-sticker-registry",
+    "event-logs": "signal-event-calendar",
+    "stage-logs": "signal-stage-activity",
+    "dashboard-login-logs": "control-authentication",
+    "dashboard-settings-logs": "control-configuration",
+    "dashboard-admin-logs": "control-operator-actions",
+    "dashboard-security-logs": "control-security-monitor",
+}
+
+NEW_TO_LEGACY_CHANNEL_MAP: Dict[str, str] = {
+    new_name: old_name for old_name, new_name in LEGACY_CHANNEL_MIGRATION_MAP.items()
+}
+
+# Sensitive destinations restricted to server owner and administrators.
+OWNER_RESTRICTED_CHANNELS: Set[str] = {
+    "system-error-terminal",
+    "system-database-watch",
+    "system-backup-vault",
+    "system-vault-integrity",
+    "threat-nuke-detection",
+    "threat-raid-detection",
+    "threat-incident-center",
+    "control-authentication",
+    "control-operator-actions",
+    "control-security-monitor",
+}
+
+
+def all_manifest_channels() -> List[str]:
+    """Return all 77 dedicated channel names in manifest order."""
+    return [channel for channels in LOG_CHANNEL_MANIFEST.values() for channel in channels]
+
+
+LOG_CHANNEL_COUNT: int = sum(len(channels) for channels in LOG_CHANNEL_MANIFEST.values())
