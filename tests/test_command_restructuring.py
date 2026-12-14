@@ -65,9 +65,9 @@ async def test_root_command_count_and_headroom():
     root_names = {c.name for c in root_items}
 
     assert len(root_items) <= 100, f"Exceeded Discord 100 limit, got {len(root_items)}: {root_names}"
-    assert len(root_items) == 62, f"Expected 62 root items, got {len(root_items)}: {root_names}"
+    assert len(root_items) == 63, f"Expected 63 root items, got {len(root_items)}: {root_names}"
     headroom = 100 - len(root_items)
-    assert headroom == 38, f"Expected 38 headroom slots, got {headroom}"
+    assert headroom == 37, f"Expected 37 headroom slots, got {headroom}"
 
 
 @pytest.mark.asyncio
@@ -153,6 +153,7 @@ async def test_retained_and_new_groups():
         "social",
         "booster",
         "suggest",
+        "server",
     }
     root_items = bot.tree.get_commands()
     actual_groups = {

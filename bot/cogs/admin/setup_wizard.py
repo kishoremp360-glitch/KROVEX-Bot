@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Optional
 
@@ -10,6 +11,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot.core.context import UnifiedContext
+from bot.services.server_intelligence import audit_guild_permissions, capture_guild_structure_snapshot
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
@@ -980,6 +982,27 @@ class SetupWizard(commands.GroupCog, group_name="setup", group_description="Inte
                     actions_done.append("🤖 Enabled AutoMod protection baseline")
             except Exception as err:
                 warnings.append(f"⚠️ AutoMod baseline skipped: {err}")
+
+        # 7. Capture initial Server Intelligence blueprint & run permission audit
+        try:
+            db = getattr(self.bot, "db_manager", None) or getattr(self.bot, "db", None)
+            if db is not None:
+                snap = capture_guild_structure_snapshot(guild)
+                await db.execute(
+                    "INSERT INTO guild_structure_snapshots (guild_id, created_by, snapshot_json, sha256) VALUES (?, ?, ?, ?)",
+                    (guild.id, ctx.author.id, json.dumps(snap), snap["sha256"]),
+                )
+                actions_done.append(f"📐 Saved initial server blueprint (`{snap['sha256'][:10]}`)")
+            audit = audit_guild_permissions(guild)
+            if audit["everyone_risks"]:
+                warnings.append(
+                    f"⚠️ Permission audit (`{audit['score']}/100`): `@everyone` has dangerous permissions: "
+                    f"{', '.join(audit['everyone_risks'][:5])} (run `/server audit`)"
+                )
+            else:
+                actions_done.append(f"🔍 Permission audit score: `{audit['score']}/100` (run `/server overview`)")
+        except Exception as err:
+            warnings.append(f"⚠️ Server Intelligence check skipped: {err}")
 
         summary_parts = []
         if actions_done:
