@@ -982,6 +982,51 @@ CREATE TABLE IF NOT EXISTS soul_usage_counters (
 );
 
 -- ========================================================
+-- KROVEX COMMUNITY & LEVELING PLATFORM (Phase 6)
+-- ========================================================
+CREATE TABLE IF NOT EXISTS community_missions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    code TEXT NOT NULL,
+    title TEXT NOT NULL,
+    period TEXT NOT NULL DEFAULT 'daily',
+    reward_xp INTEGER NOT NULL DEFAULT 50,
+    reward_coins INTEGER NOT NULL DEFAULT 25,
+    enabled BOOLEAN NOT NULL DEFAULT 1,
+    UNIQUE(guild_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS community_mission_claims (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    mission_code TEXT NOT NULL,
+    period_key TEXT NOT NULL,
+    claimed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, user_id, mission_code, period_key)
+);
+
+CREATE TABLE IF NOT EXISTS community_badges (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    badge_code TEXT NOT NULL,
+    badge_label TEXT NOT NULL,
+    awarded_by INTEGER,
+    awarded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, user_id, badge_code)
+);
+
+CREATE TABLE IF NOT EXISTS community_polls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    question TEXT NOT NULL,
+    options_json TEXT NOT NULL,
+    votes_json TEXT NOT NULL DEFAULT '{}',
+    created_by INTEGER NOT NULL,
+    closed BOOLEAN NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ========================================================
 -- KROVEX ULTIMATE VOICE CONTROL CENTRE
 -- ========================================================
 CREATE TABLE IF NOT EXISTS vc_action_logs (

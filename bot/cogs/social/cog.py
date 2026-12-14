@@ -9,6 +9,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot.core.context import UnifiedContext
+from bot.services.community_platform import CommunityPlatformService
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
 from bot.utils.logger import get_logger
@@ -379,6 +380,135 @@ class Social(commands.GroupCog, group_name="social"):
     ])
     async def leaderboard_slash(self, interaction: discord.Interaction, category: str = "levels") -> None:
         await self._execute_leaderboard(UnifiedContext.from_interaction(interaction), category)
+
+    @app_commands.command(name="missions", description="View daily and weekly community missions")
+    async def missions_slash(self, interaction: discord.Interaction) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild:
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        svc = CommunityPlatformService(db)
+        missions = await svc.list_missions(ctx.guild.id)
+        lines = [
+            f"• `{m['code']}` — **{m['title']}** (`{m['period']}`) → `+{m['reward_xp']} XP`, `+{m['reward_coins']} Coins`"
+            for m in missions
+        ]
+        await ctx.reply(
+            embed=EmbedBuilder.base(
+                title=f"🎯 Community Missions • {ctx.guild.name}",
+                description="\n".join(lines) + "\n\nUse `/social claim <code >` to claim!",
+                color=0x8B5CF6,
+            )
+        )
+
+    @app_commands.command(name="claim", description="Claim rewards for a daily or weekly mission")
+    @app_commands.describe(mission_code="Mission code (e.g. daily_checkin)")
+    async def claim_slash(self, interaction: discord.Interaction, mission_code: str) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild:
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        svc = CommunityPlatformService(db)
+        ok, msg, _ = await svc.claim_mission(
+            ctx.guild.id,
+            ctx.author.id,
+            mission_code,
+            level_repo=getattr(self.bot, "level_repo", None),
+            user_repo=getattr(self.bot, "user_repo", None),
+        )
+        if ok:
+            await ctx.send_success("Mission Claimed", msg)
+        else:
+            await ctx.send_error("Cannot Claim", msg)
+
+    @app_commands.command(name="badges", description="View earned community achievement badges")
+    @app_commands.describe(member="Target member (defaults to you)")
+    async def badges_slash(self, interaction: discord.Interaction, member: Optional[discord.Member] = None) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild:
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        target = member or ctx.author
+        badges = await CommunityPlatformService(db).list_badges(ctx.guild.id, target.id)
+        desc = "\n".join(f"• **{b['badge_label']}** (`{b['badge_code']}`)" for b in badges) or "No badges earned yet."
+        await ctx.reply(embed=EmbedBuilder.base(title=f"🏅 Badges • {target.display_name}", description=desc, color=0x22D3EE))
+
+    @app_commands.command(name="awardbadge", description="Award a community badge to a member (Admin only)")
+    @app_commands.describe(member="Target member", code="Short badge code", label="Display label")
+    @app_commands.default_permissions(administrator=True)
+    async def awardbadge_slash(
+        self,
+        interaction: discord.Interaction,
+        member: discord.Member,
+        code: str,
+        label: str,
+    ) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild or not isinstance(ctx.author, discord.Member) or not ctx.author.guild_permissions.administrator:
+            await ctx.send_error("Permission Denied", "Administrator permission is required.")
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        await CommunityPlatformService(db).award_badge(ctx.guild.id, member.id, code, label, awarded_by=ctx.author.id)
+        await ctx.send_success("Badge Awarded", f"Awarded **{label}** to {member.mention}.")
+
+    @app_commands.command(name="poll", description="Create a persisted community poll")
+    @app_commands.describe(question="Poll question", options_csv="Comma-separated options (2-6)")
+    async def poll_slash(self, interaction: discord.Interaction, question: str, options_csv: str) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=False)
+        if not ctx.guild:
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        opts = [o.strip() for o in options_csv.split(",") if o.strip()]
+        try:
+            poll_id = await CommunityPlatformService(db).create_poll(ctx.guild.id, ctx.author.id, question, opts)
+        except ValueError as err:
+            await ctx.send_error("Invalid Poll", str(err))
+            return
+        body = "\n".join(f"`{idx}.` {opt}" for idx, opt in enumerate(opts[:6], start=1))
+        await ctx.reply(
+            embed=EmbedBuilder.base(
+                title=f"📊 Community Poll #{poll_id}",
+                description=f"**{question}**\n\n{body}\n\nVote with `/social vote {poll_id} <option_number>`",
+                color=0x8B5CF6,
+            )
+        )
+
+    @app_commands.command(name="vote", description="Vote in a community poll")
+    @app_commands.describe(poll_id="Poll ID", option_number="1-based option number")
+    async def vote_slash(self, interaction: discord.Interaction, poll_id: int, option_number: int) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        if not ctx.guild:
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        ok, msg, _ = await CommunityPlatformService(db).vote_poll(ctx.guild.id, poll_id, ctx.author.id, option_number)
+        if ok:
+            await ctx.send_success("Vote Recorded", msg)
+        else:
+            await ctx.send_error("Vote Failed", msg)
 
     # ── Prefix Commands ──────────────────────────────────────────────────────
 
