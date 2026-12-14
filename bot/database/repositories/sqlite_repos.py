@@ -1260,6 +1260,28 @@ class TicketRepository:
             "avg_rating": round(avg_rating["avg_r"], 2) if avg_rating and avg_rating["avg_r"] else 0.0,
         }
 
+    async def get_staff_resolution_stats(self, guild_id: int, limit: int = 5) -> List[Dict[str, Any]]:
+        """Return per-staff ticket resolution counts and average ratings."""
+        rows = await self.db.fetchall(
+            """SELECT closed_by AS staff_id,
+                      COUNT(*) AS resolved_count,
+                      AVG(rating) AS avg_rating
+               FROM tickets
+               WHERE guild_id = ? AND status = 'closed' AND closed_by IS NOT NULL
+               GROUP BY closed_by
+               ORDER BY resolved_count DESC
+               LIMIT ?""",
+            (guild_id, max(1, min(int(limit), 20))),
+        )
+        return [
+            {
+                "staff_id": int(r["staff_id"]),
+                "resolved_count": int(r["resolved_count"]),
+                "avg_rating": round(float(r["avg_rating"]), 2) if r["avg_rating"] is not None else None,
+            }
+            for r in rows
+        ]
+
 
 class ReactionRoleRepository:
     """Repository handling reaction roles, button panels, and dropdown menus."""

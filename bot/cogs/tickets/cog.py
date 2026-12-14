@@ -369,6 +369,14 @@ class TicketsCog(commands.GroupCog, group_name="ticket"):
         embed.add_field(name="Claimed Tickets", value=f"🟡 `{stats['claimed']}`", inline=True)
         embed.add_field(name="Closed Tickets", value=f"🔴 `{stats['closed']}`", inline=True)
         embed.add_field(name="Average Rating", value=f"⭐ `{stats['avg_rating']} / 5.0`", inline=True)
+        if hasattr(self.bot.ticket_repo, "get_staff_resolution_stats"):
+            staff_stats = await self.bot.ticket_repo.get_staff_resolution_stats(ctx.guild.id, limit=5)
+            if staff_stats:
+                lines = []
+                for idx, row in enumerate(staff_stats, start=1):
+                    rating_str = f" • ⭐ {row['avg_rating']}" if row["avg_rating"] is not None else ""
+                    lines.append(f"`#{idx}` <@{row['staff_id']}> — **{row['resolved_count']}** closed{rating_str}")
+                embed.add_field(name="Top Staff Resolvers", value="\n".join(lines), inline=False)
         await ctx.reply(embed=embed)
 
     async def _execute_rating(self, ctx: UnifiedContext, stars: int, feedback: Optional[str] = None) -> None:

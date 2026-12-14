@@ -242,23 +242,34 @@ class TicketCloseConfirmView(discord.ui.View):
                     interaction.user.id, ticket.get("creator_id"), 0xEF4444,
                 )
 
-            # Generate transcript and send to transcript channel if configured
+            # Generate transcript and send to transcript channel (or #ticket-logs fallback)
             settings = await bot.ticket_repo.get_settings(interaction.guild_id)
             transcript_channel_id = settings.get("transcript_channel_id") if settings else None
-            if transcript_channel_id and interaction.guild:
-                tch = interaction.guild.get_channel(transcript_channel_id)
-                if isinstance(tch, discord.TextChannel):
-                    from bot.cogs.tickets.transcript import generate_transcript
-                    t_file = await generate_transcript(channel)
-                    embed = EmbedBuilder.base(
-                        title=f"📁 Ticket Closed: #{channel.name}",
-                        description=f"Closed by {interaction.user.mention} | Channel ID: `{channel.id}`",
-                        color=BRAND_COLOR,
-                    )
+            tch = interaction.guild.get_channel(transcript_channel_id) if (transcript_channel_id and interaction.guild) else None
+            if not isinstance(tch, discord.TextChannel) and interaction.guild:
+                logging_repo = getattr(bot, "logging_repo", None)
+                if logging_repo and hasattr(logging_repo, "get_channel_destinations"):
                     try:
-                        await tch.send(embed=embed, file=t_file)
-                    except Exception as e:
-                        logger.warning("Could not dispatch transcript: %s", e)
+                        dests = await logging_repo.get_channel_destinations(interaction.guild.id)
+                        rec = dests.get("ticket-logs", {}) if isinstance(dests, dict) else {}
+                        if rec.get("channel_id"):
+                            tch = interaction.guild.get_channel(int(rec["channel_id"]))
+                    except Exception:
+                        pass
+                if not isinstance(tch, discord.TextChannel):
+                    tch = discord.utils.get(interaction.guild.text_channels, name="ticket-logs")
+            if isinstance(tch, discord.TextChannel):
+                from bot.cogs.tickets.transcript import generate_transcript
+                t_file = await generate_transcript(channel)
+                embed = EmbedBuilder.base(
+                    title=f"📁 Ticket Closed: #{channel.name}",
+                    description=f"Closed by {interaction.user.mention} | Channel ID: `{channel.id}`",
+                    color=BRAND_COLOR,
+                )
+                try:
+                    await tch.send(embed=embed, file=t_file)
+                except Exception as e:
+                    logger.warning("Could not dispatch transcript: %s", e)
 
             # Send rating view to ticket creator via central rate-limited DM Queue
             if ticket.get("creator_id") and interaction.guild:

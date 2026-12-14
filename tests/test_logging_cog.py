@@ -434,3 +434,41 @@ async def test_unified_autosetup_arms_security_and_attaches_actions_view():
     bot.automod_repo.update_settings.assert_awaited_once_with(ctx.guild.id, enabled=1)
     ctx.reply.assert_awaited_once()
     assert isinstance(ctx.reply.call_args.kwargs.get("view"), UnifiedSetupActionsView)
+
+
+@pytest.mark.asyncio
+async def test_ticket_staff_resolution_stats_and_stats_embed(tmp_path):
+    """Test TicketRepository.get_staff_resolution_stats and /ticket stats Top Staff Resolvers."""
+    from bot.database.sqlite_manager import SQLiteDatabaseManager
+    from bot.database.repositories.sqlite_repos import TicketRepository
+    from bot.cogs.tickets.cog import TicketsCog
+
+    db = SQLiteDatabaseManager(db_path=tmp_path / "tickets_stats.sqlite")
+    await db.connect()
+    try:
+        repo = TicketRepository(db)
+        await repo.create_ticket(9100, 5001, 101, 1, "Support")
+        await repo.close_ticket(5001, 8001, "Solved")
+        await repo.rate_ticket(5001, 5, "Fast help!")
+        await repo.create_ticket(9100, 5002, 102, 2, "Support")
+        await repo.close_ticket(5002, 8001, "Done")
+
+        staff_stats = await repo.get_staff_resolution_stats(9100)
+        assert len(staff_stats) == 1
+        assert staff_stats[0]["staff_id"] == 8001
+        assert staff_stats[0]["resolved_count"] == 2
+        assert staff_stats[0]["avg_rating"] == 5.0
+
+        bot = MagicMock()
+        bot.ticket_repo = repo
+        cog = TicketsCog(bot)
+        ctx = _make_ctx()
+        ctx.guild.id = 9100
+        await cog._execute_stats(ctx)
+
+        ctx.reply.assert_awaited_once()
+        embed = ctx.reply.call_args.kwargs["embed"]
+        field_names = [f.name for f in embed.fields]
+        assert "Top Staff Resolvers" in field_names
+    finally:
+        await db.close()
