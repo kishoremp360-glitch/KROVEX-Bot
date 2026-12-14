@@ -1183,6 +1183,32 @@ CREATE TABLE IF NOT EXISTS guild_structure_snapshots (
     sha256 TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Community Suggestions System
+CREATE TABLE IF NOT EXISTS suggestion_settings (
+    guild_id INTEGER PRIMARY KEY,
+    channel_id INTEGER,
+    enabled BOOLEAN NOT NULL DEFAULT 1,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS suggestions (
+    suggestion_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    author_id INTEGER NOT NULL,
+    channel_id INTEGER NOT NULL,
+    message_id INTEGER,
+    content TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    upvotes TEXT NOT NULL DEFAULT '[]',
+    downvotes TEXT NOT NULL DEFAULT '[]',
+    staff_id INTEGER,
+    staff_reason TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_suggestions_guild_status
+    ON suggestions (guild_id, status, suggestion_id DESC);
 """
 
 

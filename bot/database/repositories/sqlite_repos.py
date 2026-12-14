@@ -3920,3 +3920,113 @@ class OwnerDashboardAuditRepository:
         return OwnerDashboardAuditRecord.from_row(dict(row))
 
 
+
+
+class SuggestionRepository:
+    """Repository handling guild suggestion settings, submissions, votes, and staff decisions."""
+
+    def __init__(self, db: SQLiteDatabaseManager) -> None:
+        self.db = db
+
+    async def get_settings(self, guild_id: int) -> Dict[str, Any]:
+        row = await self.db.fetchone(
+            "SELECT * FROM suggestion_settings WHERE guild_id = ?",
+            (guild_id,),
+        )
+        if not row:
+            await self.db.execute(
+                "INSERT OR IGNORE INTO suggestion_settings (guild_id) VALUES (?)",
+                (guild_id,),
+            )
+            row = await self.db.fetchone(
+                "SELECT * FROM suggestion_settings WHERE guild_id = ?",
+                (guild_id,),
+            )
+        return dict(row) if row else {}
+
+    async def set_channel(self, guild_id: int, channel_id: Optional[int]) -> None:
+        await self.get_settings(guild_id)
+        await self.db.execute(
+            """UPDATE suggestion_settings
+               SET channel_id = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE guild_id = ?""",
+            (channel_id, guild_id),
+        )
+
+    async def create_suggestion(
+        self,
+        guild_id: int,
+        author_id: int,
+        channel_id: int,
+        content: str,
+    ) -> int:
+        cursor = await self.db.execute(
+            """INSERT INTO suggestions (guild_id, author_id, channel_id, content)
+               VALUES (?, ?, ?, ?)""",
+            (guild_id, author_id, channel_id, content),
+        )
+        return int(cursor.lastrowid)
+
+    async def set_message_id(self, suggestion_id: int, message_id: int) -> None:
+        await self.db.execute(
+            """UPDATE suggestions
+               SET message_id = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE suggestion_id = ?""",
+            (message_id, suggestion_id),
+        )
+
+    async def get_suggestion(self, suggestion_id: int) -> Optional[Dict[str, Any]]:
+        row = await self.db.fetchone(
+            "SELECT * FROM suggestions WHERE suggestion_id = ?",
+            (suggestion_id,),
+        )
+        return dict(row) if row else None
+
+    async def toggle_vote(
+        self,
+        suggestion_id: int,
+        user_id: int,
+        vote_type: str,
+    ) -> Optional[Dict[str, Any]]:
+        row = await self.get_suggestion(suggestion_id)
+        if not row:
+            return None
+        upvotes = set(json.loads(row.get("upvotes") or "[]"))
+        downvotes = set(json.loads(row.get("downvotes") or "[]"))
+        uid = int(user_id)
+
+        if vote_type == "up":
+            if uid in upvotes:
+                upvotes.remove(uid)
+            else:
+                upvotes.add(uid)
+                downvotes.discard(uid)
+        elif vote_type == "down":
+            if uid in downvotes:
+                downvotes.remove(uid)
+            else:
+                downvotes.add(uid)
+                upvotes.discard(uid)
+
+        await self.db.execute(
+            """UPDATE suggestions
+               SET upvotes = ?, downvotes = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE suggestion_id = ?""",
+            (json.dumps(sorted(upvotes)), json.dumps(sorted(downvotes)), suggestion_id),
+        )
+        return await self.get_suggestion(suggestion_id)
+
+    async def set_status(
+        self,
+        suggestion_id: int,
+        status: str,
+        staff_id: int,
+        reason: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        await self.db.execute(
+            """UPDATE suggestions
+               SET status = ?, staff_id = ?, staff_reason = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE suggestion_id = ?""",
+            (status, staff_id, reason, suggestion_id),
+        )
+        return await self.get_suggestion(suggestion_id)

@@ -51,6 +51,7 @@ from bot.database.repositories import (
     EmbedRepository,
     StickyRepository,
     OwnerDashboardAuditRepository,
+    SuggestionRepository,
 )
 from bot.services.ai import GeminiProvider, SoulService
 from bot.services.custom_command_service import CustomCommandService
@@ -447,6 +448,7 @@ class DeathBot(commands.AutoShardedBot):
             self.embed_repo = EmbedRepository(self.db_manager)
             self.sticky_repo = StickyRepository(self.db_manager)
             self.owner_dashboard_audit_repo = OwnerDashboardAuditRepository(self.db_manager)
+            self.suggestion_repo = SuggestionRepository(self.db_manager)
             logger.info("Central SQLite database and all repositories initialized successfully.")
         except Exception as err:
             logger.error("Failed to initialize SQLite database: %s", err, exc_info=True)
