@@ -447,10 +447,10 @@ async def test_ticket_staff_resolution_stats_and_stats_embed(tmp_path):
     await db.connect()
     try:
         repo = TicketRepository(db)
-        await repo.create_ticket(9100, 5001, 101, 1, "Support")
+        await repo.create_ticket(9100, 5001, 101, "Support")
         await repo.close_ticket(5001, 8001, "Solved")
         await repo.rate_ticket(5001, 5, "Fast help!")
-        await repo.create_ticket(9100, 5002, 102, 2, "Support")
+        await repo.create_ticket(9100, 5002, 102, "Support")
         await repo.close_ticket(5002, 8001, "Done")
 
         staff_stats = await repo.get_staff_resolution_stats(9100)
