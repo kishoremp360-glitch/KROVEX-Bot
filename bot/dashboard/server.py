@@ -213,6 +213,7 @@ class DashboardServer:
         self.app.router.add_post("/api/guilds/{guild_id}/security/incidents/{incident_id}/status", self.handle_incident_status_update)
         self.app.router.add_get("/api/guilds/{guild_id}/security/snapshots", self.handle_guild_snapshots)
         self.app.router.add_post("/api/guilds/{guild_id}/security/snapshots", self.handle_guild_snapshot_create)
+        self.app.router.add_get("/api/guilds/{guild_id}/security/snapshots/export", self.handle_guild_snapshot_export)
         self.app.router.add_post("/api/guilds/{guild_id}/security/lockdown", self.handle_guild_lockdown)
         self.app.router.add_get("/api/guilds/{guild_id}/security/allowlist", self.handle_guild_allowlist)
         self.app.router.add_post("/api/guilds/{guild_id}/security/allowlist", self.handle_guild_allowlist_update)
@@ -931,6 +932,43 @@ class DashboardServer:
         return web.json_response({"status": "created", "sha256": snap["sha256"], "roles": len(snap["roles"]), "channels": len(snap["channels"])})
 
     @require_auth
+    async def handle_guild_snapshot_export(self, request: web.Request) -> web.Response:
+        """Export a guild structure snapshot as a downloadable JSON template."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        db = getattr(self.bot, "db", None) or getattr(self.bot, "db_manager", None)
+        if db is None:
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+        snap_id = request.query.get("snapshot_id")
+        if snap_id and snap_id.isdigit():
+            row = await db.fetchone(
+                "SELECT id, sha256, created_at, snapshot_json FROM guild_structure_snapshots WHERE guild_id = ? AND id = ?",
+                (guild_id, int(snap_id)),
+            )
+        else:
+            row = await db.fetchone(
+                "SELECT id, sha256, created_at, snapshot_json FROM guild_structure_snapshots WHERE guild_id = ? ORDER BY id DESC LIMIT 1",
+                (guild_id,),
+            )
+        if not row:
+            return web.json_response({"error": "NotFound", "message": "No snapshot found for this guild"}, status=404)
+        import json as _json
+        template_payload = {
+            "format": "krovex-server-template-v1",
+            "guild_id": str(guild_id),
+            "snapshot_id": row["id"],
+            "sha256": row["sha256"],
+            "created_at": str(row["created_at"]),
+            "structure": _json.loads(row["snapshot_json"]),
+        }
+        return web.Response(
+            text=_json.dumps(template_payload, indent=2),
+            content_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="krovex-template-{guild_id}.json"'},
+        )
+
+    @require_auth
     @require_csrf
     async def handle_guild_lockdown(self, request: web.Request) -> web.Response:
         """Engage or lift safe channel-overwrite-preserving lockdown for an owned guild."""
@@ -1525,8 +1563,8 @@ class DashboardServer:
   .hdr{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:20px;flex-wrap:wrap;animation:fadeUp .45s ease both}
   .brand{font-size:1.7rem;font-weight:800;letter-spacing:-.02em}.sub{color:var(--muted);font-size:1rem;margin-top:4px}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  .card{background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 10px 30px rgba(23,32,51,.05);backdrop-filter:blur(6px);animation:fadeUp .5s ease both;transition:transform .18s ease, box-shadow .18s ease}
-  .card:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(23,32,51,.08)}
+  .card{background:rgba(255,255,255,.58);border:1px solid rgba(255,255,255,.76);border-radius:22px;padding:20px;box-shadow:0 14px 40px rgba(23,32,51,.08),inset 0 1px 0 rgba(255,255,255,.88);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);animation:fadeUp .5s ease both;transition:transform .2s ease, box-shadow .2s ease}
+  .card:hover{transform:translateY(-2px);box-shadow:0 18px 44px rgba(109,92,231,.12),inset 0 1px 0 rgba(255,255,255,.92)}
   .grid .card:nth-child(1){animation-delay:.05s}.grid .card:nth-child(2){animation-delay:.1s}.grid .card:nth-child(3){animation-delay:.15s}.grid .card:nth-child(4){animation-delay:.2s}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
   .btn{appearance:none;border:1px solid #D7DDEA;background:#fff;color:var(--text);padding:11px 16px;border-radius:12px;font:inherit;font-size:.96rem;font-weight:700;cursor:pointer;transition:all .18s ease}
@@ -1612,6 +1650,17 @@ class DashboardServer:
       <div class="card"><h3>Recent Incidents</h3><pre id="incidents">-</pre></div>
       <div class="card"><h3>AutoMod Violations</h3><pre id="automod">-</pre></div>
       <div class="card"><h3>Moderation Cases</h3><pre id="cases">-</pre></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h3 style="margin:0">Server Template Export &amp; Snapshot Restore</h3>
+        <div class="row">
+          <button class="btn" onclick="captureTemplate()">📸 Capture Template</button>
+          <button class="btn" onclick="exportTemplate()">⬇️ Export JSON</button>
+          <button class="btn primary" onclick="restoreTemplate()">♻️ Restore Latest</button>
+        </div>
+      </div>
+      <div id="templateInfo" class="muted">Loading latest server snapshot...</div>
     </div>
     <div class="card" style="margin-top:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
@@ -1758,9 +1807,37 @@ async function logout(){
   await fetchMe(true);
   await loadGuilds();
   const sel=document.getElementById('guildSel');
-  sel.addEventListener('change', ()=>{ loadSec(); loadLogs(); });
+  sel.addEventListener('change', ()=>{ loadSec(); loadLogs(); loadTemplates(); });
   setInterval(()=>{ if(gid()){ loadSec(); loadLogs(); } }, 10000);
 })();
+async function loadTemplates(){
+  const id = gid(); if(!id) return;
+  const r = await api(`/api/guilds/${id}/security/snapshots`);
+  if(!r.ok || !r.body) return;
+  const snaps = r.body.snapshots || [];
+  const el = document.getElementById('templateInfo');
+  if(!el) return;
+  if(!snaps.length){ el.textContent = 'No snapshots captured yet. Click 📸 Capture Template to create one.'; return; }
+  const s = snaps[0];
+  el.textContent = `Latest Snapshot #${s.id} • SHA-256: ${String(s.sha256||'').slice(0,12)}... • Captured: ${s.created_at||''}`;
+}
+async function captureTemplate(){
+  const id = gid(); if(!id) return;
+  const r = await api(`/api/guilds/${id}/security/snapshots`, {method:'POST', body:'{}'});
+  if(r.ok){ msg(`Captured template (${r.body.roles||0} roles, ${r.body.channels||0} channels).`, 'ok'); await loadTemplates(); }
+  else msg((r.body&&r.body.message)||'Capture failed.');
+}
+function exportTemplate(){
+  const id = gid(); if(!id) return;
+  window.open(`/api/guilds/${id}/security/snapshots/export`, '_blank');
+}
+async function restoreTemplate(){
+  const id = gid(); if(!id) return;
+  if(!confirm('Restore missing roles/channels from the latest snapshot?')) return;
+  const r = await api(`/api/guilds/${id}/security/snapshots/restore`, {method:'POST', body:'{}'});
+  if(r.ok){ msg('Server template restore completed.', 'ok'); await loadTemplates(); }
+  else msg((r.body&&r.body.message)||'Restore failed.');
+}
 let currentSilentLogs = false;
 async function loadLogs(){
   const id = gid(); if(!id) return;

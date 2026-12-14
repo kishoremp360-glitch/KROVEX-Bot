@@ -472,3 +472,42 @@ async def test_ticket_staff_resolution_stats_and_stats_embed(tmp_path):
         assert "Top Staff Resolvers" in field_names
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_snapshot_export_and_liquid_glass_ui(tmp_path):
+    """Test /api/guilds/{id}/security/snapshots/export and Liquid Glass UI styling."""
+    import json
+    from bot.database.sqlite_manager import SQLiteDatabaseManager
+    from bot.dashboard.server import DashboardServer
+
+    db = SQLiteDatabaseManager(db_path=tmp_path / "snap_export.sqlite")
+    await db.connect()
+    try:
+        snap_payload = {"roles": [{"name": "Member"}], "channels": [{"name": "general"}], "sha256": "abc123"}
+        await db.execute(
+            "INSERT INTO guild_structure_snapshots (guild_id, created_by, snapshot_json, sha256) VALUES (?, ?, ?, ?)",
+            (9200, 111, json.dumps(snap_payload), "abc123"),
+        )
+        bot = MagicMock()
+        bot.db = db
+        bot.config = MagicMock(dashboard_redirect_uri="http://localhost:10000/callback", owner_ids=[1])
+
+        srv = DashboardServer(bot=bot, host="127.0.0.1", port=0)
+        srv._authorize_guild_request = AsyncMock(return_value=(9200, None))
+
+        req = MagicMock()
+        req.query = {}
+        resp = await srv.handle_guild_snapshot_export.__wrapped__(srv, req)
+        assert resp.status == 200
+        assert "attachment" in resp.headers.get("Content-Disposition", "")
+        exported = json.loads(resp.text)
+        assert exported["format"] == "krovex-server-template-v1"
+        assert exported["sha256"] == "abc123"
+        assert exported["structure"]["roles"][0]["name"] == "Member"
+
+        page = await srv.handle_security_dashboard_page(MagicMock())
+        assert "backdrop-filter:blur(22px) saturate(180%)" in page.text
+        assert "Server Template Export" in page.text
+    finally:
+        await db.close()
