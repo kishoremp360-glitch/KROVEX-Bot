@@ -523,9 +523,12 @@ async def test_leveling_auto_promotion_milestones():
     cog = LevelingCog(bot)
     cog.voice_xp_loop.cancel()
 
-    new_role = MagicMock(spec=discord.Role, id=1, name="🌱 New Member", position=2, mention="<@&1>")
-    member_role = MagicMock(spec=discord.Role, id=2, name="✨ Member", position=3, mention="<@&2>")
-    regular_role = MagicMock(spec=discord.Role, id=3, name="💜 Regular", position=4, mention="<@&3>")
+    new_role = MagicMock(spec=discord.Role, id=1, position=2, mention="<@&1>")
+    new_role.name = "🌱 New Member"
+    member_role = MagicMock(spec=discord.Role, id=2, position=3, mention="<@&2>")
+    member_role.name = "✨ Member"
+    regular_role = MagicMock(spec=discord.Role, id=3, position=4, mention="<@&3>")
+    regular_role.name = "💜 Regular"
 
     guild = MagicMock(spec=discord.Guild)
     guild.id = 9300
