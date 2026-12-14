@@ -511,3 +511,43 @@ async def test_dashboard_snapshot_export_and_liquid_glass_ui(tmp_path):
         assert "Server Template Export" in page.text
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_leveling_auto_promotion_milestones():
+    """Test LevelingCog._apply_community_milestones promotes New Member -> Member -> Regular."""
+    from bot.cogs.leveling.cog import LevelingCog
+
+    bot = MagicMock()
+    bot.dispatch = MagicMock()
+    cog = LevelingCog(bot)
+    cog.voice_xp_loop.cancel()
+
+    new_role = MagicMock(spec=discord.Role, id=1, name="🌱 New Member", position=2, mention="<@&1>")
+    member_role = MagicMock(spec=discord.Role, id=2, name="✨ Member", position=3, mention="<@&2>")
+    regular_role = MagicMock(spec=discord.Role, id=3, name="💜 Regular", position=4, mention="<@&3>")
+
+    guild = MagicMock(spec=discord.Guild)
+    guild.id = 9300
+    guild.roles = [new_role, member_role, regular_role]
+    guild.me = MagicMock(spec=discord.Member)
+    guild.me.guild_permissions = discord.Permissions(manage_roles=True)
+    guild.me.top_role = MagicMock(spec=discord.Role, position=20)
+
+    member = MagicMock(spec=discord.Member)
+    member.id = 444
+    member.display_name = "Rai"
+    member.mention = "<@444>"
+    member.roles = [new_role]
+    member.add_roles = AsyncMock()
+    member.remove_roles = AsyncMock()
+
+    target_ch = MagicMock(spec=discord.TextChannel)
+    target_ch.send = AsyncMock()
+
+    promoted = await cog._apply_community_milestones(guild, member, new_lvl=5, target_ch=target_ch)
+    assert promoted == ["✨ Member"]
+    member.add_roles.assert_awaited_once_with(member_role, reason="KROVEX Auto-Promotion Milestone (Level 5)")
+    member.remove_roles.assert_awaited_once_with(new_role, reason="Promoted to ✨ Member")
+    bot.dispatch.assert_called_once()
+    assert bot.dispatch.call_args.args[2] == "role_add"

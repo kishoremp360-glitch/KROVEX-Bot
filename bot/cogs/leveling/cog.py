@@ -114,6 +114,64 @@ class LevelingCog(commands.GroupCog, group_name="level"):
                         except Exception as e:
                             logger.error("Failed to assign level reward role: %s", e)
 
+        await self._apply_community_milestones(guild, author, new_lvl, target_ch)
+
+    async def _apply_community_milestones(
+        self,
+        guild: discord.Guild,
+        member: discord.Member,
+        new_lvl: int,
+        target_ch: Optional[discord.abc.Messageable] = None,
+    ) -> List[str]:
+        """Auto-promote members across community milestone roles based on level."""
+        me = getattr(guild, "me", None)
+        if not me or not getattr(me.guild_permissions, "manage_roles", False):
+            return []
+
+        bot_top = getattr(getattr(me, "top_role", None), "position", 0)
+        roles_by_name = {getattr(r, "name", ""): r for r in (getattr(guild, "roles", []) or [])}
+        member_role_ids = {getattr(r, "id", None) for r in (getattr(member, "roles", []) or [])}
+        promoted: List[str] = []
+
+        milestones = [
+            (5, "✨ Member", "🌱 New Member"),
+            (15, "💜 Regular", None),
+        ]
+        for req_lvl, target_name, replace_name in milestones:
+            if new_lvl < req_lvl:
+                continue
+            target_role = roles_by_name.get(target_name)
+            if not target_role or getattr(target_role, "id", None) in member_role_ids:
+                continue
+            if getattr(target_role, "position", 0) >= bot_top:
+                continue
+            try:
+                await member.add_roles(target_role, reason=f"KROVEX Auto-Promotion Milestone (Level {new_lvl})")
+                promoted.append(target_name)
+                if replace_name:
+                    old_role = roles_by_name.get(replace_name)
+                    if old_role and getattr(old_role, "id", None) in member_role_ids and getattr(old_role, "position", 0) < bot_top:
+                        await member.remove_roles(old_role, reason=f"Promoted to {target_name}")
+                if hasattr(self.bot, "dispatch"):
+                    self.bot.dispatch(
+                        "krovex_audit_event",
+                        guild,
+                        "role_add",
+                        f"Milestone Promotion: {target_name}",
+                        f"**Member:** {member.mention}\n**Level:** `{new_lvl}`\n**Role:** {target_role.mention}",
+                        None,
+                        member.id,
+                        0x8B5CF6,
+                    )
+                if target_ch is not None:
+                    try:
+                        await target_ch.send(f"✨ **{member.display_name}** was promoted to {target_role.mention}!")
+                    except Exception:
+                        pass
+            except Exception as exc:
+                logger.warning("Failed milestone promotion '%s' for %s in guild %s: %s", target_name, member.id, guild.id, exc)
+        return promoted
+
     # =========================================================
     # CORE SHARED BUSINESS LOGIC
     # =========================================================
