@@ -18,6 +18,10 @@ on:
       - "tests/test_krovex_logging_redesign.py"
       - "tests/test_autolog_interaction.py"
 
+concurrency:
+  group: logging-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
