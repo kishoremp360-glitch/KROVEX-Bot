@@ -2,6 +2,7 @@
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { SpotlightCard } from "@/components/SpotlightCard";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { FeaturesAuthBanner } from "@/components/FeaturesAuthBanner";
 import { AmbientBackground } from "@/components/AmbientBackground";
 import { FEATURES_DATA } from "@/lib/featuresData";
 import { ArrowRight, Lock, CheckCircle2, Sparkles } from "lucide-react";
@@ -34,6 +35,8 @@ export default function FeaturesPage() {
             </LiquidButton>
           </div>
         </div>
+
+        <FeaturesAuthBanner />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {FEATURES_DATA.map((f, idx) => (
