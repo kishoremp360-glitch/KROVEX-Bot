@@ -234,6 +234,12 @@ class DashboardServer:
         self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
         self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
         self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
+        self.app.router.add_get("/api/guilds/{guild_id}/workflows", self.handle_guild_workflows)
+        self.app.router.add_post("/api/guilds/{guild_id}/workflows/{workflow_id}/toggle", self.handle_guild_workflow_toggle)
+        self.app.router.add_get("/api/guilds/{guild_id}/modcases", self.handle_guild_modcases)
+        self.app.router.add_get("/api/guilds/{guild_id}/soul", self.handle_guild_soul)
+        self.app.router.add_get("/api/owner/platform/overview", self.handle_owner_platform_overview)
+        self.app.router.add_post("/api/owner/platform/modules/{module_name}/toggle", self.handle_owner_module_toggle)
         self.app.router.add_get("/dashboard", self.handle_dashboard_redirect)
         self.app.router.add_get("/dashboard/security", self.handle_security_dashboard_page)
 
@@ -2029,3 +2035,128 @@ async function retryDeadLetters(){
 
         self._running = False
         logger.info("KROVEX Dashboard web server stopped.")
+
+    # =========================================================================
+    # PHASE 9: OWNER & GUILD COMMAND CENTER EXPANSION ENDPOINTS
+    # =========================================================================
+
+    @require_auth
+    async def handle_guild_workflows(self, request: web.Request) -> web.Response:
+        """Return guild workflow definitions and recent executions."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        repo = getattr(self.bot, "workflow_repo", None)
+        if not repo:
+            return web.json_response({"workflows": [], "executions": []})
+        workflows = await repo.list_workflows(guild_id)
+        executions = await repo.list_executions(guild_id, limit=25)
+        return web.json_response({"workflows": workflows, "executions": executions})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_workflow_toggle(self, request: web.Request) -> web.Response:
+        """Enable or disable a guild workflow with CSRF and guild authorization."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        try:
+            workflow_id = int(request.match_info["workflow_id"])
+            body = await request.json()
+        except Exception:
+            return web.json_response({"error": "BadRequest", "message": "Invalid workflow ID or JSON body"}, status=400)
+        enabled = bool(body.get("enabled", True))
+        repo = getattr(self.bot, "workflow_repo", None)
+        if not repo or not await repo.set_workflow_enabled(guild_id, workflow_id, enabled):
+            return web.json_response({"error": "NotFound", "message": "Workflow not found"}, status=404)
+        return web.json_response({"status": "ok", "workflow_id": workflow_id, "enabled": enabled})
+
+    @require_auth
+    async def handle_guild_modcases(self, request: web.Request) -> web.Response:
+        """Return recent moderation cases, modmail inbox summary, and staff workload."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        repo = getattr(self.bot, "mod_repo", None)
+        if not repo:
+            return web.json_response({"cases": [], "modmail": [], "workload": {}})
+        cases = await repo.list_recent_cases(guild_id, limit=25) if hasattr(repo, "list_recent_cases") else []
+        modmail = await repo.list_modmail_threads(guild_id, status="all", limit=20) if hasattr(repo, "list_modmail_threads") else []
+        workload = await repo.get_staff_workload_stats(guild_id) if hasattr(repo, "get_staff_workload_stats") else {}
+        return web.json_response({"cases": cases, "modmail": modmail, "workload": workload})
+
+    @require_auth
+    async def handle_guild_soul(self, request: web.Request) -> web.Response:
+        """Return guild SOUL AI configuration, usage summary, and knowledge count."""
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            return web.json_response({"config": {}, "usage": {"guild_used": 0}, "knowledge_count": 0})
+        from bot.services.ai.evolution import SoulKnowledgeService, SoulPersonaService, SoulQuotaService
+        cfg = await SoulPersonaService(db).get_guild_config(guild_id)
+        usage = await SoulQuotaService(db).get_usage_summary(guild_id)
+        kb_entries = await SoulKnowledgeService(db).list_entries(guild_id, limit=50)
+        return web.json_response({
+            "config": {
+                "enabled": bool(cfg.get("enabled", 1)),
+                "personality_style": cfg.get("personality_style", "tanglish_bro"),
+                "daily_quota_limit": cfg.get("daily_quota_limit", 500),
+                "user_daily_limit": cfg.get("user_daily_limit", 40),
+                "cooldown_seconds": cfg.get("cooldown_seconds", 3.0),
+            },
+            "usage": usage,
+            "knowledge_count": len(kb_entries),
+        })
+
+    @require_auth
+    async def handle_owner_platform_overview(self, request: web.Request) -> web.Response:
+        """Return platform-wide EventBus, ModuleRegistry, TaskRegistry, and DB status (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        reg = getattr(self.bot, "module_registry", None)
+        modules = [
+            {
+                "name": m.name,
+                "version": m.version,
+                "enabled": m.enabled,
+                "health_status": m.health_status,
+                "dependencies": m.dependencies,
+            }
+            for m in (reg.list_modules() if reg else [])
+        ]
+        bus = getattr(self.bot, "event_bus", None)
+        tasks = getattr(self.bot, "task_registry", None)
+        db = getattr(self.bot, "db_manager", None)
+        return web.json_response({
+            "modules": modules,
+            "event_bus": bus.get_metrics() if bus and hasattr(bus, "get_metrics") else {},
+            "tasks": tasks.list_tasks() if tasks and hasattr(tasks, "list_tasks") else [],
+            "db_connected": bool(db and getattr(db, "is_connected", False)),
+            "guilds": len(getattr(self.bot, "guilds", []) or []),
+        })
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_module_toggle(self, request: web.Request) -> web.Response:
+        """Toggle an allowlisted built-in module from the Owner Command Center (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        module_name = request.match_info["module_name"].strip().lower()
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"error": "BadRequest", "message": "Invalid JSON body"}, status=400)
+        enabled = bool(body.get("enabled", True))
+        if module_name == "core" and not enabled:
+            return web.json_response({"error": "ProtectedModule", "message": "Core module cannot be disabled"}, status=400)
+        reg = getattr(self.bot, "module_registry", None)
+        if not reg:
+            return web.json_response({"error": "ServiceUnavailable", "message": "Module registry unavailable"}, status=503)
+        ok, msg = await reg.set_enabled(module_name, enabled)
+        if not ok:
+            return web.json_response({"error": "ModuleToggleFailed", "message": msg}, status=400)
+        return web.json_response({"status": "ok", "module": module_name, "enabled": enabled, "message": msg})
