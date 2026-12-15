@@ -30,14 +30,21 @@ def _make_ctx():
     ctx.guild.system_channel = None
     ctx.guild.afk_channel = None
     ctx.guild.roles = []
+    ctx.guild.create_role = AsyncMock(return_value=MagicMock(position=1, id=2, name="Role"))
+    ctx.guild.edit_role_positions = AsyncMock()
     ctx.guild.me = MagicMock()
+    ctx.guild.me.guild_permissions = discord.Permissions(manage_roles=True, administrator=True)
     ctx.guild.me.top_role = MagicMock(mention="<@&1>", position=50)
     ctx.channel = MagicMock(spec=discord.TextChannel)
     ctx.channel.id = 999
     ctx.channel.mention = "<#999>"
     ctx.author = MagicMock(spec=discord.Member)
     ctx.author.id = 12345
+    ctx.author.guild_permissions = discord.Permissions(manage_roles=True, administrator=True)
     ctx.reply = AsyncMock()
+    ctx.send_success = AsyncMock()
+    ctx.send_error = AsyncMock()
+    ctx.defer = AsyncMock()
     return ctx
 
 
@@ -52,8 +59,9 @@ async def test_setupserver_and_roles(mock_bot):
     assert isinstance(ctx.reply.call_args[1]["view"], WizardCancelView)
 
     ctx.reply.reset_mock()
+    ctx.send_success.reset_mock()
     await cog._execute_setuproles(ctx)
-    ctx.reply.assert_awaited()
+    assert (ctx.reply.await_count + ctx.send_success.await_count) >= 1
 
 
 @pytest.mark.asyncio

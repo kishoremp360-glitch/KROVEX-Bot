@@ -1,7 +1,7 @@
 """Centralized Module Registry and Per-Guild Feature Flag Service for KROVEX."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import inspect
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -42,7 +42,14 @@ class ModuleRegistry:
     """Tracks built-in KROVEX modules, validates dependencies, and persists state."""
 
     def __init__(self, core_repo: Optional[Any] = None) -> None:
-        self._modules: Dict[str, ModuleDefinition] = {m.name: m for m in BUILTIN_MODULES}
+        self._modules: Dict[str, ModuleDefinition] = {
+            m.name: replace(
+                m,
+                dependencies=list(m.dependencies),
+                required_permissions=list(m.required_permissions),
+            )
+            for m in BUILTIN_MODULES
+        }
         self._repo = core_repo
 
     def register(self, module: ModuleDefinition) -> None:
