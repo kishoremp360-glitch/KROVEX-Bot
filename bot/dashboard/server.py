@@ -249,6 +249,9 @@ class DashboardServer:
         self.app.router.add_get("/api/owner/notifications", self.handle_owner_notifications_list)
         self.app.router.add_post("/api/owner/notifications/{notif_id}/read", self.handle_owner_notifications_read)
         self.app.router.add_post("/api/owner/notifications/preferences", self.handle_owner_notifications_preferences)
+        self.app.router.add_get("/api/owner/config/registry", self.handle_owner_config_registry)
+        self.app.router.add_post("/api/owner/config/set", self.handle_owner_config_set)
+        self.app.router.add_post("/api/owner/config/rollback", self.handle_owner_config_rollback)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2021,6 +2024,78 @@ class DashboardServer:
             channels=data.get("channels"),
         )
         return web.json_response({"status": "ok"})
+
+    def _get_config_center(self):
+        from bot.services.config_center import ConfigCenterService
+        svc = getattr(self.bot, "_config_center_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            cfg_db = Path(db_path).parent / "config_center.sqlite"
+            svc = ConfigCenterService(db_path=cfg_db)
+            self.bot._config_center_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    async def handle_owner_config_registry(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        svc = self._get_config_center()
+        scope = request.query.get("scope", "global").strip()
+        items = [
+            {
+                "key": d.key,
+                "display_name": d.display_name,
+                "category": d.category,
+                "data_type": d.data_type,
+                "default": d.default,
+                "value": svc.get(d.key, scope=scope),
+                "scope": d.scope,
+                "requires_restart": d.requires_restart,
+            }
+            for d in svc._definitions.values()
+        ]
+        return web.json_response({"settings": items})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_config_set(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        data = await request.json()
+        try:
+            res = self._get_config_center().set(
+                key=str(data["key"]),
+                value=data["value"],
+                scope=str(data.get("scope", "global")),
+                actor_id=int(request["session"]["user_id"]),
+                reason=str(data.get("reason", "")),
+                is_bot_owner=True,
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "ConfigError", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_config_rollback(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        data = await request.json()
+        try:
+            res = self._get_config_center().rollback(
+                key=str(data["key"]),
+                target_version=int(data["version"]),
+                scope=str(data.get("scope", "global")),
+                actor_id=int(request["session"]["user_id"]),
+                is_bot_owner=True,
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "ConfigError", "message": str(exc)}, status=400)
 
     @require_auth
     @require_csrf
