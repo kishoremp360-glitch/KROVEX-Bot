@@ -109,7 +109,7 @@ export default function GuildAutomationPage() {
               <input
                 value={workflowName}
                 onChange={(e) => setWorkflowName(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold flex-1 min-w-[200px]"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold flex-1 min-w-50"
               />
               <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
                 <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
@@ -122,7 +122,7 @@ export default function GuildAutomationPage() {
                   <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 w-fit">
                     {idx + 1}. {n.kind}
                   </span>
-                  <span className="text-xs font-semibold min-w-[150px]">{n.label}</span>
+                  <span className="text-xs font-semibold min-w-37.5">{n.label}</span>
                   <input
                     value={n.config}
                     onChange={(e) => {

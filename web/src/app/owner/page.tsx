@@ -333,7 +333,7 @@ export default function OwnerPage() {
           <div className="shrink-0 flex flex-wrap items-center gap-3">
             {loading ? <div className="px-4 py-2.5 rounded-lg bg-white border border-slate-200 text-sm text-[#5B6475]">Checking session...</div>
             : !user ? <LiquidButton href={`${API_BASE}/login?redirect=${encodeURIComponent("/owner")}`}><LogIn className="w-4 h-4" /> Sign in as Bot Owner</LiquidButton>
-            : isBotOwner ? <div className="rounded-xl bg-white border border-[#22C55E]/40 p-4 space-y-1.5 min-w-[240px]"><div className="flex items-center justify-between gap-2 text-xs"><span className="text-[#5B6475]">Operator</span><span className="inline-flex items-center gap-1 text-[#15803D] font-medium"><CheckCircle2 className="w-3.5 h-3.5" /> Authenticated</span></div><div className="text-sm font-semibold text-[#172033]">{user.username}</div><div className="text-[11px] font-mono text-[#5B6475]">ID: {user.id}</div></div>
+            : isBotOwner ? <div className="rounded-xl bg-white border border-[#22C55E]/40 p-4 space-y-1.5 min-w-60"><div className="flex items-center justify-between gap-2 text-xs"><span className="text-[#5B6475]">Operator</span><span className="inline-flex items-center gap-1 text-[#15803D] font-medium"><CheckCircle2 className="w-3.5 h-3.5" /> Authenticated</span></div><div className="text-sm font-semibold text-[#172033]">{user.username}</div><div className="text-[11px] font-mono text-[#5B6475]">ID: {user.id}</div></div>
             : <div className="rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 p-4 text-sm text-[#B91C1C] flex items-center gap-2"><ShieldAlert className="w-4 h-4" /> Not authorized (bot owner only). <details className="mt-2 text-xs text-[#7F1D1D]"><summary>Debug</summary><pre>{JSON.stringify({ yourUserId: user?.id, ownerIds, match: ownerIds.includes(String(user?.id).trim()) }, null, 2)}</pre></details></div>}
           </div>
         </motion.section>
@@ -363,7 +363,7 @@ export default function OwnerPage() {
                   </button>
                 ))}
               </div>
-              <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#6D5CE7] to-transparent opacity-20" />
+              <div className="absolute bottom-0 left-0 right-0 h-1 bg-linear-to-r from-transparent via-[#6D5CE7] to-transparent opacity-20" />
             </motion.nav>
 
             {/* Tab Panels */}

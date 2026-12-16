@@ -296,7 +296,7 @@ export default function GuildSecurityDashboardPage() {
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Protection score</p>
                 <p className="mt-2 text-2xl font-bold text-[#172033]"><AnimatedNumber value={healthScore} suffix="%" /></p>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                  <motion.div initial={{ width: 0 }} animate={{ width: `${healthScore}%` }} className="h-full rounded-full bg-gradient-to-r from-violet-500 to-emerald-500" />
+                  <motion.div initial={{ width: 0 }} animate={{ width: `${healthScore}%` }} className="h-full rounded-full bg-linear-to-r from-violet-500 to-emerald-500" />
                 </div>
               </div>
             </div>
@@ -369,7 +369,7 @@ export default function GuildSecurityDashboardPage() {
                 </div>
                 <div className="space-y-2 max-h-72 overflow-auto pr-1 text-xs">
                   {(data.incidents || []).slice(0, 8).map((inc: any, idx: number) => (
-                    <div key={idx} className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-3"><div className="font-semibold text-[#172033]">{inc.action_type || "Incident"}</div><div className="mt-0.5 text-[#64748B] break-words">{inc.details || "No details"}</div></div>
+                    <div key={idx} className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-3"><div className="font-semibold text-[#172033]">{inc.action_type || "Incident"}</div><div className="mt-0.5 text-[#64748B] wrap-break-word">{inc.details || "No details"}</div></div>
                   ))}
                   {(!data.incidents || data.incidents.length === 0) && <p className="text-[#64748B] py-4 text-center">No recent incidents.</p>}
                 </div>
@@ -381,7 +381,7 @@ export default function GuildSecurityDashboardPage() {
                 </div>
                 <div className="space-y-2 max-h-72 overflow-auto pr-1 text-xs">
                   {(data.automod_violations || []).slice(0, 8).map((v: any, idx: number) => (
-                    <div key={idx} className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-3"><div className="font-semibold text-[#172033]">{v.rule_type || "Violation"}</div><div className="mt-0.5 text-[#64748B] break-words">{v.action_taken || "No action recorded"}</div></div>
+                    <div key={idx} className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-3"><div className="font-semibold text-[#172033]">{v.rule_type || "Violation"}</div><div className="mt-0.5 text-[#64748B] wrap-break-word">{v.action_taken || "No action recorded"}</div></div>
                   ))}
                   {(!data.automod_violations || data.automod_violations.length === 0) && <p className="text-[#64748B] py-4 text-center">No AutoMod violations.</p>}
                 </div>
@@ -393,7 +393,7 @@ export default function GuildSecurityDashboardPage() {
                 </div>
                 <div className="space-y-2 max-h-72 overflow-auto pr-1 text-xs">
                   {(data.moderation_cases || []).slice(0, 8).map((c: any, idx: number) => (
-                    <div key={idx} className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-3"><div className="font-semibold text-[#172033]">#{c.case_id} - {c.action}</div><div className="mt-0.5 text-[#64748B] break-words">{c.reason || "No reason"}</div></div>
+                    <div key={idx} className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-3"><div className="font-semibold text-[#172033]">#{c.case_id} - {c.action}</div><div className="mt-0.5 text-[#64748B] wrap-break-word">{c.reason || "No reason"}</div></div>
                   ))}
                   {(!data.moderation_cases || data.moderation_cases.length === 0) && <p className="text-[#64748B] py-4 text-center">No moderation cases.</p>}
                 </div>
