@@ -116,6 +116,8 @@ export default function OwnerPage() {
     activity_logs: Array<{ id: number; actor_id: string; action: string; target: string; details: string; created_at: string }>;
   } | null>(null);
   const [inviteForm, setInviteForm] = useState({ discord_id: "", role_name: "Support Staff" });
+  const [soulStatus, setSoulStatus] = useState<{ enabled: boolean; model: string } | null>(null);
+  const [musicStatus, setMusicStatus] = useState<{ active_players: number } | null>(null);
   const [runtime, setRuntime] = useState<{
     gateway_connected: boolean;
     latency_ms: number;
@@ -168,6 +170,14 @@ export default function OwnerPage() {
   const ownerIds = BOT_OWNER_ID.split(",").map((s) => s.trim()).filter(Boolean);
   const userIdStr = String(user?.id || "").trim();
   const isBotOwner = Boolean(user) && (ownerIds.length === 0 || ownerIds.includes(userIdStr));
+
+  useEffect(() => {
+    if (!isBotOwner) return;
+    apiFetch<NonNullable<typeof runtime>>("/api/owner/runtime").then((r) => { if (r.ok && r.data) setRuntime(r.data); });
+    apiFetch<NonNullable<typeof staffData>>("/api/owner/staff/overview").then((r) => { if (r.ok && r.data) setStaffData(r.data); });
+    apiFetch<{ enabled: boolean; model: string }>("/api/owner/soul").then((r) => { if (r.ok && r.data) setSoulStatus(r.data); });
+    apiFetch<{ active_players: number }>("/api/owner/music").then((r) => { if (r.ok && r.data) setMusicStatus(r.data); });
+  }, [isBotOwner]);
 
   const loadStatus = useCallback(async () => {
     setError(null);
@@ -365,6 +375,55 @@ export default function OwnerPage() {
                       <StatCard icon={<AlertTriangle className="w-5 h-5 text-red-600" />} label="Errors Today" value={fmtNumber(status?.bot.errors_today ?? 0)} trend={status && (status.bot.errors_today ?? 0) === 0 ? "up" : "down"} trendLabel={status && (status.bot.errors_today ?? 0) === 0 ? "Clean" : "Has Errors"} />
                       <StatCard icon={<GitBranch className="w-5 h-5 text-orange-600" />} label="Shards" value={String(status?.bot.shards ?? 1)} trend="neutral" trendLabel={`${status?.bot.shards ?? 1} active`} />
                       <StatCard icon={<Users className="w-5 h-5 text-pink-600" />} label="Total Members" value={fmtNumber(guilds.reduce((sum, g) => sum + g.member_count, 0))} trend="up" trendLabel="Across all guilds" />
+                    </div>
+                  </ScrollReveal>
+
+                  {/* System & Service Summary (12-point Overview) */}
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+                      <h2 className="text-lg font-semibold">Command Center Summary</h2>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                        <div className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <span className="text-[#5B6475]">Version &amp; Release</span>
+                          <p className="font-semibold text-[#172033] mt-1">KROVEX v2.0 • Production</p>
+                        </div>
+                        <div className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <span className="text-[#5B6475]">Active Staff &amp; Pending Invites</span>
+                          <p className="font-semibold text-[#172033] mt-1">
+                            {(staffData?.members || []).filter((m) => m.status === "active").length} active • {(staffData?.invitations || []).filter((i) => i.status === "pending").length} pending
+                          </p>
+                        </div>
+                        <div className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <span className="text-[#5B6475]">SOUL AI Health</span>
+                          <p className={`font-semibold mt-1 ${soulStatus?.enabled ? "text-emerald-600" : "text-amber-600"}`}>
+                            {soulStatus?.enabled ? `Online (${soulStatus.model})` : "Not Configured"}
+                          </p>
+                        </div>
+                        <div className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <span className="text-[#5B6475]">Music Engine</span>
+                          <p className="font-semibold text-[#172033] mt-1">{musicStatus?.active_players ?? 0} active player(s)</p>
+                        </div>
+                        <div className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <span className="text-[#5B6475]">Latest Backup</span>
+                          <p className={`font-semibold mt-1 ${health?.backup_status?.healthy ? "text-emerald-600" : "text-amber-600"}`}>
+                            {health?.backup_status?.last_backup ? fmtDate(health.backup_status.last_backup) : "No backup yet"}
+                          </p>
+                        </div>
+                        <div className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <span className="text-[#5B6475]">API Providers</span>
+                          <p className="font-semibold text-emerald-600 mt-1">Discord Gateway • SQLite • {soulStatus?.enabled ? "Groq AI" : "Groq Off"}</p>
+                        </div>
+                        <div className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <span className="text-[#5B6475]">Recent Admin Activity</span>
+                          <p className="font-semibold text-[#172033] mt-1">{auditLogs.length} recent audit event(s)</p>
+                        </div>
+                        <div className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <span className="text-[#5B6475]">Owner Alerts</span>
+                          <p className={`font-semibold mt-1 ${(runtime?.recent_errors?.length ?? 0) > 0 || !status?.bot.ready ? "text-rose-600" : "text-emerald-600"}`}>
+                            {!status?.bot.ready ? "Gateway Offline" : (runtime?.recent_errors?.length ?? 0) > 0 ? `${runtime?.recent_errors?.length} recent error(s)` : "All systems nominal"}
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </ScrollReveal>
 
