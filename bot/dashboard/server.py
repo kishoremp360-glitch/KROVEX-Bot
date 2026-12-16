@@ -249,6 +249,8 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/console", self.handle_owner_console)
         self.app.router.add_get("/api/owner/commands/registry", self.handle_owner_commands_registry)
         self.app.router.add_post("/api/owner/commands/{name}/toggle", self.handle_owner_command_toggle)
+        self.app.router.add_post("/api/owner/commands/{name}/rename", self.handle_owner_command_rename)
+        self.app.router.add_post("/api/owner/commands/{name}/aliases", self.handle_owner_command_aliases)
         self.app.router.add_post("/api/owner/emergency/lockdown", self.handle_owner_emergency_lockdown)
         self.app.router.add_get("/api/owner/repo-intel/scan", self.handle_owner_repo_intel_scan)
         self.app.router.add_post("/api/owner/repo-intel/decisions", self.handle_owner_repo_intel_decision)
@@ -2076,6 +2078,59 @@ class DashboardServer:
         cmd.enabled = enabled
         return web.json_response({"status": "updated", "name": cmd.name, "enabled": cmd.enabled})
 
+    def _get_command_registry(self):
+        from bot.services.command_registry import CommandNamingRegistry
+        reg = getattr(self.bot, "_command_naming_registry", None)
+        if reg is None:
+            reg = CommandNamingRegistry(getattr(self.bot, "db", None))
+            self.bot._command_naming_registry = reg  # type: ignore[attr-defined]
+        return reg
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_rename(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        new_name = str(payload.get("new_name", "")).strip()
+        try:
+            res = await self._get_command_registry().set_rename(cmd.qualified_name, cmd.name, new_name)
+            return web.json_response({"status": "renamed", **res})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_aliases(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        aliases = payload.get("aliases", [])
+        if not isinstance(aliases, list):
+            return web.json_response({"error": "BadRequest", "message": "aliases must be a list"}, status=400)
+        try:
+            saved = await self._get_command_registry().update_aliases(cmd.qualified_name, cmd.name, [str(a) for a in aliases])
+            cmd.aliases = saved
+            return web.json_response({"status": "updated", "name": cmd.name, "aliases": saved})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
     @require_auth
     @require_csrf
     async def handle_owner_emergency_lockdown(self, request: web.Request) -> web.Response:
@@ -2231,6 +2286,59 @@ class DashboardServer:
         enabled = bool(payload.get("enabled", not cmd.enabled))
         cmd.enabled = enabled
         return web.json_response({"status": "updated", "name": cmd.name, "enabled": cmd.enabled})
+
+    def _get_command_registry(self):
+        from bot.services.command_registry import CommandNamingRegistry
+        reg = getattr(self.bot, "_command_naming_registry", None)
+        if reg is None:
+            reg = CommandNamingRegistry(getattr(self.bot, "db", None))
+            self.bot._command_naming_registry = reg  # type: ignore[attr-defined]
+        return reg
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_rename(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        new_name = str(payload.get("new_name", "")).strip()
+        try:
+            res = await self._get_command_registry().set_rename(cmd.qualified_name, cmd.name, new_name)
+            return web.json_response({"status": "renamed", **res})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_aliases(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        aliases = payload.get("aliases", [])
+        if not isinstance(aliases, list):
+            return web.json_response({"error": "BadRequest", "message": "aliases must be a list"}, status=400)
+        try:
+            saved = await self._get_command_registry().update_aliases(cmd.qualified_name, cmd.name, [str(a) for a in aliases])
+            cmd.aliases = saved
+            return web.json_response({"status": "updated", "name": cmd.name, "aliases": saved})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
 
     @require_auth
     @require_csrf
@@ -2392,6 +2500,59 @@ class DashboardServer:
         cmd.enabled = enabled
         return web.json_response({"status": "updated", "name": cmd.name, "enabled": cmd.enabled})
 
+    def _get_command_registry(self):
+        from bot.services.command_registry import CommandNamingRegistry
+        reg = getattr(self.bot, "_command_naming_registry", None)
+        if reg is None:
+            reg = CommandNamingRegistry(getattr(self.bot, "db", None))
+            self.bot._command_naming_registry = reg  # type: ignore[attr-defined]
+        return reg
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_rename(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        new_name = str(payload.get("new_name", "")).strip()
+        try:
+            res = await self._get_command_registry().set_rename(cmd.qualified_name, cmd.name, new_name)
+            return web.json_response({"status": "renamed", **res})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_aliases(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        aliases = payload.get("aliases", [])
+        if not isinstance(aliases, list):
+            return web.json_response({"error": "BadRequest", "message": "aliases must be a list"}, status=400)
+        try:
+            saved = await self._get_command_registry().update_aliases(cmd.qualified_name, cmd.name, [str(a) for a in aliases])
+            cmd.aliases = saved
+            return web.json_response({"status": "updated", "name": cmd.name, "aliases": saved})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
     @require_auth
     @require_csrf
     async def handle_owner_emergency_lockdown(self, request: web.Request) -> web.Response:
@@ -2552,6 +2713,59 @@ class DashboardServer:
         cmd.enabled = enabled
         return web.json_response({"status": "updated", "name": cmd.name, "enabled": cmd.enabled})
 
+    def _get_command_registry(self):
+        from bot.services.command_registry import CommandNamingRegistry
+        reg = getattr(self.bot, "_command_naming_registry", None)
+        if reg is None:
+            reg = CommandNamingRegistry(getattr(self.bot, "db", None))
+            self.bot._command_naming_registry = reg  # type: ignore[attr-defined]
+        return reg
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_rename(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        new_name = str(payload.get("new_name", "")).strip()
+        try:
+            res = await self._get_command_registry().set_rename(cmd.qualified_name, cmd.name, new_name)
+            return web.json_response({"status": "renamed", **res})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_aliases(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        aliases = payload.get("aliases", [])
+        if not isinstance(aliases, list):
+            return web.json_response({"error": "BadRequest", "message": "aliases must be a list"}, status=400)
+        try:
+            saved = await self._get_command_registry().update_aliases(cmd.qualified_name, cmd.name, [str(a) for a in aliases])
+            cmd.aliases = saved
+            return web.json_response({"status": "updated", "name": cmd.name, "aliases": saved})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
     @require_auth
     @require_csrf
     async def handle_owner_emergency_lockdown(self, request: web.Request) -> web.Response:
@@ -2706,6 +2920,59 @@ class DashboardServer:
         enabled = bool(payload.get("enabled", not cmd.enabled))
         cmd.enabled = enabled
         return web.json_response({"status": "updated", "name": cmd.name, "enabled": cmd.enabled})
+
+    def _get_command_registry(self):
+        from bot.services.command_registry import CommandNamingRegistry
+        reg = getattr(self.bot, "_command_naming_registry", None)
+        if reg is None:
+            reg = CommandNamingRegistry(getattr(self.bot, "db", None))
+            self.bot._command_naming_registry = reg  # type: ignore[attr-defined]
+        return reg
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_rename(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        new_name = str(payload.get("new_name", "")).strip()
+        try:
+            res = await self._get_command_registry().set_rename(cmd.qualified_name, cmd.name, new_name)
+            return web.json_response({"status": "renamed", **res})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_aliases(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        aliases = payload.get("aliases", [])
+        if not isinstance(aliases, list):
+            return web.json_response({"error": "BadRequest", "message": "aliases must be a list"}, status=400)
+        try:
+            saved = await self._get_command_registry().update_aliases(cmd.qualified_name, cmd.name, [str(a) for a in aliases])
+            cmd.aliases = saved
+            return web.json_response({"status": "updated", "name": cmd.name, "aliases": saved})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
 
     @require_auth
     @require_csrf
