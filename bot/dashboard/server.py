@@ -263,6 +263,8 @@ class DashboardServer:
         self.app.router.add_get("/api/profile/{user_id}", self.handle_profile_view)
         self.app.router.add_get("/api/guilds/{guild_id}/events", self.handle_guild_events_list)
         self.app.router.add_post("/api/guilds/{guild_id}/events", self.handle_guild_events_create)
+        self.app.router.add_get("/api/guilds/{guild_id}/trust/queue", self.handle_guild_trust_queue)
+        self.app.router.add_post("/api/guilds/{guild_id}/trust/review", self.handle_guild_trust_review)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2282,6 +2284,45 @@ class DashboardServer:
             description=str(data.get("description", "")),
         )
         return web.json_response(evt)
+
+    def _get_trust_service(self):
+        from bot.services.trust_intelligence import TrustIntelligenceService
+        svc = getattr(self.bot, "_trust_intelligence_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            trust_db = Path(db_path).parent / "trust_intelligence.sqlite"
+            svc = TrustIntelligenceService(db_path=trust_db)
+            self.bot._trust_intelligence_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    async def handle_guild_trust_queue(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info["guild_id"]
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        return web.json_response({"queue": self._get_trust_service().list_review_queue(guild_id)})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_trust_review(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info["guild_id"]
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        data = await request.json()
+        try:
+            res = self._get_trust_service().review_assessment(
+                guild_id=guild_id,
+                assessment_id=str(data["assessment_id"]),
+                reviewer_id=int(request["session"]["user_id"]),
+                outcome=str(data.get("outcome", "reviewed")),
+                false_positive=bool(data.get("false_positive", False)),
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "TrustError", "message": str(exc)}, status=400)
 
     @require_auth
     @require_csrf
