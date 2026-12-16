@@ -59,6 +59,8 @@ class MentionService(commands.Cog, name="Mention Notifications"):
         # Multi-tier deduplication: in-memory bounded cache + async processing lock
         self._processed_messages: Deque[str] = collections.deque(maxlen=3000)
         self._lock = asyncio.Lock()
+        from bot.services.mention_burst import MentionBurstDetector
+        self.burst_detector = MentionBurstDetector()
 
     # ── Notification Embed Construction ──────────────────────────────────────
 
