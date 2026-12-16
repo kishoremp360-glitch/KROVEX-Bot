@@ -246,6 +246,10 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/staff/members/{discord_id}/role", self.handle_owner_staff_member_role)
         self.app.router.add_post("/api/owner/staff/members/{discord_id}/status", self.handle_owner_staff_member_status)
         self.app.router.add_delete("/api/owner/staff/members/{discord_id}", self.handle_owner_staff_member_remove)
+        self.app.router.add_post("/api/owner/console", self.handle_owner_console)
+        self.app.router.add_get("/api/owner/commands/registry", self.handle_owner_commands_registry)
+        self.app.router.add_post("/api/owner/commands/{name}/toggle", self.handle_owner_command_toggle)
+        self.app.router.add_post("/api/owner/emergency/lockdown", self.handle_owner_emergency_lockdown)
         self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
         self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
         self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
@@ -1984,6 +1988,112 @@ class DashboardServer:
 
     @require_auth
     @require_csrf
+    async def handle_owner_console(self, request: web.Request) -> web.Response:
+        """Execute an allowlisted Owner Power Console command (no shell/eval/raw SQL)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        raw_cmd = str(payload.get("command", "")).strip()
+        if not raw_cmd:
+            return web.json_response({"error": "BadRequest", "message": "Command is required"}, status=400)
+
+        from datetime import datetime, timezone
+        ts = datetime.now(timezone.utc).isoformat()
+        parts = raw_cmd.split()
+        cmd_lower = raw_cmd.lower()
+
+        output = ""
+        if cmd_lower == "bot status":
+            output = (
+                f"Gateway: {'Connected' if getattr(self.bot, 'is_ready', lambda: False)() else 'Disconnected'} | "
+                f"Latency: {round(float(getattr(self.bot, 'latency', 0.0)) * 1000)}ms | "
+                f"Guilds: {len(getattr(self.bot, 'guilds', []) or [])} | "
+                f"Cogs: {len(getattr(self.bot, 'cogs', {}) or {})}"
+            )
+        elif cmd_lower == "bot presence":
+            output = f"Platform: {getattr(self.bot, 'presence_platform', 'desktop')} | Sync: {getattr(self.bot, '_presence_sync_state', 'unknown')}"
+        elif cmd_lower == "database health":
+            db = getattr(self.bot, "db", None)
+            output = "SQLite DB: Connected (WAL)" if db is not None else "SQLite DB: Unavailable"
+        elif cmd_lower == "vault verify":
+            import os
+            has_key = bool(os.getenv("VAULT_ENCRYPTION_KEY"))
+            output = f"Vault Encryption Key: {'Configured' if has_key else 'Missing'}"
+        elif cmd_lower == "security status":
+            output = f"Maintenance Mode: {bool(getattr(self.bot, 'maintenance_mode', False))} | Owner IDs: {len(getattr(self.bot, 'owner_ids', []) or [])}"
+        elif cmd_lower == "system diagnostics":
+            import psutil, os
+            proc = psutil.Process(os.getpid())
+            output = f"PID: {os.getpid()} | CPU: {proc.cpu_percent(interval=0.05)}% | RSS: {round(proc.memory_info().rss / (1024 * 1024), 1)} MB"
+        elif len(parts) == 3 and parts[0].lower() == "server" and parts[1].lower() == "inspect" and parts[2].isdigit():
+            g = self.bot.get_guild(int(parts[2])) if hasattr(self.bot, "get_guild") else None
+            output = f"Guild {g.name} ({g.id}) | Members: {g.member_count}" if g else f"Guild {parts[2]} not found."
+        else:
+            return web.json_response(
+                {"error": "ForbiddenCommand", "message": f"Command '{raw_cmd}' is not in the allowlist."},
+                status=400,
+            )
+
+        logger.info("Owner console executed by %s: %s", session.user_id, raw_cmd)
+        return web.json_response({"status": "ok", "command": raw_cmd, "output": output, "timestamp": ts})
+
+    @require_auth
+    async def handle_owner_commands_registry(self, request: web.Request) -> web.Response:
+        """List registered bot commands and their enabled state."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        cmds = [
+            {"name": c.name, "cog": c.cog_name or "Core", "enabled": bool(getattr(c, "enabled", True))}
+            for c in getattr(self.bot, "commands", [])
+        ]
+        cmds.sort(key=lambda x: x["name"])
+        return web.json_response({"commands": cmds})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_toggle(self, request: web.Request) -> web.Response:
+        """Enable or disable a registered bot command."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not cmd.enabled))
+        cmd.enabled = enabled
+        return web.json_response({"status": "updated", "name": cmd.name, "enabled": cmd.enabled})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_emergency_lockdown(self, request: web.Request) -> web.Response:
+        """Activate or deactivate global emergency lockdown (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not getattr(self.bot, "_emergency_lockdown", False)))
+        self.bot._emergency_lockdown = enabled  # type: ignore[attr-defined]
+        self.bot.maintenance_mode = enabled  # type: ignore[attr-defined]
+        logger.warning("EMERGENCY LOCKDOWN %s by owner %s", "ACTIVATED" if enabled else "DEACTIVATED", session.user_id)
+        return web.json_response({"status": "updated", "emergency_lockdown": enabled, "maintenance_mode": enabled})
+
+    @require_auth
+    @require_csrf
     async def handle_owner_staff_invitation_action(self, request: web.Request) -> web.Response:
         err = await self._authorize_bot_owner_request(request)
         if err is not None:
@@ -1996,6 +2106,112 @@ class DashboardServer:
             return web.json_response(res)
         except ValueError as exc:
             return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_console(self, request: web.Request) -> web.Response:
+        """Execute an allowlisted Owner Power Console command (no shell/eval/raw SQL)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        raw_cmd = str(payload.get("command", "")).strip()
+        if not raw_cmd:
+            return web.json_response({"error": "BadRequest", "message": "Command is required"}, status=400)
+
+        from datetime import datetime, timezone
+        ts = datetime.now(timezone.utc).isoformat()
+        parts = raw_cmd.split()
+        cmd_lower = raw_cmd.lower()
+
+        output = ""
+        if cmd_lower == "bot status":
+            output = (
+                f"Gateway: {'Connected' if getattr(self.bot, 'is_ready', lambda: False)() else 'Disconnected'} | "
+                f"Latency: {round(float(getattr(self.bot, 'latency', 0.0)) * 1000)}ms | "
+                f"Guilds: {len(getattr(self.bot, 'guilds', []) or [])} | "
+                f"Cogs: {len(getattr(self.bot, 'cogs', {}) or {})}"
+            )
+        elif cmd_lower == "bot presence":
+            output = f"Platform: {getattr(self.bot, 'presence_platform', 'desktop')} | Sync: {getattr(self.bot, '_presence_sync_state', 'unknown')}"
+        elif cmd_lower == "database health":
+            db = getattr(self.bot, "db", None)
+            output = "SQLite DB: Connected (WAL)" if db is not None else "SQLite DB: Unavailable"
+        elif cmd_lower == "vault verify":
+            import os
+            has_key = bool(os.getenv("VAULT_ENCRYPTION_KEY"))
+            output = f"Vault Encryption Key: {'Configured' if has_key else 'Missing'}"
+        elif cmd_lower == "security status":
+            output = f"Maintenance Mode: {bool(getattr(self.bot, 'maintenance_mode', False))} | Owner IDs: {len(getattr(self.bot, 'owner_ids', []) or [])}"
+        elif cmd_lower == "system diagnostics":
+            import psutil, os
+            proc = psutil.Process(os.getpid())
+            output = f"PID: {os.getpid()} | CPU: {proc.cpu_percent(interval=0.05)}% | RSS: {round(proc.memory_info().rss / (1024 * 1024), 1)} MB"
+        elif len(parts) == 3 and parts[0].lower() == "server" and parts[1].lower() == "inspect" and parts[2].isdigit():
+            g = self.bot.get_guild(int(parts[2])) if hasattr(self.bot, "get_guild") else None
+            output = f"Guild {g.name} ({g.id}) | Members: {g.member_count}" if g else f"Guild {parts[2]} not found."
+        else:
+            return web.json_response(
+                {"error": "ForbiddenCommand", "message": f"Command '{raw_cmd}' is not in the allowlist."},
+                status=400,
+            )
+
+        logger.info("Owner console executed by %s: %s", session.user_id, raw_cmd)
+        return web.json_response({"status": "ok", "command": raw_cmd, "output": output, "timestamp": ts})
+
+    @require_auth
+    async def handle_owner_commands_registry(self, request: web.Request) -> web.Response:
+        """List registered bot commands and their enabled state."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        cmds = [
+            {"name": c.name, "cog": c.cog_name or "Core", "enabled": bool(getattr(c, "enabled", True))}
+            for c in getattr(self.bot, "commands", [])
+        ]
+        cmds.sort(key=lambda x: x["name"])
+        return web.json_response({"commands": cmds})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_toggle(self, request: web.Request) -> web.Response:
+        """Enable or disable a registered bot command."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not cmd.enabled))
+        cmd.enabled = enabled
+        return web.json_response({"status": "updated", "name": cmd.name, "enabled": cmd.enabled})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_emergency_lockdown(self, request: web.Request) -> web.Response:
+        """Activate or deactivate global emergency lockdown (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not getattr(self.bot, "_emergency_lockdown", False)))
+        self.bot._emergency_lockdown = enabled  # type: ignore[attr-defined]
+        self.bot.maintenance_mode = enabled  # type: ignore[attr-defined]
+        logger.warning("EMERGENCY LOCKDOWN %s by owner %s", "ACTIVATED" if enabled else "DEACTIVATED", session.user_id)
+        return web.json_response({"status": "updated", "emergency_lockdown": enabled, "maintenance_mode": enabled})
 
     @require_auth
     @require_csrf
@@ -2018,6 +2234,112 @@ class DashboardServer:
 
     @require_auth
     @require_csrf
+    async def handle_owner_console(self, request: web.Request) -> web.Response:
+        """Execute an allowlisted Owner Power Console command (no shell/eval/raw SQL)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        raw_cmd = str(payload.get("command", "")).strip()
+        if not raw_cmd:
+            return web.json_response({"error": "BadRequest", "message": "Command is required"}, status=400)
+
+        from datetime import datetime, timezone
+        ts = datetime.now(timezone.utc).isoformat()
+        parts = raw_cmd.split()
+        cmd_lower = raw_cmd.lower()
+
+        output = ""
+        if cmd_lower == "bot status":
+            output = (
+                f"Gateway: {'Connected' if getattr(self.bot, 'is_ready', lambda: False)() else 'Disconnected'} | "
+                f"Latency: {round(float(getattr(self.bot, 'latency', 0.0)) * 1000)}ms | "
+                f"Guilds: {len(getattr(self.bot, 'guilds', []) or [])} | "
+                f"Cogs: {len(getattr(self.bot, 'cogs', {}) or {})}"
+            )
+        elif cmd_lower == "bot presence":
+            output = f"Platform: {getattr(self.bot, 'presence_platform', 'desktop')} | Sync: {getattr(self.bot, '_presence_sync_state', 'unknown')}"
+        elif cmd_lower == "database health":
+            db = getattr(self.bot, "db", None)
+            output = "SQLite DB: Connected (WAL)" if db is not None else "SQLite DB: Unavailable"
+        elif cmd_lower == "vault verify":
+            import os
+            has_key = bool(os.getenv("VAULT_ENCRYPTION_KEY"))
+            output = f"Vault Encryption Key: {'Configured' if has_key else 'Missing'}"
+        elif cmd_lower == "security status":
+            output = f"Maintenance Mode: {bool(getattr(self.bot, 'maintenance_mode', False))} | Owner IDs: {len(getattr(self.bot, 'owner_ids', []) or [])}"
+        elif cmd_lower == "system diagnostics":
+            import psutil, os
+            proc = psutil.Process(os.getpid())
+            output = f"PID: {os.getpid()} | CPU: {proc.cpu_percent(interval=0.05)}% | RSS: {round(proc.memory_info().rss / (1024 * 1024), 1)} MB"
+        elif len(parts) == 3 and parts[0].lower() == "server" and parts[1].lower() == "inspect" and parts[2].isdigit():
+            g = self.bot.get_guild(int(parts[2])) if hasattr(self.bot, "get_guild") else None
+            output = f"Guild {g.name} ({g.id}) | Members: {g.member_count}" if g else f"Guild {parts[2]} not found."
+        else:
+            return web.json_response(
+                {"error": "ForbiddenCommand", "message": f"Command '{raw_cmd}' is not in the allowlist."},
+                status=400,
+            )
+
+        logger.info("Owner console executed by %s: %s", session.user_id, raw_cmd)
+        return web.json_response({"status": "ok", "command": raw_cmd, "output": output, "timestamp": ts})
+
+    @require_auth
+    async def handle_owner_commands_registry(self, request: web.Request) -> web.Response:
+        """List registered bot commands and their enabled state."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        cmds = [
+            {"name": c.name, "cog": c.cog_name or "Core", "enabled": bool(getattr(c, "enabled", True))}
+            for c in getattr(self.bot, "commands", [])
+        ]
+        cmds.sort(key=lambda x: x["name"])
+        return web.json_response({"commands": cmds})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_toggle(self, request: web.Request) -> web.Response:
+        """Enable or disable a registered bot command."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not cmd.enabled))
+        cmd.enabled = enabled
+        return web.json_response({"status": "updated", "name": cmd.name, "enabled": cmd.enabled})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_emergency_lockdown(self, request: web.Request) -> web.Response:
+        """Activate or deactivate global emergency lockdown (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not getattr(self.bot, "_emergency_lockdown", False)))
+        self.bot._emergency_lockdown = enabled  # type: ignore[attr-defined]
+        self.bot.maintenance_mode = enabled  # type: ignore[attr-defined]
+        logger.warning("EMERGENCY LOCKDOWN %s by owner %s", "ACTIVATED" if enabled else "DEACTIVATED", session.user_id)
+        return web.json_response({"status": "updated", "emergency_lockdown": enabled, "maintenance_mode": enabled})
+
+    @require_auth
+    @require_csrf
     async def handle_owner_staff_member_status(self, request: web.Request) -> web.Response:
         err = await self._authorize_bot_owner_request(request)
         if err is not None:
@@ -2037,6 +2359,112 @@ class DashboardServer:
 
     @require_auth
     @require_csrf
+    async def handle_owner_console(self, request: web.Request) -> web.Response:
+        """Execute an allowlisted Owner Power Console command (no shell/eval/raw SQL)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        raw_cmd = str(payload.get("command", "")).strip()
+        if not raw_cmd:
+            return web.json_response({"error": "BadRequest", "message": "Command is required"}, status=400)
+
+        from datetime import datetime, timezone
+        ts = datetime.now(timezone.utc).isoformat()
+        parts = raw_cmd.split()
+        cmd_lower = raw_cmd.lower()
+
+        output = ""
+        if cmd_lower == "bot status":
+            output = (
+                f"Gateway: {'Connected' if getattr(self.bot, 'is_ready', lambda: False)() else 'Disconnected'} | "
+                f"Latency: {round(float(getattr(self.bot, 'latency', 0.0)) * 1000)}ms | "
+                f"Guilds: {len(getattr(self.bot, 'guilds', []) or [])} | "
+                f"Cogs: {len(getattr(self.bot, 'cogs', {}) or {})}"
+            )
+        elif cmd_lower == "bot presence":
+            output = f"Platform: {getattr(self.bot, 'presence_platform', 'desktop')} | Sync: {getattr(self.bot, '_presence_sync_state', 'unknown')}"
+        elif cmd_lower == "database health":
+            db = getattr(self.bot, "db", None)
+            output = "SQLite DB: Connected (WAL)" if db is not None else "SQLite DB: Unavailable"
+        elif cmd_lower == "vault verify":
+            import os
+            has_key = bool(os.getenv("VAULT_ENCRYPTION_KEY"))
+            output = f"Vault Encryption Key: {'Configured' if has_key else 'Missing'}"
+        elif cmd_lower == "security status":
+            output = f"Maintenance Mode: {bool(getattr(self.bot, 'maintenance_mode', False))} | Owner IDs: {len(getattr(self.bot, 'owner_ids', []) or [])}"
+        elif cmd_lower == "system diagnostics":
+            import psutil, os
+            proc = psutil.Process(os.getpid())
+            output = f"PID: {os.getpid()} | CPU: {proc.cpu_percent(interval=0.05)}% | RSS: {round(proc.memory_info().rss / (1024 * 1024), 1)} MB"
+        elif len(parts) == 3 and parts[0].lower() == "server" and parts[1].lower() == "inspect" and parts[2].isdigit():
+            g = self.bot.get_guild(int(parts[2])) if hasattr(self.bot, "get_guild") else None
+            output = f"Guild {g.name} ({g.id}) | Members: {g.member_count}" if g else f"Guild {parts[2]} not found."
+        else:
+            return web.json_response(
+                {"error": "ForbiddenCommand", "message": f"Command '{raw_cmd}' is not in the allowlist."},
+                status=400,
+            )
+
+        logger.info("Owner console executed by %s: %s", session.user_id, raw_cmd)
+        return web.json_response({"status": "ok", "command": raw_cmd, "output": output, "timestamp": ts})
+
+    @require_auth
+    async def handle_owner_commands_registry(self, request: web.Request) -> web.Response:
+        """List registered bot commands and their enabled state."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        cmds = [
+            {"name": c.name, "cog": c.cog_name or "Core", "enabled": bool(getattr(c, "enabled", True))}
+            for c in getattr(self.bot, "commands", [])
+        ]
+        cmds.sort(key=lambda x: x["name"])
+        return web.json_response({"commands": cmds})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_toggle(self, request: web.Request) -> web.Response:
+        """Enable or disable a registered bot command."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not cmd.enabled))
+        cmd.enabled = enabled
+        return web.json_response({"status": "updated", "name": cmd.name, "enabled": cmd.enabled})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_emergency_lockdown(self, request: web.Request) -> web.Response:
+        """Activate or deactivate global emergency lockdown (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not getattr(self.bot, "_emergency_lockdown", False)))
+        self.bot._emergency_lockdown = enabled  # type: ignore[attr-defined]
+        self.bot.maintenance_mode = enabled  # type: ignore[attr-defined]
+        logger.warning("EMERGENCY LOCKDOWN %s by owner %s", "ACTIVATED" if enabled else "DEACTIVATED", session.user_id)
+        return web.json_response({"status": "updated", "emergency_lockdown": enabled, "maintenance_mode": enabled})
+
+    @require_auth
+    @require_csrf
     async def handle_owner_staff_member_remove(self, request: web.Request) -> web.Response:
         err = await self._authorize_bot_owner_request(request)
         if err is not None:
@@ -2048,6 +2476,112 @@ class DashboardServer:
             return web.json_response({"status": "removed"})
         except ValueError as exc:
             return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_console(self, request: web.Request) -> web.Response:
+        """Execute an allowlisted Owner Power Console command (no shell/eval/raw SQL)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        raw_cmd = str(payload.get("command", "")).strip()
+        if not raw_cmd:
+            return web.json_response({"error": "BadRequest", "message": "Command is required"}, status=400)
+
+        from datetime import datetime, timezone
+        ts = datetime.now(timezone.utc).isoformat()
+        parts = raw_cmd.split()
+        cmd_lower = raw_cmd.lower()
+
+        output = ""
+        if cmd_lower == "bot status":
+            output = (
+                f"Gateway: {'Connected' if getattr(self.bot, 'is_ready', lambda: False)() else 'Disconnected'} | "
+                f"Latency: {round(float(getattr(self.bot, 'latency', 0.0)) * 1000)}ms | "
+                f"Guilds: {len(getattr(self.bot, 'guilds', []) or [])} | "
+                f"Cogs: {len(getattr(self.bot, 'cogs', {}) or {})}"
+            )
+        elif cmd_lower == "bot presence":
+            output = f"Platform: {getattr(self.bot, 'presence_platform', 'desktop')} | Sync: {getattr(self.bot, '_presence_sync_state', 'unknown')}"
+        elif cmd_lower == "database health":
+            db = getattr(self.bot, "db", None)
+            output = "SQLite DB: Connected (WAL)" if db is not None else "SQLite DB: Unavailable"
+        elif cmd_lower == "vault verify":
+            import os
+            has_key = bool(os.getenv("VAULT_ENCRYPTION_KEY"))
+            output = f"Vault Encryption Key: {'Configured' if has_key else 'Missing'}"
+        elif cmd_lower == "security status":
+            output = f"Maintenance Mode: {bool(getattr(self.bot, 'maintenance_mode', False))} | Owner IDs: {len(getattr(self.bot, 'owner_ids', []) or [])}"
+        elif cmd_lower == "system diagnostics":
+            import psutil, os
+            proc = psutil.Process(os.getpid())
+            output = f"PID: {os.getpid()} | CPU: {proc.cpu_percent(interval=0.05)}% | RSS: {round(proc.memory_info().rss / (1024 * 1024), 1)} MB"
+        elif len(parts) == 3 and parts[0].lower() == "server" and parts[1].lower() == "inspect" and parts[2].isdigit():
+            g = self.bot.get_guild(int(parts[2])) if hasattr(self.bot, "get_guild") else None
+            output = f"Guild {g.name} ({g.id}) | Members: {g.member_count}" if g else f"Guild {parts[2]} not found."
+        else:
+            return web.json_response(
+                {"error": "ForbiddenCommand", "message": f"Command '{raw_cmd}' is not in the allowlist."},
+                status=400,
+            )
+
+        logger.info("Owner console executed by %s: %s", session.user_id, raw_cmd)
+        return web.json_response({"status": "ok", "command": raw_cmd, "output": output, "timestamp": ts})
+
+    @require_auth
+    async def handle_owner_commands_registry(self, request: web.Request) -> web.Response:
+        """List registered bot commands and their enabled state."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        cmds = [
+            {"name": c.name, "cog": c.cog_name or "Core", "enabled": bool(getattr(c, "enabled", True))}
+            for c in getattr(self.bot, "commands", [])
+        ]
+        cmds.sort(key=lambda x: x["name"])
+        return web.json_response({"commands": cmds})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_command_toggle(self, request: web.Request) -> web.Response:
+        """Enable or disable a registered bot command."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cmd = self.bot.get_command(name) if hasattr(self.bot, "get_command") else None
+        if cmd is None:
+            return web.json_response({"error": "NotFound", "message": f"Command '{name}' not found"}, status=404)
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not cmd.enabled))
+        cmd.enabled = enabled
+        return web.json_response({"status": "updated", "name": cmd.name, "enabled": cmd.enabled})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_emergency_lockdown(self, request: web.Request) -> web.Response:
+        """Activate or deactivate global emergency lockdown (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not getattr(self.bot, "_emergency_lockdown", False)))
+        self.bot._emergency_lockdown = enabled  # type: ignore[attr-defined]
+        self.bot.maintenance_mode = enabled  # type: ignore[attr-defined]
+        logger.warning("EMERGENCY LOCKDOWN %s by owner %s", "ACTIVATED" if enabled else "DEACTIVATED", session.user_id)
+        return web.json_response({"status": "updated", "emergency_lockdown": enabled, "maintenance_mode": enabled})
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""

@@ -96,6 +96,8 @@ const TABS = [
   { id: "presence", label: "Presence", icon: Activity },
   { id: "runtime", label: "Runtime", icon: Terminal },
   { id: "staff", label: "Staff & Team", icon: Users },
+  { id: "console", label: "Console", icon: Terminal },
+  { id: "emergency", label: "Emergency & Vault", icon: ShieldAlert },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "health", label: "System Health", icon: Activity },
   { id: "audit", label: "Audit Log", icon: List },
@@ -116,6 +118,10 @@ export default function OwnerPage() {
     activity_logs: Array<{ id: number; actor_id: string; action: string; target: string; details: string; created_at: string }>;
   } | null>(null);
   const [inviteForm, setInviteForm] = useState({ discord_id: "", role_name: "Support Staff" });
+  const [consoleCmd, setConsoleCmd] = useState("");
+  const [consoleHistory, setConsoleHistory] = useState<Array<{ command: string; output: string; timestamp: string; ok: boolean }>>([]);
+  const [backupsList, setBackupsList] = useState<Array<{ name: string; size_bytes: number; created_at: string }>>([]);
+  const [lockdownActive, setLockdownActive] = useState(false);
   const [soulStatus, setSoulStatus] = useState<{ enabled: boolean; model: string } | null>(null);
   const [musicStatus, setMusicStatus] = useState<{ active_players: number } | null>(null);
   const [runtime, setRuntime] = useState<{
@@ -813,6 +819,145 @@ export default function OwnerPage() {
                             )}
                           </div>
                         ))}
+                      </div>
+                    </div>
+                  </ScrollReveal>
+                </div>
+              )}
+
+              {/* OWNER POWER CONSOLE TAB */}
+              {activeTab === "console" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-[#22FF22]/25 bg-[#0B1116] p-6 space-y-4">
+                      <div>
+                        <h2 className="text-lg font-semibold">Owner Power Console</h2>
+                        <p className="text-sm text-[#94A3B8]">Strict allowlisted administrative commands (audited, CSRF-protected, no shell/eval).</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {["bot status", "bot presence", "security status", "vault verify", "database health", "system diagnostics"].map((preset) => (
+                          <button key={preset} onClick={() => setConsoleCmd(preset)} className="px-3 py-1.5 rounded-lg border border-[#22FF22]/30 bg-[#05070A] text-xs font-mono text-[#22FF22] hover:bg-[#22FF22]/10">
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (!consoleCmd.trim()) return;
+                          const r = await apiFetch<{ command: string; output: string; timestamp: string }>("/api/owner/console", {
+                            method: "POST",
+                            body: JSON.stringify({ command: consoleCmd.trim() }),
+                          });
+                          setConsoleHistory((prev) => [
+                            {
+                              command: consoleCmd.trim(),
+                              output: r.ok && r.data ? r.data.output : (r.error || "Execution failed"),
+                              timestamp: r.data?.timestamp || new Date().toISOString(),
+                              ok: r.ok,
+                            },
+                            ...prev.slice(0, 19),
+                          ]);
+                          setConsoleCmd("");
+                        }}
+                        className="flex gap-2"
+                      >
+                        <input
+                          value={consoleCmd}
+                          onChange={(e) => setConsoleCmd(e.target.value)}
+                          placeholder="Enter allowlisted command (e.g. bot status)..."
+                          className="flex-1 rounded-xl border border-[#22FF22]/30 bg-[#05070A] px-3 py-2.5 text-sm font-mono"
+                        />
+                        <button type="submit" className="px-4 py-2.5 rounded-xl bg-[#22FF22] text-[#05070A] font-semibold text-sm">Run</button>
+                      </form>
+                      <div className="space-y-2 max-h-80 overflow-y-auto">
+                        {consoleHistory.map((item, idx) => (
+                          <div key={idx} className="p-3 rounded-xl border border-[#22FF22]/20 bg-[#05070A] font-mono text-xs">
+                            <div className="flex justify-between text-[#94A3B8]">
+                              <span className="text-[#22FF22]">&gt; {item.command}</span>
+                              <span>{new Date(item.timestamp).toLocaleTimeString()}</span>
+                            </div>
+                            <p className={`mt-1 ${item.ok ? "text-[#E0F7FF]" : "text-rose-400"}`}>{item.output}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </ScrollReveal>
+                </div>
+              )}
+
+              {/* EMERGENCY, VAULT & AI/MUSIC TAB */}
+              {activeTab === "emergency" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-rose-500/40 bg-[#0B1116] p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div>
+                          <h2 className="text-lg font-semibold text-rose-400">Emergency Response Center</h2>
+                          <p className="text-sm text-[#94A3B8]">Global emergency lockdown &amp; maintenance protection.</p>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const next = !lockdownActive;
+                            if (!confirm(next ? "ACTIVATE global Emergency Lockdown?" : "Deactivate Emergency Lockdown?")) return;
+                            const r = await apiFetch<{ emergency_lockdown: boolean }>("/api/owner/emergency/lockdown", {
+                              method: "POST",
+                              body: JSON.stringify({ enabled: next }),
+                            });
+                            if (!r.ok) { setError(r.error || "Lockdown failed."); return; }
+                            setLockdownActive(Boolean(r.data?.emergency_lockdown));
+                            setNotice(next ? "Emergency Lockdown ACTIVATED." : "Emergency Lockdown deactivated.");
+                          }}
+                          className={`px-4 py-2 rounded-xl text-sm font-semibold ${lockdownActive ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"}`}
+                        >
+                          {lockdownActive ? "Deactivate Lockdown" : "Activate Emergency Lockdown"}
+                        </button>
+                      </div>
+                    </div>
+                  </ScrollReveal>
+
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-[#22FF22]/25 bg-[#0B1116] p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div>
+                          <h2 className="text-lg font-semibold">Vault &amp; Recovery Center</h2>
+                          <p className="text-sm text-[#94A3B8]">Encrypted SQLite backup snapshots.</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={async () => {
+                              const r = await apiFetch<{ backups: typeof backupsList }>("/api/owner/backups");
+                              if (r.ok && r.data) setBackupsList(r.data.backups);
+                            }}
+                            className="px-3 py-2 rounded-lg border border-[#22FF22]/30 text-xs font-medium"
+                          >
+                            Refresh Backups
+                          </button>
+                          <button
+                            onClick={async () => {
+                              const r = await apiFetch("/api/owner/backup", { method: "POST" });
+                              if (!r.ok) { setError(r.error || "Backup failed."); return; }
+                              setNotice("Manual encrypted backup created.");
+                              const bl = await apiFetch<{ backups: typeof backupsList }>("/api/owner/backups");
+                              if (bl.ok && bl.data) setBackupsList(bl.data.backups);
+                            }}
+                            className="px-3 py-2 rounded-lg bg-[#22FF22] text-[#05070A] text-xs font-semibold"
+                          >
+                            Create Backup Now
+                          </button>
+                        </div>
+                      </div>
+                      <div className="space-y-2 max-h-60 overflow-y-auto">
+                        {backupsList.length === 0 ? (
+                          <p className="text-xs text-[#94A3B8]">Click &quot;Refresh Backups&quot; to inspect available snapshots.</p>
+                        ) : (
+                          backupsList.map((b) => (
+                            <div key={b.name} className="flex justify-between p-2.5 rounded-lg border border-[#22FF22]/20 bg-[#05070A] text-xs font-mono">
+                              <span>{b.name}</span>
+                              <span className="text-[#94A3B8]">{fmtBytes(b.size_bytes)} • {fmtDate(b.created_at)}</span>
+                            </div>
+                          ))
+                        )}
                       </div>
                     </div>
                   </ScrollReveal>
