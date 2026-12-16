@@ -1,4 +1,4 @@
-"""Server Administration and Governance Cog for Death Bot."""
+"""Server Administration and Governance Cog for KROVEX."""
 from __future__ import annotations
 
 import re

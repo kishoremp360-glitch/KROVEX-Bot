@@ -1,4 +1,4 @@
-"""Centralized Persistent Outgoing DM Queue and Global Rate Limiter for KROVEX / Death Bot.
+"""Centralized Persistent Outgoing DM Queue and Global Rate Limiter for KROVEX / KROVEX.
 
 Core Guarantees:
 1. Strict Global Rate Limit: Maximum 2 successfully sent bot-initiated DMs per rolling 60-second window.

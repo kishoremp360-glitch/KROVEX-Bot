@@ -1,4 +1,4 @@
-"""Voice activity tracking and live channel status service for Death Bot.
+"""Voice activity tracking and live channel status service for KROVEX.
 
 Handles voice state events, session persistence, live channel statistics, and
 throttled updates to avoid Discord API rate-limiting.
@@ -360,7 +360,7 @@ class VoiceService:
             title=f"🎙️ Live Voice Status • {guild.name}",
             description=f"Currently **{total_voice_members}** member(s) connected to voice channels.",
             color=0x2B2D31,
-            footer_text="Death Bot Voice Tracker • Auto-refreshed",
+            footer_text="KROVEX Voice Tracker • Auto-refreshed",
         )
 
         if summary:

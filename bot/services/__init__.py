@@ -1,4 +1,4 @@
-"""Death Bot core services package."""
+"""KROVEX core services package."""
 
 from bot.services.ai.soul_service import SoulService
 from bot.services.custom_command_service import CustomCommandService

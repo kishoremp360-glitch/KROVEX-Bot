@@ -1,4 +1,4 @@
-"""Core bot class for Death Bot, subclassing AutoShardedBot with modular architecture."""
+"""Core bot class for KROVEX, subclassing AutoShardedBot with modular architecture."""
 
 from __future__ import annotations
 
@@ -260,7 +260,7 @@ class DeathBot(commands.AutoShardedBot):
 
     async def setup_hook(self) -> None:
         """Asynchronous setup executed before gateway connection."""
-        logger.info("Initializing Death Bot runtime services...")
+        logger.info("Initializing KROVEX runtime services...")
 
         # 1. Initialize HTTP session
         self.session = aiohttp.ClientSession()
@@ -560,7 +560,7 @@ class DeathBot(commands.AutoShardedBot):
 
     async def close(self) -> None:
         """Gracefully release network, database, and process resources upon shutdown."""
-        logger.info("Shutting down Death Bot...")
+        logger.info("Shutting down KROVEX...")
 
         logging_cog = self.get_cog("LoggingService")
         if logging_cog is not None and hasattr(logging_cog, "on_krovex_audit_event"):
@@ -654,5 +654,5 @@ class DeathBot(commands.AutoShardedBot):
         except AttributeError:
             # Handles offline / dry-run test instances that never initialized the gateway queue
             pass
-        logger.info("Death Bot shutdown complete.")
+        logger.info("KROVEX shutdown complete.")
 

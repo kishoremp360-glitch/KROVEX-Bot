@@ -1,4 +1,4 @@
-"""Advanced Event Logging Service for Death Bot.
+"""Advanced Event Logging Service for KROVEX.
 
 Monitors gateway events and emits structured audit cards to designated log channels.
 Never logs bot tokens, passwords, or credentials.

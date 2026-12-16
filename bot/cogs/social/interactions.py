@@ -1,4 +1,4 @@
-"""Anime & Social Roleplay Interaction Module for Death Bot.
+"""Anime & Social Roleplay Interaction Module for KROVEX.
 
 Provides 49 genuine, rich social interactions and media commands:
 - Roleplay interactions: hug, kiss, cuddle, pat, slap, punch, bite, boop, bonk, bully, etc.

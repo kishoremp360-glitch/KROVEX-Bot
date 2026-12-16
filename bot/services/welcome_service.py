@@ -1,4 +1,4 @@
-"""Welcome and goodbye processing service for Death Bot."""
+"""Welcome and goodbye processing service for KROVEX."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ class WelcomeService:
                         # Ensure bot's top role is strictly higher than target roles
                         valid_roles = [r for r in roles_to_add if r < me.top_role]
                         if valid_roles:
-                            await member.add_roles(*valid_roles, reason="Death Bot Auto-role on join")
+                            await member.add_roles(*valid_roles, reason="KROVEX Auto-role on join")
                     except discord.Forbidden:
                         logger.warning("Missing permissions to assign auto-roles in %s", guild.name)
                     except Exception as err:

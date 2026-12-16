@@ -1,4 +1,4 @@
-"""Music service architecture and domain models for Death Bot.
+"""Music service architecture and domain models for KROVEX.
 
 Provides types, state management, queue definitions, source representations,
 and orchestrates per-guild audio players, non-blocking resolvers, and lyrics.

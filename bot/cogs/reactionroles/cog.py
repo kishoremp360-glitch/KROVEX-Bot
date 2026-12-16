@@ -1,4 +1,4 @@
-"""Reaction Roles, Button Panels, and Dropdown Menus Cog for Death Bot."""
+"""Reaction Roles, Button Panels, and Dropdown Menus Cog for KROVEX."""
 from __future__ import annotations
 
 import json

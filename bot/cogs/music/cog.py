@@ -1,4 +1,4 @@
-"""Premium music engine command cog for Death Bot.
+"""Premium music engine command cog for KROVEX.
 
 Implements all playback, queue, autoplay, playlist, lyrics, audio filter, and DJ controls
 with 100% shared business logic between Prefix (!) and Slash (/) command architectures.
@@ -1424,7 +1424,7 @@ class Music(commands.Cog, name="Music System"):
 
         embed = EmbedBuilder.base(
             title="🎵 Music Engine Architecture & Status",
-            description="Diagnostic overview of Death Bot's premium audio subsystem capabilities.",
+            description="Diagnostic overview of KROVEX's premium audio subsystem capabilities.",
             color=0x2B2D31,
         )
         embed.add_field(

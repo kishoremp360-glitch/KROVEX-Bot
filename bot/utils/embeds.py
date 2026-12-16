@@ -1,4 +1,4 @@
-"""Neon Black & Purple embed builder for Death Bot.
+"""Neon Black & Purple embed builder for KROVEX.
 
 Ensures visual uniformity, rich metadata, and clean typography across
 all bot responses.

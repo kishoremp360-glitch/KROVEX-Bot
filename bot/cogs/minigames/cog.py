@@ -395,7 +395,7 @@ class MinigamesCog(commands.GroupCog, group_name="game"):
         questions = [
             ("Which programming language was created by Guido van Rossum?", ["Python", "JavaScript", "C++", "Rust"], 0),
             ("In gaming, what does 'NPC' stand for?", ["Non-Playable Character", "New Player Clan", "Network Protocol Code", "Null Point Controller"], 0),
-            ("What is the primary database engine used by Death Bot?", ["SQLite WAL", "MongoDB", "PostgreSQL", "Redis"], 0),
+            ("What is the primary database engine used by KROVEX?", ["SQLite WAL", "MongoDB", "PostgreSQL", "Redis"], 0),
             ("What is the speed of light in vacuum (approximate)?", ["300,000 km/s", "150,000 km/s", "1,000,000 km/s", "30,000 km/s"], 0),
             ("Which planet in our solar system is known as the Red Planet?", ["Mars", "Venus", "Jupiter", "Mercury"], 0),
         ]

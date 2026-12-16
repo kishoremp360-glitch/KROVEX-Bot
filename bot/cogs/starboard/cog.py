@@ -1,4 +1,4 @@
-"""Starboard Subsystem for Death Bot (Carl-bot Parity).
+"""Starboard Subsystem for KROVEX (Carl-bot Parity).
 
 Pins highlighted and community-voted messages to a dedicated starboard channel
 with rich embeds, jump URLs, attachment previews, and reaction thresholds.

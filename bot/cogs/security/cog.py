@@ -1,4 +1,4 @@
-"""Advanced Security & Anti-Nuke cog for Death Bot."""
+"""Advanced Security & Anti-Nuke cog for KROVEX."""
 from __future__ import annotations
 
 import json

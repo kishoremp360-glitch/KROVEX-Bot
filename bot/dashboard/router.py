@@ -1,4 +1,4 @@
-"""REST API endpoints and OAuth2 authentication handlers for the Death Bot web dashboard."""
+"""REST API endpoints and OAuth2 authentication handlers for the KROVEX web dashboard."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict, List, Optional

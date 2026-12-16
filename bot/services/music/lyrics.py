@@ -1,4 +1,4 @@
-"""Authorized lyrics search engine and formatter for Death Bot."""
+"""Authorized lyrics search engine and formatter for KROVEX."""
 
 from __future__ import annotations
 

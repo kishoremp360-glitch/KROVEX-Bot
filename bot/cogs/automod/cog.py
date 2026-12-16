@@ -104,7 +104,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             title="🛡️ AutoMod Status — Enabled Successfully" if s.get("enabled") else "🛡️ AutoMod Status",
             description=f"**Global AutoMod:** {global_state} {'Enabled' if s.get('enabled') else 'Disabled'}",
             color=COLOR_DARK,
-            footer_text="Death Bot • AutoMod System",
+            footer_text="KROVEX • AutoMod System",
         )
 
         # Filter states
@@ -173,7 +173,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             title="📋 AutoMod Custom Rules",
             description=f"Page {page}/{pages} — {len(rules)} rule(s) total",
             color=BRAND,
-            footer_text="Death Bot • AutoMod Rules",
+            footer_text="KROVEX • AutoMod Rules",
         )
         for r in slice_:
             state = _bool_icon(r.get("enabled", 1))
@@ -236,7 +236,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
         embed = EmbedBuilder.base(
             title="📊 AutoMod Violation Statistics",
             color=BRAND,
-            footer_text="Death Bot • AutoMod Stats",
+            footer_text="KROVEX • AutoMod Stats",
         )
         embed.add_field(
             name="Violations",
@@ -582,7 +582,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             title="🚫 Bad Words List",
             description=f"**{len(bad_words)} word(s)** filtered:\n\n{spoilered[:3000]}",
             color=BRAND,
-            footer_text="Death Bot • Words shown as spoilers",
+            footer_text="KROVEX • Words shown as spoilers",
         )
         await ctx.reply(embed=embed, ephemeral=True)
 
@@ -967,7 +967,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
         embed = EmbedBuilder.base(
             title=f"📜 AutoMod Violation Log (last {len(rows)})",
             color=BRAND,
-            footer_text="Death Bot • AutoMod Logs",
+            footer_text="KROVEX • AutoMod Logs",
         )
         for row in rows:
             ts = row.get("timestamp", "")

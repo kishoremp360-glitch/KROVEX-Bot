@@ -1,4 +1,4 @@
-"""Custom Command Service layer for Death Bot.
+"""Custom Command Service layer for KROVEX.
 
 Orchestrates custom command and alias lifecycle, permission evaluation,
 cooldown enforcement, template rendering, and telemetry accounting.

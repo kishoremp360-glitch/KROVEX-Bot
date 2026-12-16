@@ -1,4 +1,4 @@
-"""Interactive Joingate Verification Cog for Death Bot (Wick Parity).
+"""Interactive Joingate Verification Cog for KROVEX (Wick Parity).
 
 Provides member verification flow:
 - `/joingate setup`, `/joingate post`, `/joingate toggle`, `/joingate status`

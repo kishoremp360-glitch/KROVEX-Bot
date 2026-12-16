@@ -1,4 +1,4 @@
-"""Interactive Discord UI views and game boards for Death Bot minigames."""
+"""Interactive Discord UI views and game boards for KROVEX minigames."""
 from __future__ import annotations
 
 import random

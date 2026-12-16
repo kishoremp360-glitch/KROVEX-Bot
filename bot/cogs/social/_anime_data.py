@@ -1,4 +1,4 @@
-"""Curated SFW anime assets, API endpoints, and utility helpers for Death Bot.
+"""Curated SFW anime assets, API endpoints, and utility helpers for KROVEX.
 
 Provides reliable fallbacks and API integration routines for roleplay interactions,
 emotional reactions, anime metadata lookups, and dog pictures.

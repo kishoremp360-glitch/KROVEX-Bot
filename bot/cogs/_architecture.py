@@ -1,4 +1,4 @@
-"""Comprehensive architectural blueprint and implementation roadmap for Death Bot All-in-One Expansion."""
+"""Comprehensive architectural blueprint and implementation roadmap for KROVEX All-in-One Expansion."""
 
 # PHASE 3: ALL-IN-ONE EXTENSION MODULE PLAN
 # Total Target: 500+ Unique Genuinely Functional Commands

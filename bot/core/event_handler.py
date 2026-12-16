@@ -1,4 +1,4 @@
-"""Centralized event listener wiring for Death Bot."""
+"""Centralized event listener wiring for KROVEX."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ logger = get_logger("death_bot.events")
 
 
 class EventHandler:
-    """Manages event routing and lifecycle hooks for Death Bot."""
+    """Manages event routing and lifecycle hooks for KROVEX."""
 
     def __init__(self, bot: DeathBot) -> None:
         self.bot = bot
@@ -37,7 +37,7 @@ class EventHandler:
         """Triggered when the Discord gateway connection is established."""
         bot_user = self.bot.user
         logger.info("=" * 60)
-        logger.info("DEATH BOT ONLINE")
+        logger.info("KROVEX ONLINE")
         logger.info("Logged in as: %s (ID: %s)", bot_user, bot_user.id if bot_user else "N/A")
         logger.info("Connected to %d guilds | Serving %d users", len(self.bot.guilds), len(self.bot.users))
         logger.info("Default Prefix: %s", self.bot.config.default_prefix)

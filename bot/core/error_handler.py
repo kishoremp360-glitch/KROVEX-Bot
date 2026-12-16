@@ -26,7 +26,7 @@ logger = get_logger("death_bot.core.errors")
 
 
 class GlobalErrorHandler:
-    """Centralized handler for all command-related errors in Death Bot."""
+    """Centralized handler for all command-related errors in KROVEX."""
 
     def __init__(self, bot: DeathBot) -> None:
         self.bot = bot

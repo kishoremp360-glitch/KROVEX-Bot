@@ -1,4 +1,4 @@
-"""Permission resolution and validation helpers for Death Bot."""
+"""Permission resolution and validation helpers for KROVEX."""
 
 from __future__ import annotations
 

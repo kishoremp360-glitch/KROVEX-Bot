@@ -1,2 +1,2 @@
-"""Death Bot root package."""
+"""KROVEX root package."""
 

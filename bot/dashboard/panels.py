@@ -86,7 +86,7 @@ class UnifiedDashboardView(discord.ui.View):
             embed.add_field(name="Active Categories", value=f"`{len(cats)}` configured", inline=True)
             embed.add_field(name="Open Tickets", value=f"🟢 `{stats.get('open', 0)}`", inline=True)
             embed.add_field(name="Resolved Tickets", value=f"📁 `{stats.get('closed', 0)}`", inline=True)
-            embed.set_footer(text="Death Bot Security & Ticket Administration")
+            embed.set_footer(text="KROVEX Security & Ticket Administration")
             return embed
 
         elif section == "leveling":
@@ -109,7 +109,7 @@ class UnifiedDashboardView(discord.ui.View):
             embed.add_field(name="Announcement Channel", value=ch.mention if ch else "`Current Channel`", inline=True)
             embed.add_field(name="Configured Role Rewards", value=f"`{len(rewards)}` roles", inline=True)
             embed.add_field(name="Active Ranked Members", value=f"`{stats.get('total_users', 0):,}` members", inline=True)
-            embed.set_footer(text="Death Bot Engagement & Progression Engine")
+            embed.set_footer(text="KROVEX Engagement & Progression Engine")
             return embed
 
         elif section == "economy":
@@ -132,7 +132,7 @@ class UnifiedDashboardView(discord.ui.View):
             embed.add_field(name="Total Circulation", value=f"{sym} `{stats.get('total_wallet', 0):,}`", inline=True)
             embed.add_field(name="Bank Reserves", value=f"🏦 `{stats.get('total_bank', 0):,}`", inline=True)
             embed.add_field(name="Ledger Transactions", value=f"🧾 `{stats.get('total_transactions', 0):,}`", inline=True)
-            embed.set_footer(text="Death Bot Banking & Virtual Economy")
+            embed.set_footer(text="KROVEX Banking & Virtual Economy")
             return embed
 
         elif section == "shop":
@@ -151,7 +151,7 @@ class UnifiedDashboardView(discord.ui.View):
             embed.add_field(name="Shop Categories", value=f"`{len(cats)}` categories", inline=True)
             embed.add_field(name="Total Sales", value=f"📦 `{stats.get('total_purchases', 0):,}` orders", inline=True)
             embed.add_field(name="Gross Revenue", value=f"🪙 `{stats.get('total_revenue', 0):,}` Coins", inline=True)
-            embed.set_footer(text="Death Bot Marketplace Administration")
+            embed.set_footer(text="KROVEX Marketplace Administration")
             return embed
 
         else:  # minigames
@@ -168,7 +168,7 @@ class UnifiedDashboardView(discord.ui.View):
             embed.add_field(name="Min Bet Allowed", value=f"🪙 `{s.get('min_bet', 10):,}` Coins", inline=True)
             embed.add_field(name="Max Bet Allowed", value=f"🪙 `{s.get('max_bet', 5000):,}` Coins", inline=True)
             embed.add_field(name="Game Cooldown", value=f"`{s.get('cooldown_seconds', 15)}s` between matches", inline=True)
-            embed.set_footer(text="Death Bot Arcade & Fair Randomization Engine")
+            embed.set_footer(text="KROVEX Arcade & Fair Randomization Engine")
             return embed
 
     @discord.ui.button(label="Refresh Panel", style=discord.ButtonStyle.secondary, emoji="🔄", row=1)

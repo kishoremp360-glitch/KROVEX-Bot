@@ -1,4 +1,4 @@
-"""Advanced Logging Configuration and Audit Trail Cog for Death Bot."""
+"""Advanced Logging Configuration and Audit Trail Cog for KROVEX."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -1204,7 +1204,7 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
             return
 
         test_embed = discord.Embed(
-            title="🧪 Death Bot Logging Test",
+            title="🧪 KROVEX Logging Test",
             description=f"This is a simulated verification card dispatched to verify `{cat}` audit channel functionality.",
             color=BRAND_COLOR,
             timestamp=datetime.now(timezone.utc),

@@ -1,4 +1,4 @@
-"""SQLite repository layer providing clean async accessors for all Death Bot subsystems."""
+"""SQLite repository layer providing clean async accessors for all KROVEX subsystems."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""SQLite database manager, schema migrations, and backup engine for Death Bot."""
+"""SQLite database manager, schema migrations, and backup engine for KROVEX."""
 
 from __future__ import annotations
 

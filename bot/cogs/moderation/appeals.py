@@ -1,4 +1,4 @@
-"""Moderation Appeals Subsystem for Death Bot (Dyno Parity).
+"""Moderation Appeals Subsystem for KROVEX (Dyno Parity).
 
 Provides automated ban/timeout appeal workflows:
 - DM appeal submission buttons on sanction

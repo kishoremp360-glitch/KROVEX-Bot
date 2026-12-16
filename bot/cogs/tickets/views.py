@@ -623,7 +623,7 @@ async def handle_create_ticket(interaction: discord.Interaction, category_id: Op
         ),
         color=BRAND_COLOR,
     )
-    embed.set_footer(text="Death Bot • Advanced Ticket Management", icon_url=guild.icon.url if guild.icon else None)
+    embed.set_footer(text="KROVEX • Advanced Ticket Management", icon_url=guild.icon.url if guild.icon else None)
 
     view = TicketActionView()
     await channel.send(content=f"{user.mention}" + (f" <@&{staff_role_id}>" if staff_role_id else ""), embed=embed, view=view)

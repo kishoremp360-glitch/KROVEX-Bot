@@ -582,7 +582,7 @@ class SecurityService(commands.Cog):
                     name=QUARANTINE_ROLE_NAME,
                     permissions=discord.Permissions.none(),
                     color=discord.Color.red(),
-                    reason="Death Bot: Quarantine role auto-created",
+                    reason="KROVEX: Quarantine role auto-created",
                 )
                 # Deny send/view in all channels
                 for channel in guild.channels:
@@ -591,7 +591,7 @@ class SecurityService(commands.Cog):
                             role,
                             send_messages=False,
                             view_channel=False,
-                            reason="Death Bot: Quarantine lock",
+                            reason="KROVEX: Quarantine lock",
                         )
                     except Exception:
                         pass
@@ -1106,7 +1106,7 @@ class SecurityService(commands.Cog):
             member = guild.get_member(actor_id)
             if not self._is_whitelisted(actor_id, guild, whitelist_raw, roles_raw, member=member):
                 try:
-                    await webhook_target.delete(reason="Death Bot: Unauthorized webhook creation deleted")
+                    await webhook_target.delete(reason="KROVEX: Unauthorized webhook creation deleted")
                 except Exception:
                     pass
 

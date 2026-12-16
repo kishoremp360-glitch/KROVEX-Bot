@@ -1,4 +1,4 @@
-"""Ratings, Meters & Fun Humor Module for Death Bot (Batch 2B).
+"""Ratings, Meters & Fun Humor Module for KROVEX (Batch 2B).
 
 Provides 20 playful, PG-13, strictly SFW entertainment commands:
 - Ratings & meters: gay, howgay, gaymeter, love, lovemeter, lesbian, cute,
@@ -244,7 +244,7 @@ class RatingsFun(commands.Cog, name="Ratings & Fun"):
                     title="🔥 Self-Roast Denied",
                     description=(
                         f"**{ctx.author.display_name}**, roasting yourself? I respect the self-awareness,\n"
-                        f"but Death Bot doesn't punch down on people who are already hurting! Stay awesome. ✨"
+                        f"but KROVEX doesn't punch down on people who are already hurting! Stay awesome. ✨"
                     ),
                     color=BRAND_COLOR,
                 )

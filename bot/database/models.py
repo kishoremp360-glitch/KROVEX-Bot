@@ -1,4 +1,4 @@
-"""Data models and schemas for MongoDB collections in Death Bot.
+"""Data models and schemas for MongoDB collections in KROVEX.
 
 Ensures strict typing, standard field names (guild_id, user_id), and defaults.
 """

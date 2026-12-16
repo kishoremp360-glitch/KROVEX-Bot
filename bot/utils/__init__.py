@@ -1,4 +1,4 @@
-"""Utility package for Death Bot."""
+"""Utility package for KROVEX."""
 
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import AppEmoji, KrovexEmoji

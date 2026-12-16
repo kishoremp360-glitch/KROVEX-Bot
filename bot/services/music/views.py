@@ -1,4 +1,4 @@
-"""Interactive Discord UI components, buttons, and views for the Death Bot music engine."""
+"""Interactive Discord UI components, buttons, and views for the KROVEX music engine."""
 
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ class MusicPlayerView(discord.ui.View):
             return False
 
         if bot_voice and bot_voice.channel and user_voice.channel.id != bot_voice.channel.id:
-            await interaction.response.send_message(f"{KrovexEmoji.CROSS} You must be in the same voice channel as Death Bot.", ephemeral=True)
+            await interaction.response.send_message(f"{KrovexEmoji.CROSS} You must be in the same voice channel as KROVEX.", ephemeral=True)
             return False
 
         # DJ check

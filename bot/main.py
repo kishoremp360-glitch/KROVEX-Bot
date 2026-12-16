@@ -1,4 +1,4 @@
-"""Death Bot Entry Point.
+"""KROVEX Entry Point.
 
 Initializes logging, loads validated configuration, boots the Discord bot
 engine, and registers OS signal handlers for graceful shutdown.
@@ -105,7 +105,7 @@ async def main() -> int:
             "Privileged intents (Server Members or Message Content) are not enabled in the Discord Developer Portal.\n"
             "To enable prefix commands (!) and member caching, enable 'Server Members Intent' and 'Message Content Intent' at:\n"
             "https://discord.com/developers/applications/\n"
-            "Starting Death Bot with standard intents now so Slash Commands, Voice, and Buttons are fully active..."
+            "Starting KROVEX with standard intents now so Slash Commands, Voice, and Buttons are fully active..."
         )
         fallback_intents = discord.Intents.default()
         fallback_intents.voice_states = True

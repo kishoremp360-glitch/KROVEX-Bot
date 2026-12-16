@@ -1,4 +1,4 @@
-"""Interactive Step-by-Step Setup Wizards for Death Bot."""
+"""Interactive Step-by-Step Setup Wizards for KROVEX."""
 from __future__ import annotations
 
 import asyncio

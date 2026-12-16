@@ -1,4 +1,4 @@
-"""Configuration management for Death Bot.
+"""Configuration management for KROVEX.
 
 Handles loading, validating, and protecting environment variables with
 informative error messages, sensible defaults, and secret masking.
