@@ -1268,6 +1268,11 @@ class DashboardServer:
                 "activity": activity,
                 "platform": getattr(bot, "presence_platform", "desktop"),
                 "rotator": getattr(bot, "_presence_rotator", {"enabled": False, "interval_seconds": 30, "entries": []}),
+                "desired": getattr(bot, "_presence_desired", None),
+                "sync_status": getattr(bot, "_presence_sync_state", "synchronized" if getattr(bot, "is_ready", lambda: False)() else "pending"),
+                "last_synced_at": getattr(bot, "_presence_last_synced_at", None),
+                "last_error": getattr(bot, "_presence_last_error", None),
+                "gateway_connected": bool(getattr(bot, "is_ready", lambda: False)()),
             },
         })
 
@@ -1333,9 +1338,54 @@ class DashboardServer:
             else:
                 return web.json_response({"error": "BadRequest", "message": "Invalid activity type"}, status=400)
 
+        from datetime import datetime, timezone
+        desired_cfg = {
+            "status": status_name,
+            "activity_type": activity_type,
+            "activity_name": activity_name,
+            "url": activity_url,
+            "platform": platform_name,
+        }
+        now_iso = datetime.now(timezone.utc).isoformat()
         self.bot._owner_presence_override = True  # type: ignore[attr-defined]
+        self.bot._presence_desired = desired_cfg  # type: ignore[attr-defined]
         self.bot.presence_platform = platform_name  # type: ignore[attr-defined]
         self.bot._presence_browser = platform_map[platform_name]  # type: ignore[attr-defined]
+
+        # Persist desired presence in SQLite so it survives restarts and reconnects
+        db = getattr(self.bot, "db", None)
+        if db is not None:
+            try:
+                await db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS bot_presence_config (
+                        id INTEGER PRIMARY KEY CHECK (id = 1),
+                        status TEXT NOT NULL,
+                        activity_type TEXT NOT NULL,
+                        activity_name TEXT NOT NULL,
+                        url TEXT,
+                        platform TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                    """
+                )
+                await db.execute(
+                    """
+                    INSERT INTO bot_presence_config (id, status, activity_type, activity_name, url, platform, updated_at)
+                    VALUES (1, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        status = excluded.status,
+                        activity_type = excluded.activity_type,
+                        activity_name = excluded.activity_name,
+                        url = excluded.url,
+                        platform = excluded.platform,
+                        updated_at = excluded.updated_at
+                    """,
+                    (status_name, activity_type, activity_name, activity_url, platform_name, now_iso),
+                )
+            except Exception as db_exc:
+                logger.warning("Failed to persist bot presence config: %s", db_exc)
+
         import discord.gateway
         if not getattr(discord.gateway.DiscordWebSocket, "_krovex_platform_patched", False):
             _orig_send_as_json = discord.gateway.DiscordWebSocket.send_as_json
@@ -1353,7 +1403,38 @@ class DashboardServer:
             discord.gateway.DiscordWebSocket.send_as_json = _krovex_send_as_json  # type: ignore[method-assign]
             discord.gateway.DiscordWebSocket._krovex_platform_patched = True  # type: ignore[attr-defined]
 
-        await self.bot.change_presence(status=status_map[status_name], activity=activity)
+        is_ready = bool(getattr(self.bot, "is_ready", lambda: True)())
+        if not is_ready:
+            self.bot._presence_sync_state = "pending"  # type: ignore[attr-defined]
+            self.bot._presence_last_error = "Bot Gateway is not ready yet; presence will sync on connect."  # type: ignore[attr-defined]
+            return web.json_response(
+                {
+                    "status": "pending",
+                    "config_saved": True,
+                    "sync_status": "pending",
+                    "message": "Configuration saved, but Discord Gateway is not ready yet.",
+                    "presence": desired_cfg,
+                },
+                status=503,
+            )
+
+        try:
+            await self.bot.change_presence(status=status_map[status_name], activity=activity)
+            self.bot._presence_sync_state = "synchronized"  # type: ignore[attr-defined]
+            self.bot._presence_last_synced_at = now_iso  # type: ignore[attr-defined]
+            self.bot._presence_last_error = None  # type: ignore[attr-defined]
+        except Exception as exc:
+            self.bot._presence_sync_state = "failed"  # type: ignore[attr-defined]
+            self.bot._presence_last_error = str(exc)  # type: ignore[attr-defined]
+            return web.json_response(
+                {
+                    "error": "GatewaySyncFailed",
+                    "config_saved": True,
+                    "sync_status": "failed",
+                    "message": f"Configuration saved, but Discord Gateway sync failed: {exc}",
+                },
+                status=502,
+            )
 
         if platform_name != prev_platform:
             ws = getattr(self.bot, "ws", None)

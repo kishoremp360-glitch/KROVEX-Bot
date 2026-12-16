@@ -43,16 +43,44 @@ class EventHandler:
         logger.info("Default Prefix: %s", self.bot.config.default_prefix)
         logger.info("=" * 60)
 
-        # Set rich presence from .env
-        st_val = getattr(self.bot.config, "bot_status", "online").lower()
+        # Set rich presence from SQLite bot_presence_config (if saved) or .env defaults
+        from datetime import datetime, timezone
+        saved_row = None
+        db = getattr(self.bot, "db", None)
+        if db is not None:
+            try:
+                saved_row = await db.fetchone(
+                    "SELECT status, activity_type, activity_name, url, platform FROM bot_presence_config WHERE id = 1"
+                )
+            except Exception:
+                saved_row = None
+
+        if saved_row:
+            st_val = str(saved_row["status"]).lower()
+            act_type_str = str(saved_row["activity_type"]).lower()
+            act_text = str(saved_row["activity_name"] or "")
+            act_url = saved_row["url"]
+            self.bot._owner_presence_override = True  # type: ignore[attr-defined]
+            self.bot.presence_platform = str(saved_row["platform"] or "desktop")  # type: ignore[attr-defined]
+        else:
+            st_val = getattr(self.bot.config, "bot_status", "online").lower()
+            act_type_str = getattr(self.bot.config, "bot_activity_type", "watching").lower()
+            act_text = getattr(self.bot.config, "bot_activity_text", f"{self.bot.config.default_prefix}help | /help")
+            act_url = None
+
         discord_status = getattr(discord.Status, st_val, discord.Status.online)
+        activity = None
+        if act_text:
+            if act_type_str == "streaming":
+                activity = discord.Streaming(name=act_text, url=act_url or "https://twitch.tv/krovex")
+            else:
+                act_type = getattr(discord.ActivityType, act_type_str, discord.ActivityType.watching)
+                activity = discord.Activity(type=act_type, name=act_text)
 
-        act_type_str = getattr(self.bot.config, "bot_activity_type", "watching").lower()
-        act_text = getattr(self.bot.config, "bot_activity_text", f"{self.bot.config.default_prefix}help | /help")
-        act_type = getattr(discord.ActivityType, act_type_str, discord.ActivityType.watching)
-
-        activity = discord.Activity(type=act_type, name=act_text)
         await self.bot.change_presence(status=discord_status, activity=activity)
+        self.bot._presence_sync_state = "synchronized"  # type: ignore[attr-defined]
+        self.bot._presence_last_synced_at = datetime.now(timezone.utc).isoformat()  # type: ignore[attr-defined]
+        self.bot._presence_last_error = None  # type: ignore[attr-defined]
 
         # Auto-detect Discord Application Owner and team members into bot owner_ids
         try:

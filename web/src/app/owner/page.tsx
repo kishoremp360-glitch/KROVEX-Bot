@@ -11,7 +11,17 @@ import { LiquidButton } from "@/components/LiquidButton";
 
 type OwnerStatus = {
   bot: { id: string | null; username: string | null; avatar: string | null; ready: boolean; latency_ms: number; guild_count: number; uptime_seconds: number; commands_today?: number; errors_today?: number; shards?: number };
-  presence: { status: string; platform?: string; rotator?: { enabled: boolean; interval_seconds: number; entries: Array<{ status: string; activity_type: string; activity_name: string; url?: string | null }> }; activity: { type: string | null; name: string | null; state: string | null; url: string | null } | null };
+  presence: {
+    status: string;
+    platform?: string;
+    sync_status?: "synchronized" | "pending" | "failed";
+    last_synced_at?: string | null;
+    last_error?: string | null;
+    gateway_connected?: boolean;
+    desired?: { status: string; activity_type: string; activity_name: string; url?: string | null; platform?: string } | null;
+    rotator?: { enabled: boolean; interval_seconds: number; entries: Array<{ status: string; activity_type: string; activity_name: string; url?: string | null }> };
+    activity: { type: string | null; name: string | null; state: string | null; url: string | null } | null;
+  };
 };
 
 type GuildInfo = {
@@ -394,6 +404,28 @@ export default function OwnerPage() {
                       <div className="flex items-center justify-between gap-3 flex-wrap">
                         <div><h2 className="text-lg font-semibold">Bot Presence Control</h2><p className="text-sm text-[#5B6475]">Update the bot's Discord status and activity (bot owner only).</p></div>
                         <button onClick={loadStatus} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium hover:border-violet-300"><RefreshCw className="w-4 h-4" /> Refresh</button>
+                      </div>
+                      {/* Live Synchronization Status */}
+                      <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                        <div>
+                          <span className="block text-[#5B6475] font-medium mb-1">Sync Status</span>
+                          {status?.presence?.sync_status === "synchronized" && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">Presence successfully synchronized</span>}
+                          {status?.presence?.sync_status === "pending" && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-semibold border border-amber-200">Gateway update pending</span>}
+                          {status?.presence?.sync_status === "failed" && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-semibold border border-rose-200">Synchronization failed</span>}
+                          {!status?.presence?.sync_status && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold">Configuration saved</span>}
+                        </div>
+                        <div>
+                          <span className="block text-[#5B6475] font-medium mb-1">Gateway &amp; Live Presence</span>
+                          <p className="font-medium text-[#172033]">
+                            {status?.presence?.gateway_connected ? "Connected" : "Disconnected"} • {status?.presence?.status || "unknown"}
+                            {status?.presence?.activity?.name ? ` (${status.presence.activity.type}: ${status.presence.activity.name})` : ""}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="block text-[#5B6475] font-medium mb-1">Last Synced</span>
+                          <p className="font-medium text-[#172033]">{status?.presence?.last_synced_at ? new Date(status.presence.last_synced_at).toLocaleString() : "Not yet synced"}</p>
+                          {status?.presence?.last_error && <p className="text-rose-600 mt-0.5">{status.presence.last_error}</p>}
+                        </div>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <label className="text-sm"><span className="block text-[#5B6475] mb-1 font-medium">Status</span>
