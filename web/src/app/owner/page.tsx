@@ -11,7 +11,7 @@ import { LiquidButton } from "@/components/LiquidButton";
 
 type OwnerStatus = {
   bot: { id: string | null; username: string | null; avatar: string | null; ready: boolean; latency_ms: number; guild_count: number; uptime_seconds: number; commands_today?: number; errors_today?: number; shards?: number };
-  presence: { status: string; activity: { type: string | null; name: string | null; state: string | null; url: string | null } | null };
+  presence: { status: string; platform?: string; rotator?: { enabled: boolean; interval_seconds: number; entries: Array<{ status: string; activity_type: string; activity_name: string; url?: string | null }> }; activity: { type: string | null; name: string | null; state: string | null; url: string | null } | null };
 };
 
 type GuildInfo = {
@@ -105,7 +105,12 @@ export default function OwnerPage() {
   const [guildsLoading, setGuildsLoading] = useState(false);
   const [healthLoading, setHealthLoading] = useState(false);
   const [auditLoading, setAuditLoading] = useState(false);
-  const [presence, setPresence] = useState({ status: "online", activity_type: "playing", activity_name: "", url: "" });
+  const [presence, setPresence] = useState({ status: "online", activity_type: "playing", activity_name: "", url: "", platform: "desktop" });
+  const [rotator, setRotator] = useState<{ enabled: boolean; interval_seconds: number; entries: Array<{ status: string; activity_type: string; activity_name: string; url?: string }> }>({
+    enabled: false,
+    interval_seconds: 30,
+    entries: [{ status: "online", activity_type: "watching", activity_name: "KROVEX Security" }],
+  });
   const [auditFilters, setAuditFilters] = useState({ limit: 50, actor: "", action: "" });
 
   useEffect(() => {
@@ -142,7 +147,20 @@ export default function OwnerPage() {
       activity_type: r.data!.presence?.activity?.type || p.activity_type,
       activity_name: r.data!.presence?.activity?.name || "",
       url: r.data!.presence?.activity?.url || "",
+      platform: r.data!.presence?.platform || p.platform,
     }));
+    if (r.data!.presence?.rotator) {
+      setRotator({
+        enabled: Boolean(r.data!.presence.rotator.enabled),
+        interval_seconds: r.data!.presence.rotator.interval_seconds || 30,
+        entries: (r.data!.presence.rotator.entries || []).map((e) => ({
+          status: e.status || "online",
+          activity_type: e.activity_type || "playing",
+          activity_name: e.activity_name || "",
+          url: e.url || "",
+        })),
+      });
+    }
   }, []);
 
   const loadGuilds = useCallback(async () => {
@@ -194,6 +212,15 @@ export default function OwnerPage() {
     setSaving(false);
     if (!r.ok) { setError(r.error || "Failed to update presence."); return; }
     setNotice("Bot presence updated.");
+    await loadStatus();
+  }
+
+  async function saveRotator() {
+    setSaving(true); setNotice(null); setError(null);
+    const r = await apiFetch("/api/owner/presence/rotator", { method: "POST", body: JSON.stringify(rotator) });
+    setSaving(false);
+    if (!r.ok) { setError(r.error || "Failed to update presence rotator."); return; }
+    setNotice(rotator.enabled ? "Presence rotator enabled." : "Presence rotator saved (disabled).");
     await loadStatus();
   }
 
@@ -379,7 +406,12 @@ export default function OwnerPage() {
                             <option value="playing">Playing</option><option value="listening">Listening</option><option value="watching">Watching</option><option value="competing">Competing</option><option value="streaming">Streaming</option>
                           </select>
                         </label>
-                        <label className="text-sm md:col-span-2"><span className="block text-[#5B6475] mb-1 font-medium">Activity text</span>
+                        <label className="text-sm"><span className="block text-[#5B6475] mb-1 font-medium">Platform / Device</span>
+                          <select value={presence.platform} onChange={(e) => setPresence({ ...presence, platform: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2.5 text-sm">
+                            <option value="desktop">Desktop</option><option value="web">Web</option><option value="mobile">Mobile</option><option value="console">Console</option><option value="vr">VR</option>
+                          </select>
+                        </label>
+                        <label className="text-sm"><span className="block text-[#5B6475] mb-1 font-medium">Activity text</span>
                           <input value={presence.activity_name} onChange={(e) => setPresence({ ...presence, activity_name: e.target.value })} maxLength={128} placeholder="e.g. Protecting servers" className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2.5 text-sm" />
                         </label>
                         {presence.activity_type === "streaming" && (
@@ -388,9 +420,49 @@ export default function OwnerPage() {
                           </label>
                         )}
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 flex-wrap">
                         <button onClick={savePresence} disabled={saving} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-sm font-semibold disabled:opacity-60"><Save className="w-4 h-4" /> {saving ? "Saving..." : "Save presence"}</button>
-                        <span className="text-xs text-[#64748B]">Uses secure CSRF-protected API.</span>
+                        <span className="text-xs text-[#64748B]">Uses secure CSRF-protected API. Platform icon updates on next Gateway reconnect.</span>
+                      </div>
+                    </div>
+                  </ScrollReveal>
+
+                  {/* Presence Rotator (Auto-Status) */}
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div>
+                          <h3 className="text-lg font-semibold">Presence Rotator (Auto-Status)</h3>
+                          <p className="text-sm text-[#5B6475]">Automatically cycle the bot&apos;s status and activity on a timer.</p>
+                        </div>
+                        <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
+                          <input type="checkbox" checked={rotator.enabled} onChange={(e) => setRotator({ ...rotator, enabled: e.target.checked })} className="rounded border-slate-300 text-[#6D5CE7] focus:ring-[#6D5CE7]" />
+                          Enabled
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <label className="text-sm">
+                          <span className="block text-[#5B6475] mb-1 font-medium">Interval (seconds, 10–3600)</span>
+                          <input type="number" min={10} max={3600} value={rotator.interval_seconds} onChange={(e) => setRotator({ ...rotator, interval_seconds: Number(e.target.value) || 30 })} className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm" />
+                        </label>
+                      </div>
+                      <div className="space-y-2">
+                        {rotator.entries.map((entry, idx) => (
+                          <div key={idx} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center p-3 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                            <select value={entry.status} onChange={(e) => { const next = [...rotator.entries]; next[idx] = { ...entry, status: e.target.value }; setRotator({ ...rotator, entries: next }); }} className="md:col-span-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm">
+                              <option value="online">Online</option><option value="idle">Idle</option><option value="dnd">DND</option><option value="invisible">Invisible</option>
+                            </select>
+                            <select value={entry.activity_type} onChange={(e) => { const next = [...rotator.entries]; next[idx] = { ...entry, activity_type: e.target.value }; setRotator({ ...rotator, entries: next }); }} className="md:col-span-3 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm">
+                              <option value="playing">Playing</option><option value="listening">Listening</option><option value="watching">Watching</option><option value="competing">Competing</option><option value="streaming">Streaming</option>
+                            </select>
+                            <input value={entry.activity_name} onChange={(e) => { const next = [...rotator.entries]; next[idx] = { ...entry, activity_name: e.target.value }; setRotator({ ...rotator, entries: next }); }} placeholder="Activity text..." maxLength={128} className="md:col-span-6 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm" />
+                            <button type="button" onClick={() => setRotator({ ...rotator, entries: rotator.entries.filter((_, i) => i !== idx) })} className="md:col-span-1 px-2.5 py-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium">Remove</button>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <button type="button" onClick={() => setRotator({ ...rotator, entries: [...rotator.entries, { status: "online", activity_type: "playing", activity_name: "" }] })} className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:border-violet-300 text-sm font-medium">+ Add entry</button>
+                        <button type="button" onClick={saveRotator} disabled={saving} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-sm font-semibold disabled:opacity-60"><Save className="w-4 h-4" /> {saving ? "Saving..." : "Save rotator"}</button>
                       </div>
                     </div>
                   </ScrollReveal>
@@ -401,7 +473,7 @@ export default function OwnerPage() {
                       <h3 className="text-lg font-semibold mb-4">Presence Presets</h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         {PRESETS.map(p => (
-                          <button key={p.name} onClick={() => setPresence({ status: p.status, activity_type: p.type, activity_name: p.name, url: p.url })} className="p-4 rounded-xl border border-slate-200 bg-white hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors text-left">
+                          <button key={p.name} onClick={() => setPresence({ ...presence, status: p.status, activity_type: p.type, activity_name: p.name, url: p.url })} className="p-4 rounded-xl border border-slate-200 bg-white hover:border-violet-300 hover:bg-[#F8F9FC] transition-colors text-left">
                             <p className="font-semibold text-[#172033]">{p.name}</p>
                             <p className="text-xs text-[#5B6475] mt-1">{p.type} • {p.status}</p>
                           </button>

@@ -226,6 +226,7 @@ class DashboardServer:
         self.app.router.add_post("/api/guilds/{guild_id}/logs/outbox/retry", self.handle_guild_logs_retry)
         self.app.router.add_get("/api/owner/status", self.handle_owner_status)
         self.app.router.add_post("/api/owner/presence", self.handle_owner_presence)
+        self.app.router.add_post("/api/owner/presence/rotator", self.handle_owner_presence_rotator)
         self.app.router.add_get("/api/owner/audit", self.handle_owner_audit)
         self.app.router.add_get("/api/owner/audit/{audit_id}", self.handle_owner_audit_detail)
         self.app.router.add_get("/api/owner/guilds", self.handle_owner_guilds)
@@ -1262,7 +1263,12 @@ class DashboardServer:
                 "guild_count": len(getattr(bot, "guilds", []) or []),
                 "uptime_seconds": int(getattr(bot, "uptime_seconds", 0)),
             },
-            "presence": {"status": status, "activity": activity},
+            "presence": {
+                "status": status,
+                "activity": activity,
+                "platform": getattr(bot, "presence_platform", "desktop"),
+                "rotator": getattr(bot, "_presence_rotator", {"enabled": False, "interval_seconds": 30, "entries": []}),
+            },
         })
 
     @require_auth
@@ -1278,7 +1284,7 @@ class DashboardServer:
             payload = {}
         if not isinstance(payload, dict):
             return web.json_response({"error": "BadRequest", "message": "Invalid JSON body"}, status=400)
-        allowed_keys = {"status", "activity_type", "activity_name", "url"}
+        allowed_keys = {"status", "activity_type", "activity_name", "url", "platform"}
         unknown = set(payload.keys()) - allowed_keys
         if unknown:
             return web.json_response({"error": "BadRequest", "message": f"Unknown fields: {', '.join(sorted(unknown))}"}, status=400)
@@ -1286,6 +1292,17 @@ class DashboardServer:
         activity_type = str(payload.get("activity_type", "playing")).lower().strip()
         activity_name = str(payload.get("activity_name", "")).strip()
         activity_url = str(payload.get("url", "")).strip() or None
+        platform_map = {
+            "desktop": "Discord Client",
+            "web": "Discord Web",
+            "mobile": "Discord Android",
+            "console": "Discord Embedded",
+            "vr": "Discord VR",
+        }
+        prev_platform = getattr(self.bot, "presence_platform", "desktop")
+        platform_name = str(payload.get("platform", prev_platform)).lower().strip()
+        if platform_name not in platform_map:
+            return web.json_response({"error": "BadRequest", "message": "Invalid platform (must be desktop, web, mobile, console, or vr)"}, status=400)
         if activity_url and not (activity_url.startswith("https://") or activity_url.startswith("http://")):
             return web.json_response({"error": "BadRequest", "message": "URL must start with http:// or https://"}, status=400)
 
@@ -1316,10 +1333,132 @@ class DashboardServer:
             else:
                 return web.json_response({"error": "BadRequest", "message": "Invalid activity type"}, status=400)
 
+        self.bot.presence_platform = platform_name  # type: ignore[attr-defined]
+        self.bot._presence_browser = platform_map[platform_name]  # type: ignore[attr-defined]
+        import discord.gateway
+        if not getattr(discord.gateway.DiscordWebSocket, "_krovex_platform_patched", False):
+            _orig_send_as_json = discord.gateway.DiscordWebSocket.send_as_json
+            _bot_ref = self.bot
+
+            async def _krovex_send_as_json(ws_self, data):
+                if isinstance(data, dict) and data.get("op") == ws_self.IDENTIFY:
+                    d = data.get("d")
+                    if isinstance(d, dict) and isinstance(d.get("properties"), dict):
+                        browser = getattr(_bot_ref, "_presence_browser", None)
+                        if browser:
+                            d["properties"]["browser"] = browser
+                return await _orig_send_as_json(ws_self, data)
+
+            discord.gateway.DiscordWebSocket.send_as_json = _krovex_send_as_json  # type: ignore[method-assign]
+            discord.gateway.DiscordWebSocket._krovex_platform_patched = True  # type: ignore[attr-defined]
+
+        if platform_name != prev_platform:
+            ws = getattr(self.bot, "ws", None)
+            if ws is not None and hasattr(ws, "close"):
+                try:
+                    await ws.close(code=4000)
+                except Exception:
+                    pass
+
         await self.bot.change_presence(status=status_map[status_name], activity=activity)
         session: Session = request[SESSION_KEY]  # type: ignore
-        logger.info("Bot presence updated by owner (user_id=%s, status=%s, activity_type=%s)", session.user_id, status_name, activity_type)
-        return web.json_response({"status": "updated", "presence": {"status": status_name, "activity_type": activity_type, "activity_name": activity_name}})
+        logger.info("Bot presence updated by owner (user_id=%s, status=%s, activity_type=%s, platform=%s)", session.user_id, status_name, activity_type, platform_name)
+        return web.json_response({
+            "status": "updated",
+            "presence": {
+                "status": status_name,
+                "activity_type": activity_type,
+                "activity_name": activity_name,
+                "platform": platform_name,
+            },
+            "reconnect_required": platform_name != prev_platform,
+        })
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_presence_rotator(self, request: web.Request) -> web.Response:
+        """Configure automatic bot presence rotation (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        if not isinstance(payload, dict):
+            return web.json_response({"error": "BadRequest", "message": "Invalid JSON body"}, status=400)
+
+        enabled = bool(payload.get("enabled", False))
+        try:
+            interval = int(payload.get("interval_seconds", 30))
+        except (TypeError, ValueError):
+            return web.json_response({"error": "BadRequest", "message": "interval_seconds must be an integer"}, status=400)
+        interval = max(10, min(3600, interval))
+
+        raw_entries = payload.get("entries", [])
+        if not isinstance(raw_entries, list) or len(raw_entries) > 20:
+            return web.json_response({"error": "BadRequest", "message": "entries must be a list of at most 20 items"}, status=400)
+
+        valid_statuses = {"online", "idle", "dnd", "invisible"}
+        valid_types = {"playing", "listening", "watching", "competing", "streaming"}
+        entries = []
+        for item in raw_entries:
+            if not isinstance(item, dict):
+                continue
+            st = str(item.get("status", "online")).lower().strip()
+            tp = str(item.get("activity_type", "playing")).lower().strip()
+            nm = str(item.get("activity_name", "")).strip()[:128]
+            url = str(item.get("url", "")).strip() or None
+            if st in valid_statuses and tp in valid_types and nm:
+                entries.append({"status": st, "activity_type": tp, "activity_name": nm, "url": url})
+
+        rotator_cfg = {"enabled": enabled, "interval_seconds": interval, "entries": entries}
+        self.bot._presence_rotator = rotator_cfg  # type: ignore[attr-defined]
+
+        existing_task = getattr(self.bot, "_presence_rotator_task", None)
+        if existing_task is not None and not existing_task.done():
+            existing_task.cancel()
+
+        if enabled and entries:
+            import asyncio
+            import discord
+
+            status_map = {
+                "online": discord.Status.online,
+                "idle": discord.Status.idle,
+                "dnd": discord.Status.dnd,
+                "invisible": discord.Status.invisible,
+            }
+
+            async def _rotator_loop() -> None:
+                idx = 0
+                while True:
+                    cfg = getattr(self.bot, "_presence_rotator", {})
+                    if not cfg.get("enabled") or not cfg.get("entries"):
+                        break
+                    cur = cfg["entries"][idx % len(cfg["entries"])]
+                    idx += 1
+                    tp = cur["activity_type"]
+                    nm = cur["activity_name"]
+                    if tp == "playing":
+                        act = discord.Game(name=nm)
+                    elif tp == "listening":
+                        act = discord.Activity(type=discord.ActivityType.listening, name=nm)
+                    elif tp == "watching":
+                        act = discord.Activity(type=discord.ActivityType.watching, name=nm)
+                    elif tp == "competing":
+                        act = discord.Activity(type=discord.ActivityType.competing, name=nm)
+                    else:
+                        act = discord.Streaming(name=nm, url=cur.get("url") or "https://twitch.tv/krovex")
+                    try:
+                        await self.bot.change_presence(status=status_map[cur["status"]], activity=act)
+                    except Exception:
+                        pass
+                    await asyncio.sleep(cfg.get("interval_seconds", 30))
+
+            self.bot._presence_rotator_task = asyncio.create_task(_rotator_loop())  # type: ignore[attr-defined]
+
+        return web.json_response({"status": "updated", "rotator": rotator_cfg})
 
     @require_auth
     async def handle_owner_audit(self, request: web.Request) -> web.Response:
