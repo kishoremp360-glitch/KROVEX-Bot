@@ -174,6 +174,62 @@ class MentionNotifyCog(commands.Cog, name="MentionNotify"):
             )
 
     @commands.Cog.listener()
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        """Send a KROVEX Components v2 welcome card when added to a server."""
+        target_channel: Optional[discord.TextChannel] = None
+        if guild.system_channel and guild.system_channel.permissions_for(guild.me).send_messages:
+            target_channel = guild.system_channel
+        else:
+            for ch in guild.text_channels:
+                if ch.permissions_for(guild.me).send_messages:
+                    target_channel = ch
+                    break
+        if target_channel is None:
+            return
+
+        bot_mention = self.bot.user.mention if self.bot.user else "@KROVEX"
+        icon_url = str(guild.icon.url) if guild.icon else None
+
+        header_text = discord.ui.TextDisplay(
+            f"**Thank you for choosing KROVEX!**\n"
+            f"✅ {bot_mention} has been successfully added to `{guild.name}`\n\n"
+            f"You are a valued member! Thank you for your support. You can report any "
+            f"issues at our Support Server or configure your server from the Dashboard."
+        )
+        header: discord.ui.Item = (
+            discord.ui.Section(header_text, accessory=discord.ui.Thumbnail(media=icon_url))
+            if icon_url
+            else header_text
+        )
+
+        actions = discord.ui.ActionRow(
+            discord.ui.Button(
+                label="Support Server",
+                style=discord.ButtonStyle.link,
+                url="https://krovex-web.onrender.com/support",
+            ),
+            discord.ui.Button(
+                label="Dashboard",
+                style=discord.ButtonStyle.link,
+                url="https://krovex-web.onrender.com/dashboard",
+            ),
+        )
+
+        container = discord.ui.Container(
+            header,
+            actions,
+            discord.ui.Separator(),
+            discord.ui.TextDisplay("-# KROVEX is Unbeatable"),
+            accent_color=discord.Color(0x8B5CF6),
+        )
+        view = discord.ui.LayoutView(timeout=None)
+        view.add_item(container)
+        try:
+            await target_channel.send(view=view)
+        except Exception:
+            pass
+
+    @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
         if message.author.bot or message.guild is None or not message.mentions:
             return
