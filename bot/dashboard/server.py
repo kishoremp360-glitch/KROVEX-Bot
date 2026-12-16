@@ -256,6 +256,8 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/repo-intel/decisions", self.handle_owner_repo_intel_decision)
         self.app.router.add_get("/api/owner/ai/router", self.handle_owner_ai_router)
         self.app.router.add_post("/api/owner/ai/router/models/{model_id}/toggle", self.handle_owner_ai_router_toggle)
+        self.app.router.add_get("/api/owner/analytics/overview", self.handle_owner_analytics_overview)
+        self.app.router.add_get("/api/owner/analytics/export", self.handle_owner_analytics_export)
         self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
         self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
         self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
@@ -2216,6 +2218,45 @@ class DashboardServer:
         await self._get_ai_router().set_model_enabled(model_id, enabled)
         return web.json_response({"status": "updated", "model_id": model_id, "enabled": enabled})
 
+    def _get_analytics_engine(self):
+        from bot.services.analytics_engine import AnalyticsEngine
+        eng = getattr(self.bot, "_analytics_engine", None)
+        if eng is None:
+            eng = AnalyticsEngine(getattr(self.bot, "db", None))
+            self.bot._analytics_engine = eng  # type: ignore[attr-defined]
+        return eng
+
+    @require_auth
+    async def handle_owner_analytics_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            days = int(request.query.get("days", "7"))
+        except ValueError:
+            days = 7
+        return web.json_response(await self._get_analytics_engine().get_overview(days=days))
+
+    @require_auth
+    async def handle_owner_analytics_export(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        fmt = request.query.get("format", "json").lower().strip()
+        try:
+            days = int(request.query.get("days", "7"))
+        except ValueError:
+            days = 7
+        eng = self._get_analytics_engine()
+        if fmt == "csv":
+            csv_text = await eng.export_csv(days=days)
+            return web.Response(
+                text=csv_text,
+                content_type="text/csv",
+                headers={"Content-Disposition": 'attachment; filename="krovex-analytics.csv"'},
+            )
+        return web.json_response(await eng.get_overview(days=days))
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_invitation_action(self, request: web.Request) -> web.Response:
@@ -2454,6 +2495,45 @@ class DashboardServer:
         enabled = bool(payload.get("enabled", True))
         await self._get_ai_router().set_model_enabled(model_id, enabled)
         return web.json_response({"status": "updated", "model_id": model_id, "enabled": enabled})
+
+    def _get_analytics_engine(self):
+        from bot.services.analytics_engine import AnalyticsEngine
+        eng = getattr(self.bot, "_analytics_engine", None)
+        if eng is None:
+            eng = AnalyticsEngine(getattr(self.bot, "db", None))
+            self.bot._analytics_engine = eng  # type: ignore[attr-defined]
+        return eng
+
+    @require_auth
+    async def handle_owner_analytics_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            days = int(request.query.get("days", "7"))
+        except ValueError:
+            days = 7
+        return web.json_response(await self._get_analytics_engine().get_overview(days=days))
+
+    @require_auth
+    async def handle_owner_analytics_export(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        fmt = request.query.get("format", "json").lower().strip()
+        try:
+            days = int(request.query.get("days", "7"))
+        except ValueError:
+            days = 7
+        eng = self._get_analytics_engine()
+        if fmt == "csv":
+            csv_text = await eng.export_csv(days=days)
+            return web.Response(
+                text=csv_text,
+                content_type="text/csv",
+                headers={"Content-Disposition": 'attachment; filename="krovex-analytics.csv"'},
+            )
+        return web.json_response(await eng.get_overview(days=days))
 
     @require_auth
     @require_csrf
@@ -2698,6 +2778,45 @@ class DashboardServer:
         await self._get_ai_router().set_model_enabled(model_id, enabled)
         return web.json_response({"status": "updated", "model_id": model_id, "enabled": enabled})
 
+    def _get_analytics_engine(self):
+        from bot.services.analytics_engine import AnalyticsEngine
+        eng = getattr(self.bot, "_analytics_engine", None)
+        if eng is None:
+            eng = AnalyticsEngine(getattr(self.bot, "db", None))
+            self.bot._analytics_engine = eng  # type: ignore[attr-defined]
+        return eng
+
+    @require_auth
+    async def handle_owner_analytics_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            days = int(request.query.get("days", "7"))
+        except ValueError:
+            days = 7
+        return web.json_response(await self._get_analytics_engine().get_overview(days=days))
+
+    @require_auth
+    async def handle_owner_analytics_export(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        fmt = request.query.get("format", "json").lower().strip()
+        try:
+            days = int(request.query.get("days", "7"))
+        except ValueError:
+            days = 7
+        eng = self._get_analytics_engine()
+        if fmt == "csv":
+            csv_text = await eng.export_csv(days=days)
+            return web.Response(
+                text=csv_text,
+                content_type="text/csv",
+                headers={"Content-Disposition": 'attachment; filename="krovex-analytics.csv"'},
+            )
+        return web.json_response(await eng.get_overview(days=days))
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_member_status(self, request: web.Request) -> web.Response:
@@ -2941,6 +3060,45 @@ class DashboardServer:
         await self._get_ai_router().set_model_enabled(model_id, enabled)
         return web.json_response({"status": "updated", "model_id": model_id, "enabled": enabled})
 
+    def _get_analytics_engine(self):
+        from bot.services.analytics_engine import AnalyticsEngine
+        eng = getattr(self.bot, "_analytics_engine", None)
+        if eng is None:
+            eng = AnalyticsEngine(getattr(self.bot, "db", None))
+            self.bot._analytics_engine = eng  # type: ignore[attr-defined]
+        return eng
+
+    @require_auth
+    async def handle_owner_analytics_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            days = int(request.query.get("days", "7"))
+        except ValueError:
+            days = 7
+        return web.json_response(await self._get_analytics_engine().get_overview(days=days))
+
+    @require_auth
+    async def handle_owner_analytics_export(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        fmt = request.query.get("format", "json").lower().strip()
+        try:
+            days = int(request.query.get("days", "7"))
+        except ValueError:
+            days = 7
+        eng = self._get_analytics_engine()
+        if fmt == "csv":
+            csv_text = await eng.export_csv(days=days)
+            return web.Response(
+                text=csv_text,
+                content_type="text/csv",
+                headers={"Content-Disposition": 'attachment; filename="krovex-analytics.csv"'},
+            )
+        return web.json_response(await eng.get_overview(days=days))
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_member_remove(self, request: web.Request) -> web.Response:
@@ -3178,6 +3336,45 @@ class DashboardServer:
         enabled = bool(payload.get("enabled", True))
         await self._get_ai_router().set_model_enabled(model_id, enabled)
         return web.json_response({"status": "updated", "model_id": model_id, "enabled": enabled})
+
+    def _get_analytics_engine(self):
+        from bot.services.analytics_engine import AnalyticsEngine
+        eng = getattr(self.bot, "_analytics_engine", None)
+        if eng is None:
+            eng = AnalyticsEngine(getattr(self.bot, "db", None))
+            self.bot._analytics_engine = eng  # type: ignore[attr-defined]
+        return eng
+
+    @require_auth
+    async def handle_owner_analytics_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            days = int(request.query.get("days", "7"))
+        except ValueError:
+            days = 7
+        return web.json_response(await self._get_analytics_engine().get_overview(days=days))
+
+    @require_auth
+    async def handle_owner_analytics_export(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        fmt = request.query.get("format", "json").lower().strip()
+        try:
+            days = int(request.query.get("days", "7"))
+        except ValueError:
+            days = 7
+        eng = self._get_analytics_engine()
+        if fmt == "csv":
+            csv_text = await eng.export_csv(days=days)
+            return web.Response(
+                text=csv_text,
+                content_type="text/csv",
+                headers={"Content-Disposition": 'attachment; filename="krovex-analytics.csv"'},
+            )
+        return web.json_response(await eng.get_overview(days=days))
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""
