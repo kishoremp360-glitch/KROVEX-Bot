@@ -31,6 +31,40 @@
   box-shadow: 0 0 22px rgba(217, 70, 239, 0.28), 0 0 12px rgba(34, 255, 34, 0.16);
 }
 
+/* Global Electric Dark surface & text overrides */
+body {
+  background-color: #05070a !important;
+  color: #e0f7ff !important;
+}
+
+.bg-white {
+  background-color: #0b1116 !important;
+}
+
+.bg-\[\#F5F7FB\],
+.bg-\[\#F8FAFC\],
+.bg-\[\#F8F9FC\] {
+  background-color: #05070a !important;
+}
+
+.text-\[\#172033\],
+.text-\[\#172035\],
+.text-slate-900 {
+  color: #e0f7ff !important;
+}
+
+.text-\[\#5B6475\],
+.text-\[\#64748B\],
+.text-slate-600 {
+  color: #94a3b8 !important;
+}
+
+.border-slate-200,
+.border-slate-200\/90,
+.border-slate-200\/80 {
+  border-color: rgba(34, 255, 34, 0.22) !important;
+}
+
 html { scroll-behavior: smooth; }
 
 body {
