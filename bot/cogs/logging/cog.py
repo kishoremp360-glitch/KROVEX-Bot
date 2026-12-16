@@ -38,6 +38,19 @@ CATEGORY_MAP = {
     "invites": "invite_log_channel",
 }
 
+# Legacy logging_settings columns mapped to their dedicated Cyber Void destination keys.
+# Only destinations that were actually provisioned may be written back to these columns;
+# otherwise a partial setup would clear channels that were already configured.
+LEGACY_DESTINATION_MAP: Dict[str, str] = {
+    "mod_log_channel": "mod-action-logs",
+    "message_log_channel": "message-delete-logs",
+    "member_log_channel": "member-join-logs",
+    "server_log_channel": "channel-update-logs",
+    "voice_log_channel": "voice-join-logs",
+    "status_log_channel": "bot-status-logs",
+    "invite_log_channel": "invite-create-logs",
+}
+
 
 class LogNotificationMuteView(discord.ui.View):
     """Interactive view to mute/unmute Discord push notifications for log channels."""
@@ -521,17 +534,13 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
                 logging_repo=self.bot.logging_repo,
             )
             if self.bot.logging_repo:
-                await self.bot.logging_repo.update_settings(
-                    guild.id,
-                    mod_log_channel=getattr(channels.get("mod-action-logs"), "id", None),
-                    message_log_channel=getattr(channels.get("message-delete-logs"), "id", None),
-                    member_log_channel=getattr(channels.get("member-join-logs"), "id", None),
-                    server_log_channel=getattr(channels.get("channel-update-logs"), "id", None),
-                    voice_log_channel=getattr(channels.get("voice-join-logs"), "id", None),
-                    status_log_channel=getattr(channels.get("bot-status-logs"), "id", None),
-                    invite_log_channel=getattr(channels.get("invite-create-logs"), "id", None),
-                    logging_enabled=1,
-                )
+                legacy_updates: Dict[str, Any] = {}
+                for column, channel_name in LEGACY_DESTINATION_MAP.items():
+                    channel_id = getattr(channels.get(channel_name), "id", None)
+                    if channel_id is not None:
+                        legacy_updates[column] = channel_id
+                legacy_updates["logging_enabled"] = 1
+                await self.bot.logging_repo.update_settings(guild.id, **legacy_updates)
             status_channel = channels.get("bot-status-logs")
             if status_channel:
                 embed = discord.Embed(
@@ -582,19 +591,11 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
                     categories=categories,
                 )
             if self.bot.logging_repo:
-                legacy_updates = {}
-                mapping = {
-                    "mod_log_channel": "mod-action-logs",
-                    "message_log_channel": "message-delete-logs",
-                    "member_log_channel": "member-join-logs",
-                    "server_log_channel": "channel-update-logs",
-                    "voice_log_channel": "voice-join-logs",
-                    "status_log_channel": "bot-status-logs",
-                    "invite_log_channel": "invite-create-logs",
-                }
-                for col, ch_name in mapping.items():
-                    if ch_name in channels or categories is None:
-                        legacy_updates[col] = getattr(channels.get(ch_name), "id", None)
+                legacy_updates: Dict[str, Any] = {}
+                for column, channel_name in LEGACY_DESTINATION_MAP.items():
+                    channel_id = getattr(channels.get(channel_name), "id", None)
+                    if channel_id is not None:
+                        legacy_updates[column] = channel_id
                 legacy_updates["logging_enabled"] = 1
                 await self.bot.logging_repo.update_settings(guild.id, **legacy_updates)
 
