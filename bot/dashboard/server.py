@@ -1352,15 +1352,19 @@ class DashboardServer:
             discord.gateway.DiscordWebSocket.send_as_json = _krovex_send_as_json  # type: ignore[method-assign]
             discord.gateway.DiscordWebSocket._krovex_platform_patched = True  # type: ignore[attr-defined]
 
+        await self.bot.change_presence(status=status_map[status_name], activity=activity)
+
         if platform_name != prev_platform:
             ws = getattr(self.bot, "ws", None)
             if ws is not None and hasattr(ws, "close"):
                 try:
-                    await ws.close(code=4000)
+                    # Clear session_id so discord.py performs a fresh IDENTIFY (op 2)
+                    # instead of RESUME (op 6), applying the new properties.browser.
+                    if hasattr(ws, "session_id"):
+                        ws.session_id = None
+                    await ws.close(code=1000)
                 except Exception:
                     pass
-
-        await self.bot.change_presence(status=status_map[status_name], activity=activity)
         session: Session = request[SESSION_KEY]  # type: ignore
         logger.info("Bot presence updated by owner (user_id=%s, status=%s, activity_type=%s, platform=%s)", session.user_id, status_name, activity_type, platform_name)
         return web.json_response({
