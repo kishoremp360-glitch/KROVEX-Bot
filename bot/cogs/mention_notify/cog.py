@@ -117,11 +117,12 @@ class MentionNotifyView(discord.ui.LayoutView):
 
 
 class MentionNotifyCog(commands.Cog, name="MentionNotify"):
-    """Sends KROVEX Secure DM notifications when a user is mentioned in a server."""
+    """Sends KROVEX Mention Alert DMs when a user is mentioned in a server."""
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
         self._table_ready = False
+        self._sent_cache: set[tuple[int, int]] = set()
 
     async def _ensure_table(self) -> None:
         if self._table_ready:
@@ -251,28 +252,58 @@ class MentionNotifyCog(commands.Cog, name="MentionNotify"):
         raw_content = (message.content or "").strip()
         if not raw_content and message.attachments:
             raw_content = f"[{len(message.attachments)} attachment(s)]"
-        snippet = (raw_content[:300] + "…") if len(raw_content) > 300 else (raw_content or "[Embed / Media]")
+        exact_msg = (raw_content[:1000] + "…") if len(raw_content) > 1000 else (raw_content or "[Embed / Media]")
         icon_url = str(message.guild.icon.url) if message.guild.icon else None
+        author_avatar = str(message.author.display_avatar.url) if getattr(message.author, "display_avatar", None) else None
 
         for member in targets:
             try:
+                if (message.id, member.id) in self._sent_cache:
+                    continue
                 if not message.channel.permissions_for(member).view_channel:  # type: ignore[arg-type]
                     continue
                 if await self._is_blocked(member.id, message.guild.id):
                     continue
 
-                view = MentionNotifyView(
-                    guild_name=message.guild.name,
-                    guild_icon_url=icon_url,
-                    author_mention=message.author.mention,
-                    channel_path=channel_path,
-                    snippet=snippet,
-                    jump_url=message.jump_url,
-                    guild_id=message.guild.id,
-                    channel_id=message.channel.id,
-                    message_id=message.id,
+                if len(self._sent_cache) > 5000:
+                    self._sent_cache.clear()
+                self._sent_cache.add((message.id, member.id))
+
+                embed = discord.Embed(
+                    title="⚡ NEW MENTION",
+                    color=discord.Color(0x8B5CF6),
+                    timestamp=message.created_at,
                 )
-                await member.send(view=view)
+                embed.set_author(
+                    name=f"{message.author.display_name} (@{message.author.name})",
+                    icon_url=author_avatar,
+                )
+                if icon_url:
+                    embed.set_thumbnail(url=icon_url)
+                embed.add_field(
+                    name="Mentioned User",
+                    value=f"{member.display_name} (`@{member.name}`) {member.mention}",
+                    inline=False,
+                )
+                embed.add_field(name="Server", value=message.guild.name[:256], inline=True)
+                embed.add_field(
+                    name="Channel",
+                    value=f"#{getattr(message.channel, 'name', 'channel')} ({message.channel.mention})",
+                    inline=True,
+                )
+                embed.add_field(name="Original Message", value=exact_msg, inline=False)
+                if message.attachments:
+                    att_lines = "\n".join(f"[{a.filename}]({a.url})" for a in message.attachments[:5])
+                    embed.add_field(name="Attachments", value=att_lines[:1024], inline=False)
+                embed.add_field(name="Direct Link", value=f"[Jump to Message]({message.jump_url})", inline=False)
+                embed.set_footer(text="KROVEX • MENTION ALERT")
+
+                view = discord.ui.View(timeout=None)
+                view.add_item(discord.ui.Button(label="Go to channel", style=discord.ButtonStyle.link, url=message.jump_url))
+                view.add_item(discord.ui.Button(label="Reply", style=discord.ButtonStyle.secondary, custom_id=f"krovex_mn_reply:{message.guild.id}:{message.channel.id}:{message.id}"))
+                view.add_item(discord.ui.Button(label="Block Server Messages", style=discord.ButtonStyle.secondary, custom_id=f"krovex_mn_block:{message.guild.id}"))
+
+                await member.send(embed=embed, view=view)
             except (discord.Forbidden, discord.HTTPException):
                 continue
 
@@ -302,15 +333,15 @@ class MentionNotifyCog(commands.Cog, name="MentionNotify"):
                 except ValueError:
                     await interaction.response.send_message("Invalid server target.", ephemeral=True)
 
-    @commands.hybrid_group(name="mentionnotify", description="Manage KROVEX Secure DM mention notifications.")
-    async def mentionnotify(self, ctx: commands.Context) -> None:
+    @commands.hybrid_group(name="mentionalert", description="Manage KROVEX Mention Alert DM notifications.")
+    async def mentionalert(self, ctx: commands.Context) -> None:
         if ctx.invoked_subcommand is None:
             blocked = await self._is_blocked(ctx.author.id, ctx.guild.id) if ctx.guild else False
             state = "blocked" if blocked else "enabled"
-            await ctx.send(f"KROVEX Secure DM mention notifications for this server are currently **{state}**.", ephemeral=True)
+            await ctx.send(f"KROVEX Mention Alert DMs for this server are currently **{state}**.", ephemeral=True)
 
-    @mentionnotify.command(name="unblock", description="Re-enable KROVEX Secure DM mention notifications for this server.")
-    async def mentionnotify_unblock(self, ctx: commands.Context) -> None:
+    @mentionalert.command(name="unblock", description="Re-enable KROVEX Mention Alert DMs for this server.")
+    async def mentionalert_unblock(self, ctx: commands.Context) -> None:
         if ctx.guild is None:
             await ctx.send("Run this command inside the server you want to unblock.", ephemeral=True)
             return
@@ -319,4 +350,5 @@ class MentionNotifyCog(commands.Cog, name="MentionNotify"):
 
 
 async def setup(bot: commands.Bot) -> None:
-    await bot.add_cog(MentionNotifyCog(bot))
+    if bot.get_cog("MentionNotify") is None:
+        await bot.add_cog(MentionNotifyCog(bot))
