@@ -98,6 +98,7 @@ const TABS = [
   { id: "staff", label: "Staff & Team", icon: Users },
   { id: "console", label: "Console", icon: Terminal },
   { id: "emergency", label: "Emergency & Vault", icon: ShieldAlert },
+  { id: "repo_intel", label: "Repo Intel", icon: Cpu },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "health", label: "System Health", icon: Activity },
   { id: "audit", label: "Audit Log", icon: List },
@@ -122,6 +123,13 @@ export default function OwnerPage() {
   const [consoleHistory, setConsoleHistory] = useState<Array<{ command: string; output: string; timestamp: string; ok: boolean }>>([]);
   const [backupsList, setBackupsList] = useState<Array<{ name: string; size_bytes: number; created_at: string }>>([]);
   const [lockdownActive, setLockdownActive] = useState(false);
+  const [repoScan, setRepoScan] = useState<{
+    scanned_at: string;
+    files_scanned: number;
+    inventory: { total_discovered: number; prefix: number; slash: number; hybrid: number; groups: number; loaded_cogs: number; registered_commands: number };
+    health: { duplicates: string[]; missing_descriptions: string[]; unregistered_in_runtime: string[] };
+    recommendations: Array<{ name: string; priority: string; category: string; prefix_syntax: string; slash_syntax: string; purpose: string; permissions: string; complexity: string; reason: string; prompt: string; decision: string }>;
+  } | null>(null);
   const [soulStatus, setSoulStatus] = useState<{ enabled: boolean; model: string } | null>(null);
   const [musicStatus, setMusicStatus] = useState<{ active_players: number } | null>(null);
   const [runtime, setRuntime] = useState<{
@@ -959,6 +967,96 @@ export default function OwnerPage() {
                           ))
                         )}
                       </div>
+                    </div>
+                  </ScrollReveal>
+                </div>
+              )}
+
+              {/* REPOSITORY INTELLIGENCE TAB */}
+              {activeTab === "repo_intel" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-[#22FF22]/25 bg-[#0B1116] p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div>
+                          <h2 className="text-lg font-semibold">Repository Intelligence &amp; Command Discovery</h2>
+                          <p className="text-sm text-[#94A3B8]">Read-only AST &amp; runtime scan of all cogs, commands, health, and prioritized recommendations.</p>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const r = await apiFetch<NonNullable<typeof repoScan>>("/api/owner/repo-intel/scan");
+                            if (!r.ok || !r.data) { setError(r.error || "Scan failed."); return; }
+                            setRepoScan(r.data);
+                            setNotice(`Scanned ${r.data.files_scanned} files (${r.data.inventory.total_discovered} commands discovered).`);
+                          }}
+                          className="px-4 py-2 rounded-xl bg-[#22FF22] text-[#05070A] text-sm font-semibold"
+                        >
+                          Run Read-Only Scan
+                        </button>
+                      </div>
+                      {repoScan && (
+                        <>
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                            <div className="p-3.5 rounded-xl border border-[#22FF22]/20 bg-[#05070A]">
+                              <span className="text-[#94A3B8]">Discovered Commands</span>
+                              <p className="text-lg font-bold text-[#E0F7FF] mt-1">{repoScan.inventory.total_discovered}</p>
+                              <p className="text-[#94A3B8]">H:{repoScan.inventory.hybrid} • P:{repoScan.inventory.prefix} • S:{repoScan.inventory.slash}</p>
+                            </div>
+                            <div className="p-3.5 rounded-xl border border-[#22FF22]/20 bg-[#05070A]">
+                              <span className="text-[#94A3B8]">Runtime Registered</span>
+                              <p className="text-lg font-bold text-[#22FF22] mt-1">{repoScan.inventory.registered_commands}</p>
+                              <p className="text-[#94A3B8]">{repoScan.inventory.loaded_cogs} loaded cogs</p>
+                            </div>
+                            <div className="p-3.5 rounded-xl border border-[#22FF22]/20 bg-[#05070A]">
+                              <span className="text-[#94A3B8]">Duplicates / Unloaded</span>
+                              <p className="text-lg font-bold text-amber-400 mt-1">{repoScan.health.duplicates.length} / {repoScan.health.unregistered_in_runtime.length}</p>
+                            </div>
+                            <div className="p-3.5 rounded-xl border border-[#22FF22]/20 bg-[#05070A]">
+                              <span className="text-[#94A3B8]">Missing Descriptions</span>
+                              <p className="text-lg font-bold text-[#E0F7FF] mt-1">{repoScan.health.missing_descriptions.length}</p>
+                            </div>
+                          </div>
+                          <div className="space-y-3">
+                            <h3 className="text-sm font-semibold text-[#E0F7FF]">Recommended New Commands</h3>
+                            {repoScan.recommendations.map((rec) => (
+                              <div key={rec.name} className="p-4 rounded-xl border border-[#22FF22]/20 bg-[#05070A] space-y-2 text-xs">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <div className="flex items-center gap-2">
+                                    <span className="px-2 py-0.5 rounded bg-[#D946EF]/20 text-[#FCE7FF] font-bold">{rec.priority}</span>
+                                    <span className="font-mono font-bold text-sm text-[#22FF22]">{rec.slash_syntax}</span>
+                                    <span className="text-[#94A3B8]">({rec.category} • {rec.complexity})</span>
+                                  </div>
+                                  <span className="uppercase font-semibold text-[#94A3B8]">{rec.decision}</span>
+                                </div>
+                                <p className="text-[#E0F7FF]">{rec.purpose}</p>
+                                <p className="text-[#94A3B8]">Reason: {rec.reason} | Perms: {rec.permissions}</p>
+                                <div className="flex flex-wrap gap-2 pt-1">
+                                  {(["approved", "saved", "rejected"] as const).map((dec) => (
+                                    <button
+                                      key={dec}
+                                      onClick={async () => {
+                                        const r = await apiFetch("/api/owner/repo-intel/decisions", { method: "POST", body: JSON.stringify({ name: rec.name, decision: dec }) });
+                                        if (r.ok) {
+                                          setRepoScan({ ...repoScan, recommendations: repoScan.recommendations.map((x) => x.name === rec.name ? { ...x, decision: dec } : x) });
+                                        }
+                                      }}
+                                      className="px-2.5 py-1 rounded border border-[#22FF22]/30 hover:bg-[#22FF22]/10 capitalize"
+                                    >
+                                      {dec}
+                                    </button>
+                                  ))}
+                                  <button
+                                    onClick={() => { navigator.clipboard?.writeText(rec.prompt); setNotice(`Copied OpenCode prompt for /${rec.name}`); }}
+                                    className="px-2.5 py-1 rounded border border-[#D946EF]/40 text-[#FCE7FF] hover:bg-[#D946EF]/10"
+                                  >
+                                    Copy OpenCode Prompt
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </ScrollReveal>
                 </div>

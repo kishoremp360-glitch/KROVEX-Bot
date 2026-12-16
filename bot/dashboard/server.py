@@ -250,6 +250,8 @@ class DashboardServer:
         self.app.router.add_get("/api/owner/commands/registry", self.handle_owner_commands_registry)
         self.app.router.add_post("/api/owner/commands/{name}/toggle", self.handle_owner_command_toggle)
         self.app.router.add_post("/api/owner/emergency/lockdown", self.handle_owner_emergency_lockdown)
+        self.app.router.add_get("/api/owner/repo-intel/scan", self.handle_owner_repo_intel_scan)
+        self.app.router.add_post("/api/owner/repo-intel/decisions", self.handle_owner_repo_intel_decision)
         self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
         self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
         self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
@@ -2092,6 +2094,41 @@ class DashboardServer:
         logger.warning("EMERGENCY LOCKDOWN %s by owner %s", "ACTIVATED" if enabled else "DEACTIVATED", session.user_id)
         return web.json_response({"status": "updated", "emergency_lockdown": enabled, "maintenance_mode": enabled})
 
+    def _get_repo_scanner(self):
+        from bot.services.repo_intelligence import RepoIntelligenceScanner
+        scanner = getattr(self.bot, "_repo_scanner", None)
+        if scanner is None:
+            scanner = RepoIntelligenceScanner()
+            self.bot._repo_scanner = scanner  # type: ignore[attr-defined]
+        return scanner
+
+    @require_auth
+    async def handle_owner_repo_intel_scan(self, request: web.Request) -> web.Response:
+        """Run a read-only static AST + runtime repository scan (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        report = self._get_repo_scanner().scan(self.bot)
+        return web.json_response(report)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_repo_intel_decision(self, request: web.Request) -> web.Response:
+        """Record owner decision (approved/rejected/saved) for a recommended command."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        decision = str(payload.get("decision", "")).strip().lower()
+        if not name or decision not in ("approved", "rejected", "saved"):
+            return web.json_response({"error": "BadRequest", "message": "Invalid name or decision"}, status=400)
+        self._get_repo_scanner().set_decision(name, decision)
+        return web.json_response({"status": "updated", "name": name, "decision": decision})
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_invitation_action(self, request: web.Request) -> web.Response:
@@ -2212,6 +2249,41 @@ class DashboardServer:
         self.bot.maintenance_mode = enabled  # type: ignore[attr-defined]
         logger.warning("EMERGENCY LOCKDOWN %s by owner %s", "ACTIVATED" if enabled else "DEACTIVATED", session.user_id)
         return web.json_response({"status": "updated", "emergency_lockdown": enabled, "maintenance_mode": enabled})
+
+    def _get_repo_scanner(self):
+        from bot.services.repo_intelligence import RepoIntelligenceScanner
+        scanner = getattr(self.bot, "_repo_scanner", None)
+        if scanner is None:
+            scanner = RepoIntelligenceScanner()
+            self.bot._repo_scanner = scanner  # type: ignore[attr-defined]
+        return scanner
+
+    @require_auth
+    async def handle_owner_repo_intel_scan(self, request: web.Request) -> web.Response:
+        """Run a read-only static AST + runtime repository scan (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        report = self._get_repo_scanner().scan(self.bot)
+        return web.json_response(report)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_repo_intel_decision(self, request: web.Request) -> web.Response:
+        """Record owner decision (approved/rejected/saved) for a recommended command."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        decision = str(payload.get("decision", "")).strip().lower()
+        if not name or decision not in ("approved", "rejected", "saved"):
+            return web.json_response({"error": "BadRequest", "message": "Invalid name or decision"}, status=400)
+        self._get_repo_scanner().set_decision(name, decision)
+        return web.json_response({"status": "updated", "name": name, "decision": decision})
 
     @require_auth
     @require_csrf
@@ -2338,6 +2410,41 @@ class DashboardServer:
         logger.warning("EMERGENCY LOCKDOWN %s by owner %s", "ACTIVATED" if enabled else "DEACTIVATED", session.user_id)
         return web.json_response({"status": "updated", "emergency_lockdown": enabled, "maintenance_mode": enabled})
 
+    def _get_repo_scanner(self):
+        from bot.services.repo_intelligence import RepoIntelligenceScanner
+        scanner = getattr(self.bot, "_repo_scanner", None)
+        if scanner is None:
+            scanner = RepoIntelligenceScanner()
+            self.bot._repo_scanner = scanner  # type: ignore[attr-defined]
+        return scanner
+
+    @require_auth
+    async def handle_owner_repo_intel_scan(self, request: web.Request) -> web.Response:
+        """Run a read-only static AST + runtime repository scan (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        report = self._get_repo_scanner().scan(self.bot)
+        return web.json_response(report)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_repo_intel_decision(self, request: web.Request) -> web.Response:
+        """Record owner decision (approved/rejected/saved) for a recommended command."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        decision = str(payload.get("decision", "")).strip().lower()
+        if not name or decision not in ("approved", "rejected", "saved"):
+            return web.json_response({"error": "BadRequest", "message": "Invalid name or decision"}, status=400)
+        self._get_repo_scanner().set_decision(name, decision)
+        return web.json_response({"status": "updated", "name": name, "decision": decision})
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_member_status(self, request: web.Request) -> web.Response:
@@ -2463,6 +2570,41 @@ class DashboardServer:
         logger.warning("EMERGENCY LOCKDOWN %s by owner %s", "ACTIVATED" if enabled else "DEACTIVATED", session.user_id)
         return web.json_response({"status": "updated", "emergency_lockdown": enabled, "maintenance_mode": enabled})
 
+    def _get_repo_scanner(self):
+        from bot.services.repo_intelligence import RepoIntelligenceScanner
+        scanner = getattr(self.bot, "_repo_scanner", None)
+        if scanner is None:
+            scanner = RepoIntelligenceScanner()
+            self.bot._repo_scanner = scanner  # type: ignore[attr-defined]
+        return scanner
+
+    @require_auth
+    async def handle_owner_repo_intel_scan(self, request: web.Request) -> web.Response:
+        """Run a read-only static AST + runtime repository scan (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        report = self._get_repo_scanner().scan(self.bot)
+        return web.json_response(report)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_repo_intel_decision(self, request: web.Request) -> web.Response:
+        """Record owner decision (approved/rejected/saved) for a recommended command."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        decision = str(payload.get("decision", "")).strip().lower()
+        if not name or decision not in ("approved", "rejected", "saved"):
+            return web.json_response({"error": "BadRequest", "message": "Invalid name or decision"}, status=400)
+        self._get_repo_scanner().set_decision(name, decision)
+        return web.json_response({"status": "updated", "name": name, "decision": decision})
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_member_remove(self, request: web.Request) -> web.Response:
@@ -2582,6 +2724,41 @@ class DashboardServer:
         self.bot.maintenance_mode = enabled  # type: ignore[attr-defined]
         logger.warning("EMERGENCY LOCKDOWN %s by owner %s", "ACTIVATED" if enabled else "DEACTIVATED", session.user_id)
         return web.json_response({"status": "updated", "emergency_lockdown": enabled, "maintenance_mode": enabled})
+
+    def _get_repo_scanner(self):
+        from bot.services.repo_intelligence import RepoIntelligenceScanner
+        scanner = getattr(self.bot, "_repo_scanner", None)
+        if scanner is None:
+            scanner = RepoIntelligenceScanner()
+            self.bot._repo_scanner = scanner  # type: ignore[attr-defined]
+        return scanner
+
+    @require_auth
+    async def handle_owner_repo_intel_scan(self, request: web.Request) -> web.Response:
+        """Run a read-only static AST + runtime repository scan (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        report = self._get_repo_scanner().scan(self.bot)
+        return web.json_response(report)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_repo_intel_decision(self, request: web.Request) -> web.Response:
+        """Record owner decision (approved/rejected/saved) for a recommended command."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        decision = str(payload.get("decision", "")).strip().lower()
+        if not name or decision not in ("approved", "rejected", "saved"):
+            return web.json_response({"error": "BadRequest", "message": "Invalid name or decision"}, status=400)
+        self._get_repo_scanner().set_decision(name, decision)
+        return web.json_response({"status": "updated", "name": name, "decision": decision})
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""
