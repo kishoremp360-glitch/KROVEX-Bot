@@ -1,4 +1,4 @@
-"""Comprehensive utility and server information cog for Death Bot."""
+"""Comprehensive utility and server information cog for KROVEX."""
 
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ class Utility(commands.Cog, name="Utility"):
 
         embed = EmbedBuilder.base(
             title="⏱️ Process Uptime",
-            description=f"Death Bot has been running continuously for:\n`{formatted}`",
+            description=f"KROVEX has been running continuously for:\n`{formatted}`",
             color=0x2B2D31,
         )
         embed.add_field(
@@ -116,7 +116,7 @@ class Utility(commands.Cog, name="Utility"):
         total_shards = self.bot.shard_count or 1
 
         embed = EmbedBuilder.base(
-            title="🔮 Death Bot • System Specifications",
+            title="🔮 KROVEX • System Specifications",
             description="Next-Generation Discord Automation & Entertainment Engine.",
             color=0x2B2D31,
             thumbnail=self.bot.user.display_avatar.url if self.bot.user else None,
@@ -349,7 +349,7 @@ class Utility(commands.Cog, name="Utility"):
     async def invite_prefix(self, ctx: commands.Context) -> None:
         await self._execute_invite(UnifiedContext.from_prefix(ctx))
 
-    @util.command(name="invite", description="Get the bot OAuth2 invite link to add Death Bot to your server.")
+    @util.command(name="invite", description="Get the bot OAuth2 invite link to add KROVEX to your server.")
     async def invite_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_invite(UnifiedContext.from_interaction(interaction))
 
