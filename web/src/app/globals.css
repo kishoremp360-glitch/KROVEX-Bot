@@ -36,13 +36,20 @@ body {
   color: #cbd5e1 !important;
 }
 
-.bg-white {
+.bg-white,
+.bg-white\/80,
+.bg-white\/90,
+.bg-white\/95 {
   background-color: #10131c !important;
 }
 
 .bg-\[\#F5F7FB\],
 .bg-\[\#F8FAFC\],
-.bg-\[\#F8F9FC\] {
+.bg-\[\#F8F9FC\],
+.bg-slate-50,
+.bg-slate-100,
+.bg-gray-50,
+.bg-gray-100 {
   background-color: #0b0d14 !important;
 }
 
