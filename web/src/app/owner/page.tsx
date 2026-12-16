@@ -306,15 +306,15 @@ export default function OwnerPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-[#172033] cyber-grid">
+    <div className="min-h-screen flex flex-col bg-[#05070A] text-[#E0F7FF] cyber-grid">
       <PublicNavbar />
       <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-8 space-y-6">
         {/* Header */}
-        <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="rounded-2xl border border-[#22FF22]/25 bg-[#0B1116] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-[0_0_30px_rgba(34,255,34,0.06)]">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#6D5CE7]/15 border border-[#6D5CE7]/40 text-xs font-bold text-[#5144B5]"><Lock className="w-3.5 h-3.5" /> BOT OWNER PORTAL</div>
-            <h1 className="text-3xl font-semibold tracking-tight text-[#172033]">Bot Owner Command Center</h1>
-            <p className="text-sm text-[#5B6475] leading-relaxed">Centralized monitoring, management, and control for KROVEX.</p>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#22FF22]/15 border border-[#22FF22]/40 text-xs font-bold text-[#22FF22]"><Lock className="w-3.5 h-3.5" /> BOT OWNER PORTAL</div>
+            <h1 className="text-3xl font-semibold tracking-tight text-[#E0F7FF]">Bot Owner Command Center</h1>
+            <p className="text-sm text-[#94A3B8] leading-relaxed">Centralized monitoring, management, and control for KROVEX.</p>
           </div>
           <div className="shrink-0 flex flex-wrap items-center gap-3">
             {loading ? <div className="px-4 py-2.5 rounded-lg bg-white border border-slate-200 text-sm text-[#5B6475]">Checking session...</div>
@@ -330,7 +330,7 @@ export default function OwnerPage() {
         {!isBotOwner ? null : (
           <>
             {/* Tab Navigation */}
-            <motion.nav initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.1 }} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+            <motion.nav initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.1 }} className="rounded-2xl border border-[#22FF22]/25 bg-[#0B1116] overflow-hidden">
               <div className="flex overflow-x-auto pb-1" role="tablist">
                 {TABS.map((tab) => (
                   <button
@@ -340,8 +340,8 @@ export default function OwnerPage() {
                     onClick={() => setActiveTab(tab.id)}
                     className={`flex items-center gap-2 px-5 py-3 text-sm font-medium transition-colors whitespace-nowrap relative ${
                       activeTab === tab.id
-                        ? "text-[#6D5CE7] bg-[#F5F0FF]"
-                        : "text-[#5B6475] hover:text-[#172035] hover:bg-[#F8F9FC]"
+                        ? "text-[#22FF22] bg-[#22FF22]/10 border-b-2 border-[#22FF22]"
+                        : "text-[#94A3B8] hover:text-[#E0F7FF] hover:bg-white/5"
                     }`}
                   >
                     <tab.icon className="w-4 h-4" />
