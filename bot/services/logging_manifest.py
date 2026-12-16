@@ -22,10 +22,7 @@ LOG_CATEGORY_TITLES: Dict[str, str] = {
     "voice": "VOICE LOGS",
     "security": "SECURITY LOGS",
     "automation": "AUTOMATION LOGS",
-    "system": "SYSTEM LOGS",
-    "music": "MUSIC LOGS",
     "community": "COMMUNITY LOGS",
-    "dashboard": "DASHBOARD LOGS",
 }
 
 LOG_CHANNEL_MANIFEST: Dict[str, List[str]] = {

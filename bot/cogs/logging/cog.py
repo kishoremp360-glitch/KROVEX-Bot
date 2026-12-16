@@ -524,6 +524,8 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
 
     @commands.Cog.listener()
     async def on_guild_join(self, guild: discord.Guild) -> None:
+        # Do not auto-create log channels on join without asking; use /logsetup explicitly.
+        return
         """Automatically provision dedicated Cyber Void log destinations when KROVEX joins a guild."""
         from bot.services.logging_setup import provision_logging_channels_with_summary
 
