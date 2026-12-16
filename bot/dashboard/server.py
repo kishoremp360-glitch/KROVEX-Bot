@@ -246,6 +246,9 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/governance/staff", self.handle_owner_governance_staff)
         self.app.router.add_post("/api/owner/governance/approvals/{request_id}/decide", self.handle_owner_governance_approval_decide)
         self.app.router.add_post("/api/owner/governance/sessions/revoke", self.handle_owner_governance_session_revoke)
+        self.app.router.add_get("/api/owner/notifications", self.handle_owner_notifications_list)
+        self.app.router.add_post("/api/owner/notifications/{notif_id}/read", self.handle_owner_notifications_read)
+        self.app.router.add_post("/api/owner/notifications/preferences", self.handle_owner_notifications_preferences)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -1968,6 +1971,56 @@ class DashboardServer:
             reason=str(data.get("reason", "")),
         )
         return web.json_response({"status": "revoked", "session_id": session_id})
+
+    def _get_notification_hub(self):
+        from bot.services.notification_hub import NotificationHubService
+        svc = getattr(self.bot, "_notification_hub_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            notif_db = Path(db_path).parent / "notifications.sqlite"
+            svc = NotificationHubService(db_path=notif_db)
+            self.bot._notification_hub_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    async def handle_owner_notifications_list(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        unread_only = request.query.get("unread", "").lower() in {"1", "true"}
+        owner_id = str(request["session"]["user_id"])
+        items = self._get_notification_hub().list_notifications("global", owner_id, unread_only=unread_only)
+        return web.json_response({"notifications": items})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_notifications_read(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        notif_id = request.match_info["notif_id"]
+        owner_id = str(request["session"]["user_id"])
+        updated = self._get_notification_hub().mark_read("global", owner_id, notif_id)
+        return web.json_response({"updated": updated, "notif_id": notif_id})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_notifications_preferences(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        data = await request.json()
+        owner_id = str(request["session"]["user_id"])
+        self._get_notification_hub().set_preferences(
+            guild_id="global",
+            user_id=owner_id,
+            min_priority=str(data.get("min_priority", "informational")),
+            quiet_start_hour=data.get("quiet_start_hour"),
+            quiet_end_hour=data.get("quiet_end_hour"),
+            channels=data.get("channels"),
+        )
+        return web.json_response({"status": "ok"})
 
     @require_auth
     @require_csrf
