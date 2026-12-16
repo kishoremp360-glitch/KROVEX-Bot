@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { RefreshCw, ShieldAlert, ShieldCheck, Activity, Lock, Unlock, Radio, SlidersHorizontal } from "lucide-react";
 import { AuthUser, SecurityDashboardData, apiFetch, captureSessionTokenFromUrl } from "@/lib/api";
@@ -48,6 +49,7 @@ export default function GuildSecurityDashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [sysFilter, setSysFilter] = useState<"all" | "security" | "moderation" | "utilities">("all");
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
     title: string;
@@ -203,6 +205,53 @@ export default function GuildSecurityDashboardPage() {
             >
               <RefreshCw className={`h-3.5 w-3.5 ${saving ? "animate-spin" : ""}`} /> Refresh
             </button>
+          </div>
+        </div>
+
+        {/* Arclo-style Category Filter Tabs & System Cards */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-4 border-b border-slate-200 pb-2 text-xs font-semibold overflow-x-auto">
+            {([
+              { id: "all", label: "All systems", count: 8 },
+              { id: "security", label: "Security", count: 4 },
+              { id: "moderation", label: "Moderation", count: 2 },
+              { id: "utilities", label: "Utilities", count: 2 },
+            ] as const).map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setSysFilter(t.id)}
+                className={`pb-2 -mb-2.5 border-b-2 transition-colors whitespace-nowrap ${
+                  sysFilter === t.id
+                    ? "border-[#22D3EE] text-[#F8FAFC]"
+                    : "border-transparent text-[#94A3B8] hover:text-[#F8FAFC]"
+                }`}
+              >
+                {t.label} <span className="ml-1 px-1.5 py-0.5 rounded bg-white/10 text-[10px]">{t.count}</span>
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { href: `/dashboard/${guildId}/antinuke`, cat: "security", title: "Anti-Nuke", desc: "Detect & stop destructive admin actions." },
+              { href: `/dashboard/${guildId}/antiraid`, cat: "security", title: "Anti-Raid", desc: "Score join waves and quarantine raiders." },
+              { href: `/dashboard/${guildId}/antispam`, cat: "security", title: "Anti-Spam & Phishing", desc: "Filter floods, mentions, and scam links." },
+              { href: `/dashboard/${guildId}/incidents`, cat: "security", title: "Incident Center", desc: "Inspect, acknowledge, and close alerts." },
+              { href: `/dashboard/${guildId}/activity`, cat: "moderation", title: "Staff Activity", desc: "Audit moderator actions & case history." },
+              { href: `/dashboard/${guildId}/integrity`, cat: "moderation", title: "Server Integrity", desc: "Snapshots, diffs, and structure restore." },
+              { href: `/dashboard/${guildId}/modules`, cat: "utilities", title: "All-in-One Modules", desc: "Music, SOUL AI, Tickets, Leveling & more." },
+              { href: `/dashboard/${guildId}/settings`, cat: "utilities", title: "Settings & Exemptions", desc: "Log channels, whitelists, and roles." },
+            ]
+              .filter((m) => sysFilter === "all" || m.cat === sysFilter)
+              .map((m) => (
+                <Link
+                  key={m.href}
+                  href={m.href}
+                  className="rounded-xl border border-slate-200 bg-white p-4 hover:border-violet-400/60 transition-colors block"
+                >
+                  <p className="text-sm font-semibold text-[#172033]">{m.title}</p>
+                  <p className="text-xs text-[#5B6475] mt-1">{m.desc}</p>
+                </Link>
+              ))}
           </div>
         </div>
 
