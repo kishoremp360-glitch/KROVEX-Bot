@@ -260,3 +260,7 @@ class MentionNotifyCog(commands.Cog, name="MentionNotify"):
             return
         await self._set_blocked(ctx.author.id, ctx.guild.id, False)
         await ctx.send("KROVEX Secure DM mention notifications are now **enabled** for this server.", ephemeral=True)
+
+
+async def setup(bot: commands.Bot) -> None:
+    await bot.add_cog(MentionNotifyCog(bot))
