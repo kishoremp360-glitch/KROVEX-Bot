@@ -262,6 +262,9 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/integrations/keys", self.handle_owner_api_keys_create)
         self.app.router.add_delete("/api/owner/integrations/keys/{key_id}", self.handle_owner_api_keys_revoke)
         self.app.router.add_get("/api/v1/server/{guild_id}/info", self.handle_v1_server_info)
+        self.app.router.add_get("/api/owner/licensing/overview", self.handle_owner_licensing_overview)
+        self.app.router.add_post("/api/owner/licensing/grant", self.handle_owner_licensing_grant)
+        self.app.router.add_post("/api/owner/licensing/licenses", self.handle_owner_licensing_create_license)
         self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
         self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
         self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
@@ -2327,6 +2330,60 @@ class DashboardServer:
             "role_count": len(guild.roles),
         })
 
+    def _get_licensing_mgr(self):
+        from bot.services.licensing import LicensingManager
+        mgr = getattr(self.bot, "_licensing_mgr", None)
+        if mgr is None:
+            mgr = LicensingManager(getattr(self.bot, "db", None))
+            self.bot._licensing_mgr = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_licensing_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(await self._get_licensing_mgr().get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_licensing_grant(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        guild_id = str(payload.get("guild_id", "")).strip()
+        plan_id = str(payload.get("plan_id", "premium")).strip()
+        days = payload.get("days")
+        if not guild_id.isdigit():
+            return web.json_response({"error": "BadRequest", "message": "guild_id must be numeric"}, status=400)
+        try:
+            res = await self._get_licensing_mgr().grant_plan(guild_id, plan_id, str(session.user_id), days=int(days) if days else None)
+            return web.json_response({"status": "granted", **res})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_licensing_create_license(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        plan_id = str(payload.get("plan_id", "premium")).strip()
+        guild_id = payload.get("guild_id")
+        days = payload.get("days")
+        res = await self._get_licensing_mgr().create_license(plan_id, str(session.user_id), guild_id=str(guild_id) if guild_id else None, days=int(days) if days else None)
+        return web.json_response(res)
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_invitation_action(self, request: web.Request) -> web.Response:
@@ -2670,6 +2727,60 @@ class DashboardServer:
             "channel_count": len(guild.channels),
             "role_count": len(guild.roles),
         })
+
+    def _get_licensing_mgr(self):
+        from bot.services.licensing import LicensingManager
+        mgr = getattr(self.bot, "_licensing_mgr", None)
+        if mgr is None:
+            mgr = LicensingManager(getattr(self.bot, "db", None))
+            self.bot._licensing_mgr = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_licensing_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(await self._get_licensing_mgr().get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_licensing_grant(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        guild_id = str(payload.get("guild_id", "")).strip()
+        plan_id = str(payload.get("plan_id", "premium")).strip()
+        days = payload.get("days")
+        if not guild_id.isdigit():
+            return web.json_response({"error": "BadRequest", "message": "guild_id must be numeric"}, status=400)
+        try:
+            res = await self._get_licensing_mgr().grant_plan(guild_id, plan_id, str(session.user_id), days=int(days) if days else None)
+            return web.json_response({"status": "granted", **res})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_licensing_create_license(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        plan_id = str(payload.get("plan_id", "premium")).strip()
+        guild_id = payload.get("guild_id")
+        days = payload.get("days")
+        res = await self._get_licensing_mgr().create_license(plan_id, str(session.user_id), guild_id=str(guild_id) if guild_id else None, days=int(days) if days else None)
+        return web.json_response(res)
 
     @require_auth
     @require_csrf
@@ -3019,6 +3130,60 @@ class DashboardServer:
             "role_count": len(guild.roles),
         })
 
+    def _get_licensing_mgr(self):
+        from bot.services.licensing import LicensingManager
+        mgr = getattr(self.bot, "_licensing_mgr", None)
+        if mgr is None:
+            mgr = LicensingManager(getattr(self.bot, "db", None))
+            self.bot._licensing_mgr = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_licensing_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(await self._get_licensing_mgr().get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_licensing_grant(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        guild_id = str(payload.get("guild_id", "")).strip()
+        plan_id = str(payload.get("plan_id", "premium")).strip()
+        days = payload.get("days")
+        if not guild_id.isdigit():
+            return web.json_response({"error": "BadRequest", "message": "guild_id must be numeric"}, status=400)
+        try:
+            res = await self._get_licensing_mgr().grant_plan(guild_id, plan_id, str(session.user_id), days=int(days) if days else None)
+            return web.json_response({"status": "granted", **res})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_licensing_create_license(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        plan_id = str(payload.get("plan_id", "premium")).strip()
+        guild_id = payload.get("guild_id")
+        days = payload.get("days")
+        res = await self._get_licensing_mgr().create_license(plan_id, str(session.user_id), guild_id=str(guild_id) if guild_id else None, days=int(days) if days else None)
+        return web.json_response(res)
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_member_status(self, request: web.Request) -> web.Response:
@@ -3367,6 +3532,60 @@ class DashboardServer:
             "role_count": len(guild.roles),
         })
 
+    def _get_licensing_mgr(self):
+        from bot.services.licensing import LicensingManager
+        mgr = getattr(self.bot, "_licensing_mgr", None)
+        if mgr is None:
+            mgr = LicensingManager(getattr(self.bot, "db", None))
+            self.bot._licensing_mgr = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_licensing_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(await self._get_licensing_mgr().get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_licensing_grant(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        guild_id = str(payload.get("guild_id", "")).strip()
+        plan_id = str(payload.get("plan_id", "premium")).strip()
+        days = payload.get("days")
+        if not guild_id.isdigit():
+            return web.json_response({"error": "BadRequest", "message": "guild_id must be numeric"}, status=400)
+        try:
+            res = await self._get_licensing_mgr().grant_plan(guild_id, plan_id, str(session.user_id), days=int(days) if days else None)
+            return web.json_response({"status": "granted", **res})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_licensing_create_license(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        plan_id = str(payload.get("plan_id", "premium")).strip()
+        guild_id = payload.get("guild_id")
+        days = payload.get("days")
+        res = await self._get_licensing_mgr().create_license(plan_id, str(session.user_id), guild_id=str(guild_id) if guild_id else None, days=int(days) if days else None)
+        return web.json_response(res)
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_member_remove(self, request: web.Request) -> web.Response:
@@ -3709,6 +3928,60 @@ class DashboardServer:
             "channel_count": len(guild.channels),
             "role_count": len(guild.roles),
         })
+
+    def _get_licensing_mgr(self):
+        from bot.services.licensing import LicensingManager
+        mgr = getattr(self.bot, "_licensing_mgr", None)
+        if mgr is None:
+            mgr = LicensingManager(getattr(self.bot, "db", None))
+            self.bot._licensing_mgr = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_licensing_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(await self._get_licensing_mgr().get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_licensing_grant(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        guild_id = str(payload.get("guild_id", "")).strip()
+        plan_id = str(payload.get("plan_id", "premium")).strip()
+        days = payload.get("days")
+        if not guild_id.isdigit():
+            return web.json_response({"error": "BadRequest", "message": "guild_id must be numeric"}, status=400)
+        try:
+            res = await self._get_licensing_mgr().grant_plan(guild_id, plan_id, str(session.user_id), days=int(days) if days else None)
+            return web.json_response({"status": "granted", **res})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_licensing_create_license(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        plan_id = str(payload.get("plan_id", "premium")).strip()
+        guild_id = payload.get("guild_id")
+        days = payload.get("days")
+        res = await self._get_licensing_mgr().create_license(plan_id, str(session.user_id), guild_id=str(guild_id) if guild_id else None, days=int(days) if days else None)
+        return web.json_response(res)
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""
