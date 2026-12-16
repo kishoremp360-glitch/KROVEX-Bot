@@ -265,6 +265,8 @@ class DashboardServer:
         self.app.router.add_post("/api/guilds/{guild_id}/events", self.handle_guild_events_create)
         self.app.router.add_get("/api/guilds/{guild_id}/trust/queue", self.handle_guild_trust_queue)
         self.app.router.add_post("/api/guilds/{guild_id}/trust/review", self.handle_guild_trust_review)
+        self.app.router.add_get("/api/kb/articles", self.handle_kb_articles_list)
+        self.app.router.add_post("/api/owner/kb/articles", self.handle_owner_kb_articles_create)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2323,6 +2325,42 @@ class DashboardServer:
             return web.json_response(res)
         except Exception as exc:
             return web.json_response({"error": "TrustError", "message": str(exc)}, status=400)
+
+    def _get_kb_service(self):
+        from bot.services.knowledge_base import KnowledgeBaseService
+        svc = getattr(self.bot, "_knowledge_base_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            kb_db = Path(db_path).parent / "knowledge_base.sqlite"
+            svc = KnowledgeBaseService(db_path=kb_db)
+            self.bot._knowledge_base_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    async def handle_kb_articles_list(self, request: web.Request) -> web.Response:
+        is_owner = (await self._authorize_bot_owner_request(request)) is None
+        return web.json_response({"articles": self._get_kb_service().list_published(is_bot_owner=is_owner)})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_kb_articles_create(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        data = await request.json()
+        kb = self._get_kb_service()
+        art = kb.create_article(
+            title=str(data["title"]),
+            category=str(data.get("category", "general")),
+            content=str(data["content"]),
+            author_id=int(request["session"]["user_id"]),
+            visibility=str(data.get("visibility", "public")),
+            status="draft",
+        )
+        if data.get("publish", True):
+            art = kb.publish_article(art["article_id"], search_svc=self._get_global_search())
+        return web.json_response(art)
 
     @require_auth
     @require_csrf
