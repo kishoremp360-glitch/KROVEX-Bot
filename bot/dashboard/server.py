@@ -1333,6 +1333,7 @@ class DashboardServer:
             else:
                 return web.json_response({"error": "BadRequest", "message": "Invalid activity type"}, status=400)
 
+        self.bot._owner_presence_override = True  # type: ignore[attr-defined]
         self.bot.presence_platform = platform_name  # type: ignore[attr-defined]
         self.bot._presence_browser = platform_map[platform_name]  # type: ignore[attr-defined]
         import discord.gateway
@@ -1418,6 +1419,8 @@ class DashboardServer:
 
         rotator_cfg = {"enabled": enabled, "interval_seconds": interval, "entries": entries}
         self.bot._presence_rotator = rotator_cfg  # type: ignore[attr-defined]
+        if enabled and entries:
+            self.bot._owner_presence_override = True  # type: ignore[attr-defined]
 
         existing_task = getattr(self.bot, "_presence_rotator_task", None)
         if existing_task is not None and not existing_task.done():

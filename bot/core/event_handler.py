@@ -117,6 +117,8 @@ class EventHandler:
         while not self.bot.is_closed():
             try:
                 await asyncio.sleep(interval)
+                if getattr(self.bot, "_owner_presence_override", False):
+                    continue
                 item = activities[idx % len(activities)]
                 idx += 1
                 if ":" in item:
