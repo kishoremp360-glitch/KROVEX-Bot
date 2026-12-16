@@ -39,12 +39,12 @@ class AddStaffRoleSelect(discord.ui.Select):
                 label=f"@{r.name}"[:100],
                 value=str(r.id),
                 description=f"Role ID: {r.id}",
-                emoji="🛡️",
+                emoji=None,
             )
             for r in roles
         ]
         if not options:
-            options = [discord.SelectOption(label="No eligible roles found", value="none", emoji="⚠️")]
+            options = [discord.SelectOption(label="No eligible roles found", value="none", emoji=None)]
 
         super().__init__(
             placeholder="Select a role to authorize for VC Staff Panel...",
@@ -87,12 +87,12 @@ class RemoveStaffRoleSelect(discord.ui.Select):
                 label=f"@{r.name}"[:100],
                 value=str(r.id),
                 description=f"Role ID: {r.id}",
-                emoji="🗑️",
+                emoji=None,
             )
             for r in staff_roles[:25]
         ]
         if not options:
-            options = [discord.SelectOption(label="No active staff roles to remove", value="none", emoji="ℹ️")]
+            options = [discord.SelectOption(label="No active staff roles to remove", value="none", emoji=None)]
 
         super().__init__(
             placeholder="Select a staff role to revoke access...",
