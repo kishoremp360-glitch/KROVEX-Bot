@@ -235,6 +235,17 @@ class DashboardServer:
         self.app.router.add_get("/api/owner/runtime", self.handle_owner_runtime)
         self.app.router.add_post("/api/owner/runtime/reconnect", self.handle_owner_runtime_reconnect)
         self.app.router.add_post("/api/owner/runtime/maintenance", self.handle_owner_runtime_maintenance)
+        self.app.router.add_get("/api/owner/backups", self.handle_owner_backups)
+        self.app.router.add_get("/api/owner/music", self.handle_owner_music)
+        self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
+        self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
+        self.app.router.add_post("/api/owner/cogs/{name}/reload", self.handle_owner_cog_reload)
+        self.app.router.add_get("/api/owner/staff/overview", self.handle_owner_staff_overview)
+        self.app.router.add_post("/api/owner/staff/invite", self.handle_owner_staff_invite)
+        self.app.router.add_post("/api/owner/staff/invitations/{invite_id}/{action}", self.handle_owner_staff_invitation_action)
+        self.app.router.add_post("/api/owner/staff/members/{discord_id}/role", self.handle_owner_staff_member_role)
+        self.app.router.add_post("/api/owner/staff/members/{discord_id}/status", self.handle_owner_staff_member_status)
+        self.app.router.add_delete("/api/owner/staff/members/{discord_id}", self.handle_owner_staff_member_remove)
         self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
         self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
         self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
@@ -1851,6 +1862,192 @@ class DashboardServer:
         self.bot.maintenance_mode = enabled  # type: ignore[attr-defined]
         logger.warning("Maintenance mode %s by bot owner", "ENABLED" if enabled else "DISABLED")
         return web.json_response({"status": "updated", "maintenance_mode": enabled})
+
+    def _get_staff_manager(self):
+        from bot.services.staff_manager import StaffManager
+        mgr = getattr(self.bot, "_staff_manager", None)
+        if mgr is None:
+            mgr = StaffManager(getattr(self.bot, "db", None))
+            self.bot._staff_manager = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_backups(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        import os
+        from datetime import datetime, timezone
+        backup_dir = getattr(getattr(self.bot, "db_manager", None), "backups_dir", None)
+        items = []
+        if backup_dir and backup_dir.exists():
+            for p in sorted(backup_dir.glob("*.sqlite"), key=os.path.getmtime, reverse=True)[:30]:
+                st = os.stat(p)
+                items.append({
+                    "name": p.name,
+                    "size_bytes": st.st_size,
+                    "created_at": datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat(),
+                })
+        return web.json_response({"backups": items})
+
+    @require_auth
+    async def handle_owner_music(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        players = []
+        for g in getattr(self.bot, "guilds", []) or []:
+            vc = getattr(g, "voice_client", None)
+            if vc is not None:
+                cur = getattr(vc, "current", None)
+                players.append({
+                    "guild_id": str(g.id),
+                    "guild_name": g.name,
+                    "playing": bool(getattr(vc, "playing", False)),
+                    "paused": bool(getattr(vc, "paused", False)),
+                    "track": getattr(cur, "title", None) if cur else None,
+                })
+        return web.json_response({"active_players": len(players), "players": players})
+
+    @require_auth
+    async def handle_owner_soul(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        import os
+        return web.json_response({
+            "enabled": bool(os.getenv("GROQ_API_KEY")),
+            "model": getattr(self.bot, "_soul_model_override", None) or os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+        })
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_soul_update(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        model = str(payload.get("model", "")).strip()
+        if not model or len(model) > 100:
+            return web.json_response({"error": "BadRequest", "message": "Invalid model name"}, status=400)
+        self.bot._soul_model_override = model  # type: ignore[attr-defined]
+        return web.json_response({"status": "updated", "model": model})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_cog_reload(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        name = request.match_info.get("name", "").strip()
+        cog = getattr(self.bot, "cogs", {}).get(name)
+        if cog is None:
+            return web.json_response({"error": "NotFound", "message": f"Cog '{name}' not found"}, status=404)
+        ext = cog.__module__
+        try:
+            await self.bot.reload_extension(ext)
+            return web.json_response({"status": "reloaded", "cog": name, "extension": ext})
+        except Exception as exc:
+            return web.json_response({"error": "ReloadFailed", "message": str(exc)}, status=500)
+
+    @require_auth
+    async def handle_owner_staff_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        mgr = self._get_staff_manager()
+        if mgr.db is None:
+            return web.json_response({"roles": [], "members": [], "invitations": [], "activity_logs": []})
+        return web.json_response(await mgr.get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_staff_invite(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        discord_id = str(payload.get("discord_id", "")).strip()
+        role_name = str(payload.get("role_name", "Support Staff")).strip()
+        try:
+            inv = await self._get_staff_manager().create_invitation(discord_id, role_name, str(session.user_id))
+            return web.json_response({"status": "invited", "invitation": inv})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_staff_invitation_action(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        invite_id = request.match_info.get("invite_id", "")
+        action = request.match_info.get("action", "")
+        try:
+            res = await self._get_staff_manager().update_invitation(invite_id, action, str(session.user_id))
+            return web.json_response(res)
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_staff_member_role(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        discord_id = request.match_info.get("discord_id", "")
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        role_name = str(payload.get("role_name", "")).strip()
+        try:
+            await self._get_staff_manager().update_member_role(discord_id, role_name, str(session.user_id))
+            return web.json_response({"status": "updated"})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_staff_member_status(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        discord_id = request.match_info.get("discord_id", "")
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        status_val = str(payload.get("status", "")).strip()
+        try:
+            await self._get_staff_manager().update_member_status(discord_id, status_val, str(session.user_id))
+            return web.json_response({"status": "updated"})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_staff_member_remove(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        discord_id = request.match_info.get("discord_id", "")
+        try:
+            await self._get_staff_manager().remove_member(discord_id, str(session.user_id))
+            return web.json_response({"status": "removed"})
+        except ValueError as exc:
+            return web.json_response({"error": "BadRequest", "message": str(exc)}, status=400)
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""

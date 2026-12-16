@@ -95,6 +95,7 @@ const TABS = [
   { id: "guilds", label: "Guilds", icon: Server },
   { id: "presence", label: "Presence", icon: Activity },
   { id: "runtime", label: "Runtime", icon: Terminal },
+  { id: "staff", label: "Staff & Team", icon: Users },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "health", label: "System Health", icon: Activity },
   { id: "audit", label: "Audit Log", icon: List },
@@ -108,6 +109,13 @@ export default function OwnerPage() {
   const [status, setStatus] = useState<OwnerStatus | null>(null);
   const [guilds, setGuilds] = useState<GuildInfo[]>([]);
   const [health, setHealth] = useState<SystemHealth | null>(null);
+  const [staffData, setStaffData] = useState<{
+    roles: Array<{ name: string; rank: number; immutable: boolean }>;
+    members: Array<{ discord_id: string; role_name: string; status: string; added_by: string; created_at: string }>;
+    invitations: Array<{ id: string; discord_id: string; role_name: string; status: string; expires_at: string }>;
+    activity_logs: Array<{ id: number; actor_id: string; action: string; target: string; details: string; created_at: string }>;
+  } | null>(null);
+  const [inviteForm, setInviteForm] = useState({ discord_id: "", role_name: "Support Staff" });
   const [runtime, setRuntime] = useState<{
     gateway_connected: boolean;
     latency_ms: number;
@@ -618,6 +626,134 @@ export default function OwnerPage() {
                         >
                           Controlled Restart
                         </button>
+                      </div>
+                    </div>
+                  </ScrollReveal>
+                </div>
+              )}
+
+              {/* STAFF & TEAM MANAGEMENT TAB */}
+              {activeTab === "staff" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div>
+                          <h2 className="text-lg font-semibold">Staff &amp; Team Management</h2>
+                          <p className="text-sm text-[#5B6475]">Invite staff by immutable Discord User ID, manage roles, and audit team activity.</p>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const r = await apiFetch<NonNullable<typeof staffData>>("/api/owner/staff/overview");
+                            if (r.ok && r.data) setStaffData(r.data);
+                          }}
+                          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium hover:border-violet-300"
+                        >
+                          <RefreshCw className="w-4 h-4" /> Refresh
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end p-4 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                        <label className="text-sm">
+                          <span className="block text-[#5B6475] mb-1 font-medium">Discord User ID</span>
+                          <input value={inviteForm.discord_id} onChange={(e) => setInviteForm({ ...inviteForm, discord_id: e.target.value })} placeholder="e.g. 1457380609641938981" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />
+                        </label>
+                        <label className="text-sm">
+                          <span className="block text-[#5B6475] mb-1 font-medium">Role</span>
+                          <select value={inviteForm.role_name} onChange={(e) => setInviteForm({ ...inviteForm, role_name: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                            {(staffData?.roles || [{ name: "Co-Owner" }, { name: "Administrator" }, { name: "Head Developer" }, { name: "Developer" }, { name: "Head Moderator" }, { name: "Moderator" }, { name: "Support Manager" }, { name: "Support Staff" }, { name: "Analyst" }])
+                              .filter((r) => r.name !== "Owner")
+                              .map((r) => <option key={r.name} value={r.name}>{r.name}</option>)}
+                          </select>
+                        </label>
+                        <button
+                          onClick={async () => {
+                            const r = await apiFetch("/api/owner/staff/invite", { method: "POST", body: JSON.stringify(inviteForm) });
+                            if (!r.ok) { setError(r.error || "Failed to send invite."); return; }
+                            setNotice(`Invited ${inviteForm.discord_id} as ${inviteForm.role_name}.`);
+                            setInviteForm({ ...inviteForm, discord_id: "" });
+                            const ov = await apiFetch<NonNullable<typeof staffData>>("/api/owner/staff/overview");
+                            if (ov.ok && ov.data) setStaffData(ov.data);
+                          }}
+                          className="px-4 py-2 rounded-xl bg-[#6D5CE7] hover:bg-[#5B4BD8] text-white text-sm font-semibold"
+                        >
+                          Send Invitation
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        <h3 className="text-sm font-semibold text-[#172033]">Staff Directory ({staffData?.members?.length ?? 0})</h3>
+                        {(staffData?.members || []).map((m) => (
+                          <div key={m.discord_id} className="flex items-center justify-between gap-3 flex-wrap p-3 rounded-xl border border-slate-200 bg-white text-sm">
+                            <div>
+                              <span className="font-semibold text-[#172033]">{m.discord_id}</span>
+                              <span className="ml-2 px-2 py-0.5 rounded-full text-xs bg-violet-50 text-violet-700 font-medium">{m.role_name}</span>
+                              <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium ${m.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>{m.status}</span>
+                            </div>
+                            {m.role_name !== "Owner" && (
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={async () => {
+                                    const next = m.status === "active" ? "suspended" : "active";
+                                    const r = await apiFetch(`/api/owner/staff/members/${m.discord_id}/status`, { method: "POST", body: JSON.stringify({ status: next }) });
+                                    if (!r.ok) { setError(r.error || "Failed to update status."); return; }
+                                    const ov = await apiFetch<NonNullable<typeof staffData>>("/api/owner/staff/overview");
+                                    if (ov.ok && ov.data) setStaffData(ov.data);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium hover:bg-slate-50"
+                                >
+                                  {m.status === "active" ? "Suspend" : "Reactivate"}
+                                </button>
+                                <button
+                                  onClick={async () => {
+                                    if (!confirm(`Remove staff member ${m.discord_id}?`)) return;
+                                    const r = await apiFetch(`/api/owner/staff/members/${m.discord_id}`, { method: "DELETE" });
+                                    if (!r.ok) { setError(r.error || "Failed to remove member."); return; }
+                                    const ov = await apiFetch<NonNullable<typeof staffData>>("/api/owner/staff/overview");
+                                    if (ov.ok && ov.data) setStaffData(ov.data);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 text-xs font-medium hover:bg-rose-50"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="space-y-2">
+                        <h3 className="text-sm font-semibold text-[#172033]">Invitations ({staffData?.invitations?.length ?? 0})</h3>
+                        {(staffData?.invitations || []).map((inv) => (
+                          <div key={inv.id} className="flex items-center justify-between gap-3 flex-wrap p-3 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs">
+                            <div>
+                              <span className="font-semibold text-[#172033]">{inv.discord_id}</span> • {inv.role_name} • <span className="uppercase font-semibold">{inv.status}</span>
+                            </div>
+                            {inv.status === "pending" && (
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={async () => {
+                                    const r = await apiFetch(`/api/owner/staff/invitations/${inv.id}/accept`, { method: "POST" });
+                                    if (!r.ok) { setError(r.error || "Failed."); return; }
+                                    const ov = await apiFetch<NonNullable<typeof staffData>>("/api/owner/staff/overview");
+                                    if (ov.ok && ov.data) setStaffData(ov.data);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-medium"
+                                >
+                                  Accept
+                                </button>
+                                <button
+                                  onClick={async () => {
+                                    const r = await apiFetch(`/api/owner/staff/invitations/${inv.id}/revoke`, { method: "POST" });
+                                    if (!r.ok) { setError(r.error || "Failed."); return; }
+                                    const ov = await apiFetch<NonNullable<typeof staffData>>("/api/owner/staff/overview");
+                                    if (ov.ok && ov.data) setStaffData(ov.data);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 font-medium"
+                                >
+                                  Revoke
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </ScrollReveal>
