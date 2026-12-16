@@ -78,6 +78,21 @@ class StaffManager:
             )
             """
         )
+        await self.db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS guild_command_permissions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                guild_id TEXT NOT NULL,
+                target_type TEXT NOT NULL,
+                target_id TEXT NOT NULL,
+                command_name TEXT NOT NULL,
+                effect TEXT NOT NULL DEFAULT 'allow',
+                expires_at TEXT,
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
         for role in DEFAULT_ROLES:
             await self.db.execute(
                 """
@@ -221,3 +236,48 @@ class StaffManager:
             raise ValueError("Owner cannot be removed.")
         await self.db.execute("DELETE FROM staff_members WHERE discord_id = ?", (discord_id,))
         await self.log_activity(actor_id, "staff.remove", discord_id, "")
+
+    async def purge_expired_permissions(self) -> int:
+        await self.ensure_tables()
+        now = datetime.now(timezone.utc).isoformat()
+        cur = await self.db.execute(
+            "DELETE FROM guild_command_permissions WHERE expires_at IS NOT NULL AND expires_at < ?",
+            (now,),
+        )
+        return getattr(cur, "rowcount", 0) or 0
+
+    async def get_guild_permissions(self, guild_id: str) -> list[dict[str, Any]]:
+        await self.purge_expired_permissions()
+        rows = await self.db.fetchall(
+            "SELECT id, guild_id, target_type, target_id, command_name, effect, expires_at, created_by, created_at "
+            "FROM guild_command_permissions WHERE guild_id = ? ORDER BY id DESC",
+            (str(guild_id),),
+        )
+        return [dict(r) for r in rows]
+
+    async def set_guild_permission(
+        self,
+        guild_id: str,
+        target_type: str,
+        target_id: str,
+        command_name: str,
+        effect: str,
+        actor_id: str,
+        ttl_minutes: Optional[int] = None,
+    ) -> dict[str, Any]:
+        await self.ensure_tables()
+        if target_type not in ("user", "role", "channel"):
+            raise ValueError("target_type must be 'user', 'role', or 'channel'.")
+        if effect not in ("allow", "deny"):
+            raise ValueError("effect must be 'allow' or 'deny'.")
+        now = datetime.now(timezone.utc)
+        expires_at = (now + timedelta(minutes=ttl_minutes)).isoformat() if ttl_minutes and ttl_minutes > 0 else None
+        await self.db.execute(
+            """
+            INSERT INTO guild_command_permissions (guild_id, target_type, target_id, command_name, effect, expires_at, created_by, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (str(guild_id), target_type, str(target_id), command_name.strip().lower(), effect, expires_at, str(actor_id), now.isoformat()),
+        )
+        await self.log_activity(actor_id, f"perm.{effect}", f"{guild_id}:{target_type}:{target_id}", f"cmd={command_name}")
+        return {"guild_id": str(guild_id), "target_type": target_type, "target_id": str(target_id), "command_name": command_name, "effect": effect, "expires_at": expires_at}
