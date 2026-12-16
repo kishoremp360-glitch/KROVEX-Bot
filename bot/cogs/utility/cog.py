@@ -138,9 +138,18 @@ class Utility(commands.Cog, name="Utility"):
         )
         db_status = "Connected (SQLite WAL)" if self.bot.db_manager and self.bot.db_manager.is_connected else "Degraded / Offline"
         embed.add_field(name="🗄️ Database Engine", value=f"`{db_status}`", inline=True)
+        dev_names = []
+        for oid in self.bot.config.owner_ids:
+            u = self.bot.get_user(oid)
+            if u is None:
+                try:
+                    u = await self.bot.fetch_user(oid)
+                except Exception:
+                    u = None
+            dev_names.append(f"@{u.name}" if u else f"User {oid}")
         embed.add_field(
             name="👑 Developers",
-            value=", ".join(f"<@{oid}>" for oid in self.bot.config.owner_ids) or "Not configured",
+            value=", ".join(dev_names) or "Not configured",
             inline=True,
         )
 
