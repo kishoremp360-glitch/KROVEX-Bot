@@ -258,6 +258,10 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/ai/router/models/{model_id}/toggle", self.handle_owner_ai_router_toggle)
         self.app.router.add_get("/api/owner/analytics/overview", self.handle_owner_analytics_overview)
         self.app.router.add_get("/api/owner/analytics/export", self.handle_owner_analytics_export)
+        self.app.router.add_get("/api/owner/integrations/keys", self.handle_owner_api_keys_list)
+        self.app.router.add_post("/api/owner/integrations/keys", self.handle_owner_api_keys_create)
+        self.app.router.add_delete("/api/owner/integrations/keys/{key_id}", self.handle_owner_api_keys_revoke)
+        self.app.router.add_get("/api/v1/server/{guild_id}/info", self.handle_v1_server_info)
         self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
         self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
         self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
@@ -2257,6 +2261,72 @@ class DashboardServer:
             )
         return web.json_response(await eng.get_overview(days=days))
 
+    def _get_dev_api_mgr(self):
+        from bot.services.developer_api import DeveloperAPIManager
+        mgr = getattr(self.bot, "_dev_api_mgr", None)
+        if mgr is None:
+            mgr = DeveloperAPIManager(getattr(self.bot, "db", None))
+            self.bot._dev_api_mgr = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_api_keys_list(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response({"keys": await self._get_dev_api_mgr().list_keys()})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_api_keys_create(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        if not name:
+            return web.json_response({"error": "BadRequest", "message": "Key name is required"}, status=400)
+        scopes = payload.get("scopes", ["server:read"])
+        guild_id = payload.get("guild_id")
+        res = await self._get_dev_api_mgr().create_key(name, [str(s) for s in scopes], str(session.user_id), guild_id=str(guild_id) if guild_id else None)
+        return web.json_response(res)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_api_keys_revoke(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        key_id = request.match_info.get("key_id", "")
+        await self._get_dev_api_mgr().revoke_key(key_id)
+        return web.json_response({"status": "revoked", "id": key_id})
+
+    async def handle_v1_server_info(self, request: web.Request) -> web.Response:
+        auth_hdr = request.headers.get("Authorization", "")
+        token = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+        key_info = await self._get_dev_api_mgr().authenticate_bearer(token)
+        if not key_info:
+            return web.json_response({"error": "Unauthorized", "message": "Invalid or revoked API key"}, status=401)
+        guild_id = request.match_info.get("guild_id", "")
+        if key_info.get("guild_id") and str(key_info["guild_id"]) != guild_id:
+            return web.json_response({"error": "Forbidden", "message": "API key is not scoped to this guild"}, status=403)
+        if "server:read" not in key_info.get("scopes", []):
+            return web.json_response({"error": "Forbidden", "message": "Missing server:read scope"}, status=403)
+        guild = self.bot.get_guild(int(guild_id)) if guild_id.isdigit() and hasattr(self.bot, "get_guild") else None
+        if guild is None:
+            return web.json_response({"error": "NotFound", "message": "Guild not found"}, status=404)
+        return web.json_response({
+            "id": str(guild.id),
+            "name": guild.name,
+            "member_count": guild.member_count,
+            "channel_count": len(guild.channels),
+            "role_count": len(guild.roles),
+        })
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_invitation_action(self, request: web.Request) -> web.Response:
@@ -2534,6 +2604,72 @@ class DashboardServer:
                 headers={"Content-Disposition": 'attachment; filename="krovex-analytics.csv"'},
             )
         return web.json_response(await eng.get_overview(days=days))
+
+    def _get_dev_api_mgr(self):
+        from bot.services.developer_api import DeveloperAPIManager
+        mgr = getattr(self.bot, "_dev_api_mgr", None)
+        if mgr is None:
+            mgr = DeveloperAPIManager(getattr(self.bot, "db", None))
+            self.bot._dev_api_mgr = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_api_keys_list(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response({"keys": await self._get_dev_api_mgr().list_keys()})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_api_keys_create(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        if not name:
+            return web.json_response({"error": "BadRequest", "message": "Key name is required"}, status=400)
+        scopes = payload.get("scopes", ["server:read"])
+        guild_id = payload.get("guild_id")
+        res = await self._get_dev_api_mgr().create_key(name, [str(s) for s in scopes], str(session.user_id), guild_id=str(guild_id) if guild_id else None)
+        return web.json_response(res)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_api_keys_revoke(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        key_id = request.match_info.get("key_id", "")
+        await self._get_dev_api_mgr().revoke_key(key_id)
+        return web.json_response({"status": "revoked", "id": key_id})
+
+    async def handle_v1_server_info(self, request: web.Request) -> web.Response:
+        auth_hdr = request.headers.get("Authorization", "")
+        token = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+        key_info = await self._get_dev_api_mgr().authenticate_bearer(token)
+        if not key_info:
+            return web.json_response({"error": "Unauthorized", "message": "Invalid or revoked API key"}, status=401)
+        guild_id = request.match_info.get("guild_id", "")
+        if key_info.get("guild_id") and str(key_info["guild_id"]) != guild_id:
+            return web.json_response({"error": "Forbidden", "message": "API key is not scoped to this guild"}, status=403)
+        if "server:read" not in key_info.get("scopes", []):
+            return web.json_response({"error": "Forbidden", "message": "Missing server:read scope"}, status=403)
+        guild = self.bot.get_guild(int(guild_id)) if guild_id.isdigit() and hasattr(self.bot, "get_guild") else None
+        if guild is None:
+            return web.json_response({"error": "NotFound", "message": "Guild not found"}, status=404)
+        return web.json_response({
+            "id": str(guild.id),
+            "name": guild.name,
+            "member_count": guild.member_count,
+            "channel_count": len(guild.channels),
+            "role_count": len(guild.roles),
+        })
 
     @require_auth
     @require_csrf
@@ -2817,6 +2953,72 @@ class DashboardServer:
             )
         return web.json_response(await eng.get_overview(days=days))
 
+    def _get_dev_api_mgr(self):
+        from bot.services.developer_api import DeveloperAPIManager
+        mgr = getattr(self.bot, "_dev_api_mgr", None)
+        if mgr is None:
+            mgr = DeveloperAPIManager(getattr(self.bot, "db", None))
+            self.bot._dev_api_mgr = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_api_keys_list(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response({"keys": await self._get_dev_api_mgr().list_keys()})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_api_keys_create(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        if not name:
+            return web.json_response({"error": "BadRequest", "message": "Key name is required"}, status=400)
+        scopes = payload.get("scopes", ["server:read"])
+        guild_id = payload.get("guild_id")
+        res = await self._get_dev_api_mgr().create_key(name, [str(s) for s in scopes], str(session.user_id), guild_id=str(guild_id) if guild_id else None)
+        return web.json_response(res)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_api_keys_revoke(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        key_id = request.match_info.get("key_id", "")
+        await self._get_dev_api_mgr().revoke_key(key_id)
+        return web.json_response({"status": "revoked", "id": key_id})
+
+    async def handle_v1_server_info(self, request: web.Request) -> web.Response:
+        auth_hdr = request.headers.get("Authorization", "")
+        token = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+        key_info = await self._get_dev_api_mgr().authenticate_bearer(token)
+        if not key_info:
+            return web.json_response({"error": "Unauthorized", "message": "Invalid or revoked API key"}, status=401)
+        guild_id = request.match_info.get("guild_id", "")
+        if key_info.get("guild_id") and str(key_info["guild_id"]) != guild_id:
+            return web.json_response({"error": "Forbidden", "message": "API key is not scoped to this guild"}, status=403)
+        if "server:read" not in key_info.get("scopes", []):
+            return web.json_response({"error": "Forbidden", "message": "Missing server:read scope"}, status=403)
+        guild = self.bot.get_guild(int(guild_id)) if guild_id.isdigit() and hasattr(self.bot, "get_guild") else None
+        if guild is None:
+            return web.json_response({"error": "NotFound", "message": "Guild not found"}, status=404)
+        return web.json_response({
+            "id": str(guild.id),
+            "name": guild.name,
+            "member_count": guild.member_count,
+            "channel_count": len(guild.channels),
+            "role_count": len(guild.roles),
+        })
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_member_status(self, request: web.Request) -> web.Response:
@@ -3099,6 +3301,72 @@ class DashboardServer:
             )
         return web.json_response(await eng.get_overview(days=days))
 
+    def _get_dev_api_mgr(self):
+        from bot.services.developer_api import DeveloperAPIManager
+        mgr = getattr(self.bot, "_dev_api_mgr", None)
+        if mgr is None:
+            mgr = DeveloperAPIManager(getattr(self.bot, "db", None))
+            self.bot._dev_api_mgr = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_api_keys_list(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response({"keys": await self._get_dev_api_mgr().list_keys()})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_api_keys_create(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        if not name:
+            return web.json_response({"error": "BadRequest", "message": "Key name is required"}, status=400)
+        scopes = payload.get("scopes", ["server:read"])
+        guild_id = payload.get("guild_id")
+        res = await self._get_dev_api_mgr().create_key(name, [str(s) for s in scopes], str(session.user_id), guild_id=str(guild_id) if guild_id else None)
+        return web.json_response(res)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_api_keys_revoke(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        key_id = request.match_info.get("key_id", "")
+        await self._get_dev_api_mgr().revoke_key(key_id)
+        return web.json_response({"status": "revoked", "id": key_id})
+
+    async def handle_v1_server_info(self, request: web.Request) -> web.Response:
+        auth_hdr = request.headers.get("Authorization", "")
+        token = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+        key_info = await self._get_dev_api_mgr().authenticate_bearer(token)
+        if not key_info:
+            return web.json_response({"error": "Unauthorized", "message": "Invalid or revoked API key"}, status=401)
+        guild_id = request.match_info.get("guild_id", "")
+        if key_info.get("guild_id") and str(key_info["guild_id"]) != guild_id:
+            return web.json_response({"error": "Forbidden", "message": "API key is not scoped to this guild"}, status=403)
+        if "server:read" not in key_info.get("scopes", []):
+            return web.json_response({"error": "Forbidden", "message": "Missing server:read scope"}, status=403)
+        guild = self.bot.get_guild(int(guild_id)) if guild_id.isdigit() and hasattr(self.bot, "get_guild") else None
+        if guild is None:
+            return web.json_response({"error": "NotFound", "message": "Guild not found"}, status=404)
+        return web.json_response({
+            "id": str(guild.id),
+            "name": guild.name,
+            "member_count": guild.member_count,
+            "channel_count": len(guild.channels),
+            "role_count": len(guild.roles),
+        })
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_member_remove(self, request: web.Request) -> web.Response:
@@ -3375,6 +3643,72 @@ class DashboardServer:
                 headers={"Content-Disposition": 'attachment; filename="krovex-analytics.csv"'},
             )
         return web.json_response(await eng.get_overview(days=days))
+
+    def _get_dev_api_mgr(self):
+        from bot.services.developer_api import DeveloperAPIManager
+        mgr = getattr(self.bot, "_dev_api_mgr", None)
+        if mgr is None:
+            mgr = DeveloperAPIManager(getattr(self.bot, "db", None))
+            self.bot._dev_api_mgr = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_api_keys_list(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response({"keys": await self._get_dev_api_mgr().list_keys()})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_api_keys_create(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        session: Session = request[SESSION_KEY]  # type: ignore
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        if not name:
+            return web.json_response({"error": "BadRequest", "message": "Key name is required"}, status=400)
+        scopes = payload.get("scopes", ["server:read"])
+        guild_id = payload.get("guild_id")
+        res = await self._get_dev_api_mgr().create_key(name, [str(s) for s in scopes], str(session.user_id), guild_id=str(guild_id) if guild_id else None)
+        return web.json_response(res)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_api_keys_revoke(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        key_id = request.match_info.get("key_id", "")
+        await self._get_dev_api_mgr().revoke_key(key_id)
+        return web.json_response({"status": "revoked", "id": key_id})
+
+    async def handle_v1_server_info(self, request: web.Request) -> web.Response:
+        auth_hdr = request.headers.get("Authorization", "")
+        token = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+        key_info = await self._get_dev_api_mgr().authenticate_bearer(token)
+        if not key_info:
+            return web.json_response({"error": "Unauthorized", "message": "Invalid or revoked API key"}, status=401)
+        guild_id = request.match_info.get("guild_id", "")
+        if key_info.get("guild_id") and str(key_info["guild_id"]) != guild_id:
+            return web.json_response({"error": "Forbidden", "message": "API key is not scoped to this guild"}, status=403)
+        if "server:read" not in key_info.get("scopes", []):
+            return web.json_response({"error": "Forbidden", "message": "Missing server:read scope"}, status=403)
+        guild = self.bot.get_guild(int(guild_id)) if guild_id.isdigit() and hasattr(self.bot, "get_guild") else None
+        if guild is None:
+            return web.json_response({"error": "NotFound", "message": "Guild not found"}, status=404)
+        return web.json_response({
+            "id": str(guild.id),
+            "name": guild.name,
+            "member_count": guild.member_count,
+            "channel_count": len(guild.channels),
+            "role_count": len(guild.roles),
+        })
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""
