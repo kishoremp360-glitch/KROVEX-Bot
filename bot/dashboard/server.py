@@ -255,6 +255,8 @@ class DashboardServer:
         self.app.router.add_get("/api/owner/extensions", self.handle_owner_extensions_list)
         self.app.router.add_post("/api/owner/extensions/{ext_id}/enable", self.handle_owner_extensions_enable)
         self.app.router.add_post("/api/owner/extensions/{ext_id}/disable", self.handle_owner_extensions_disable)
+        self.app.router.add_get("/api/search", self.handle_global_search)
+        self.app.router.add_get("/api/owner/search/analytics", self.handle_owner_search_analytics)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2143,6 +2145,46 @@ class DashboardServer:
             return web.json_response(res)
         except Exception as exc:
             return web.json_response({"error": "ExtensionError", "message": str(exc)}, status=400)
+
+    def _get_global_search(self):
+        from bot.services.global_search import GlobalSearchService
+        svc = getattr(self.bot, "_global_search_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            search_db = Path(db_path).parent / "global_search.sqlite"
+            svc = GlobalSearchService(db_path=search_db)
+            self.bot._global_search_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    async def handle_global_search(self, request: web.Request) -> web.Response:
+        q = request.query.get("q", "").strip()
+        guild_id = request.query.get("guild_id", "global").strip()
+        category = request.query.get("category", "").strip()
+        page = max(1, int(request.query.get("page", "1")))
+        user_id = int(request["session"]["user_id"])
+        is_owner = (await self._authorize_bot_owner_request(request)) is None
+        if guild_id != "global" and not is_owner:
+            err = await self._authorize_guild_request(request, guild_id)
+            if err is not None:
+                return err
+        res = self._get_global_search().search(
+            query=q,
+            user_id=user_id,
+            guild_id=guild_id,
+            is_bot_owner=is_owner,
+            category=category,
+            page=page,
+        )
+        return web.json_response(res)
+
+    @require_auth
+    async def handle_owner_search_analytics(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(self._get_global_search().get_analytics_summary())
 
     @require_auth
     @require_csrf
