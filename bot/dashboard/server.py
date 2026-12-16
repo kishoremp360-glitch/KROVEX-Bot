@@ -257,6 +257,10 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/extensions/{ext_id}/disable", self.handle_owner_extensions_disable)
         self.app.router.add_get("/api/search", self.handle_global_search)
         self.app.router.add_get("/api/owner/search/analytics", self.handle_owner_search_analytics)
+        self.app.router.add_get("/api/profile/me", self.handle_profile_me_get)
+        self.app.router.add_post("/api/profile/me", self.handle_profile_me_update)
+        self.app.router.add_get("/api/profile/me/export", self.handle_profile_me_export)
+        self.app.router.add_get("/api/profile/{user_id}", self.handle_profile_view)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2185,6 +2189,59 @@ class DashboardServer:
         if err is not None:
             return err
         return web.json_response(self._get_global_search().get_analytics_summary())
+
+    def _get_user_profile_service(self):
+        from bot.services.user_profile import UserProfileService
+        svc = getattr(self.bot, "_user_profile_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            prof_db = Path(db_path).parent / "user_profiles.sqlite"
+            svc = UserProfileService(db_path=prof_db)
+            self.bot._user_profile_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    async def handle_profile_me_get(self, request: web.Request) -> web.Response:
+        uid = str(request["session"]["user_id"])
+        return web.json_response(self._get_user_profile_service().get_profile(uid, viewer_id=uid, same_server=True))
+
+    @require_auth
+    @require_csrf
+    async def handle_profile_me_update(self, request: web.Request) -> web.Response:
+        uid = str(request["session"]["user_id"])
+        data = await request.json()
+        try:
+            res = self._get_user_profile_service().update_profile(
+                user_id=uid,
+                display_name=data.get("display_name"),
+                bio=data.get("bio"),
+                accent_color=data.get("accent_color"),
+                layout=data.get("layout"),
+                visibility=data.get("visibility"),
+                links=data.get("links"),
+                language=data.get("language"),
+                ai_personalization=data.get("ai_personalization"),
+                favorite_modules=data.get("favorite_modules"),
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "ProfileError", "message": str(exc)}, status=400)
+
+    @require_auth
+    async def handle_profile_me_export(self, request: web.Request) -> web.Response:
+        uid = str(request["session"]["user_id"])
+        return web.json_response(self._get_user_profile_service().export_user_data(uid))
+
+    @require_auth
+    async def handle_profile_view(self, request: web.Request) -> web.Response:
+        target_id = request.match_info["user_id"]
+        viewer_id = str(request["session"]["user_id"])
+        try:
+            res = self._get_user_profile_service().get_profile(target_id, viewer_id=viewer_id, same_server=True)
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "ProfilePrivacyError", "message": str(exc)}, status=403)
 
     @require_auth
     @require_csrf
