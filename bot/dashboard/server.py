@@ -236,6 +236,12 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/runtime/reconnect", self.handle_owner_runtime_reconnect)
         self.app.router.add_post("/api/owner/runtime/maintenance", self.handle_owner_runtime_maintenance)
         self.app.router.add_get("/api/owner/backups", self.handle_owner_backups)
+        self.app.router.add_get("/api/owner/recovery/health", self.handle_owner_recovery_health)
+        self.app.router.add_get("/api/owner/recovery/backups", self.handle_owner_recovery_backups)
+        self.app.router.add_post("/api/owner/recovery/verify", self.handle_owner_recovery_verify)
+        self.app.router.add_post("/api/owner/recovery/drill", self.handle_owner_recovery_drill)
+        self.app.router.add_post("/api/owner/recovery/preview", self.handle_owner_recovery_preview)
+        self.app.router.add_post("/api/owner/recovery/restore", self.handle_owner_recovery_restore)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -1794,6 +1800,94 @@ class DashboardServer:
         except Exception as e:
             logger.error("Failed to create manual backup: %s", e)
             return web.json_response({"error": "InternalError", "message": str(e)}, status=500)
+
+    def _get_recovery_manager(self):
+        from bot.services.backup_recovery import BackupRecoveryManager
+        mgr = getattr(self.bot, "_backup_recovery_manager", None)
+        if mgr is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            backups_dir = getattr(db_manager, "backups_dir", Path("db/backups"))
+            env_key = os.getenv("VAULT_ENCRYPTION_KEY", "").strip()
+            fernet_key = env_key.encode("utf-8") if env_key else None
+            mgr = BackupRecoveryManager(db_path=db_path, backups_dir=backups_dir, fernet_key=fernet_key)
+            self.bot._backup_recovery_manager = mgr  # type: ignore[attr-defined]
+        return mgr
+
+    @require_auth
+    async def handle_owner_recovery_health(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(self._get_recovery_manager().get_health_summary())
+
+    @require_auth
+    async def handle_owner_recovery_backups(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        q = request.query.get("q", "").strip()
+        return web.json_response({"backups": self._get_recovery_manager().list_backups(query=q)})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_recovery_verify(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        data = await request.json()
+        backup_id = str(data.get("backup_id", "")).strip()
+        if not backup_id:
+            return web.json_response({"error": "BadRequest", "message": "backup_id is required"}, status=400)
+        res = await self._get_recovery_manager().verify_backup(backup_id, actor_id=int(request["session"]["user_id"]))
+        return web.json_response(res)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_recovery_drill(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        data = await request.json() if request.can_read_body else {}
+        backup_id = data.get("backup_id")
+        res = await self._get_recovery_manager().run_recovery_drill(backup_id=backup_id, actor_id=int(request["session"]["user_id"]))
+        return web.json_response(res)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_recovery_preview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        data = await request.json()
+        backup_id = str(data.get("backup_id", "")).strip()
+        mode = str(data.get("mode", "database_only")).strip()
+        mgr = self._get_recovery_manager()
+        preview = mgr.generate_restore_preview(backup_id=backup_id, mode=mode)
+        if preview.get("valid"):
+            preview["confirmation_token"] = mgr.issue_confirmation_token(backup_id, mode, int(request["session"]["user_id"]))
+        return web.json_response(preview)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_recovery_restore(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        data = await request.json()
+        backup_id = str(data.get("backup_id", "")).strip()
+        mode = str(data.get("mode", "database_only")).strip()
+        token = str(data.get("confirmation_token", "")).strip()
+        try:
+            res = await self._get_recovery_manager().execute_restore(
+                backup_id=backup_id,
+                mode=mode,
+                owner_id=int(request["session"]["user_id"]),
+                confirmation_token=token,
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "RestoreRejected", "message": str(exc)}, status=403)
 
     @require_auth
     @require_csrf
