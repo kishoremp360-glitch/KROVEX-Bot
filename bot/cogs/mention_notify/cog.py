@@ -1,0 +1,262 @@
+from __future__ import annotations
+
+import logging
+from typing import Optional
+
+import discord
+from discord.ext import commands
+
+logger = logging.getLogger("death_bot.cogs.mention_notify")
+
+
+class MentionReplyModal(discord.ui.Modal, title="Reply to Mention"):
+    reply_text = discord.ui.TextInput(
+        label="Your Reply",
+        style=discord.TextStyle.paragraph,
+        placeholder="Type your reply to send back to the channel...",
+        max_length=1500,
+        required=True,
+    )
+
+    def __init__(self, bot: commands.Bot, guild_id: int, channel_id: int, message_id: int) -> None:
+        super().__init__()
+        self.bot = bot
+        self.guild_id = guild_id
+        self.channel_id = channel_id
+        self.message_id = message_id
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        guild = self.bot.get_guild(self.guild_id)
+        if guild is None:
+            await interaction.response.send_message("That server is no longer accessible.", ephemeral=True)
+            return
+
+        channel = guild.get_channel(self.channel_id)
+        if channel is None or not isinstance(channel, discord.abc.Messageable):
+            await interaction.response.send_message("That channel is no longer accessible.", ephemeral=True)
+            return
+
+        member = guild.get_member(interaction.user.id)
+        if member is None:
+            await interaction.response.send_message("You are no longer a member of that server.", ephemeral=True)
+            return
+
+        perms = channel.permissions_for(member)  # type: ignore[arg-type]
+        if not perms.view_channel or not perms.send_messages:
+            await interaction.response.send_message("You do not have permission to send messages in that channel.", ephemeral=True)
+            return
+
+        content = f"**{member.display_name}** (via KROVEX Secure DM): {self.reply_text.value}"
+        try:
+            ref = discord.MessageReference(message_id=self.message_id, channel_id=self.channel_id, fail_if_not_exists=False)
+            await channel.send(content=content, reference=ref, allowed_mentions=discord.AllowedMentions.none())
+            await interaction.response.send_message(f"Reply sent to {channel.mention}.", ephemeral=True)  # type: ignore[attr-defined]
+        except discord.HTTPException as exc:
+            await interaction.response.send_message(f"Failed to send reply: {exc}", ephemeral=True)
+
+
+class MentionNotifyView(discord.ui.LayoutView):
+    def __init__(
+        self,
+        guild_name: str,
+        guild_icon_url: Optional[str],
+        author_mention: str,
+        channel_path: str,
+        snippet: str,
+        jump_url: str,
+        guild_id: int,
+        channel_id: int,
+        message_id: int,
+    ) -> None:
+        super().__init__(timeout=None)
+
+        header_text = discord.ui.TextDisplay(f"## KROVEX Notification : {guild_name}")
+        if guild_icon_url:
+            header: discord.ui.Item = discord.ui.Section(
+                header_text,
+                accessory=discord.ui.Thumbnail(media=guild_icon_url),
+            )
+        else:
+            header = header_text
+
+        body = discord.ui.TextDisplay(
+            f"## Tagged By: {author_mention}\n"
+            f"**Channel:** {channel_path}\n"
+            f"**Message:** {snippet}"
+        )
+
+        actions = discord.ui.ActionRow(
+            discord.ui.Button(
+                label="Go to channel",
+                style=discord.ButtonStyle.link,
+                url=jump_url,
+            ),
+            discord.ui.Button(
+                label="Reply",
+                style=discord.ButtonStyle.secondary,
+                custom_id=f"krovex_mn_reply:{guild_id}:{channel_id}:{message_id}",
+            ),
+            discord.ui.Button(
+                label="Block Server Messages",
+                style=discord.ButtonStyle.secondary,
+                custom_id=f"krovex_mn_block:{guild_id}",
+            ),
+        )
+
+        footer = discord.ui.TextDisplay("-# KROVEX Secure DM")
+
+        container = discord.ui.Container(
+            header,
+            discord.ui.Separator(),
+            body,
+            actions,
+            footer,
+            accent_color=discord.Color(0x8B5CF6),
+        )
+        self.add_item(container)
+
+
+class MentionNotifyCog(commands.Cog, name="MentionNotify"):
+    """Sends KROVEX Secure DM notifications when a user is mentioned in a server."""
+
+    def __init__(self, bot: commands.Bot) -> None:
+        self.bot = bot
+        self._table_ready = False
+
+    async def _ensure_table(self) -> None:
+        if self._table_ready:
+            return
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return
+        try:
+            await db.execute(
+                """
+                CREATE TABLE IF NOT EXISTS mention_notify_blocked (
+                    user_id INTEGER NOT NULL,
+                    guild_id INTEGER NOT NULL,
+                    PRIMARY KEY (user_id, guild_id)
+                )
+                """
+            )
+            self._table_ready = True
+        except Exception as exc:
+            logger.debug("Failed to ensure mention_notify_blocked table: %s", exc)
+
+    async def _is_blocked(self, user_id: int, guild_id: int) -> bool:
+        await self._ensure_table()
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return False
+        try:
+            row = await db.fetchone(
+                "SELECT 1 FROM mention_notify_blocked WHERE user_id = ? AND guild_id = ?",
+                (user_id, guild_id),
+            )
+            return row is not None
+        except Exception:
+            return False
+
+    async def _set_blocked(self, user_id: int, guild_id: int, blocked: bool) -> None:
+        await self._ensure_table()
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return
+        if blocked:
+            await db.execute(
+                "INSERT OR IGNORE INTO mention_notify_blocked (user_id, guild_id) VALUES (?, ?)",
+                (user_id, guild_id),
+            )
+        else:
+            await db.execute(
+                "DELETE FROM mention_notify_blocked WHERE user_id = ? AND guild_id = ?",
+                (user_id, guild_id),
+            )
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message) -> None:
+        if message.author.bot or message.guild is None or not message.mentions:
+            return
+
+        seen: set[int] = set()
+        targets: list[discord.Member] = []
+        for m in message.mentions:
+            if isinstance(m, discord.Member) and not m.bot and m.id != message.author.id and m.id not in seen:
+                seen.add(m.id)
+                targets.append(m)
+
+        if not targets:
+            return
+
+        category_name = getattr(getattr(message.channel, "category", None), "name", None)
+        channel_mention = getattr(message.channel, "mention", f"#{message.channel}")
+        channel_path = f"{category_name} › {message.guild.name} › {channel_mention}" if category_name else f"{message.guild.name} › {channel_mention}"
+
+        raw_content = (message.content or "").strip()
+        if not raw_content and message.attachments:
+            raw_content = f"[{len(message.attachments)} attachment(s)]"
+        snippet = (raw_content[:300] + "…") if len(raw_content) > 300 else (raw_content or "[Embed / Media]")
+        icon_url = str(message.guild.icon.url) if message.guild.icon else None
+
+        for member in targets:
+            try:
+                if not message.channel.permissions_for(member).view_channel:  # type: ignore[arg-type]
+                    continue
+                if await self._is_blocked(member.id, message.guild.id):
+                    continue
+
+                view = MentionNotifyView(
+                    guild_name=message.guild.name,
+                    guild_icon_url=icon_url,
+                    author_mention=message.author.mention,
+                    channel_path=channel_path,
+                    snippet=snippet,
+                    jump_url=message.jump_url,
+                    guild_id=message.guild.id,
+                    channel_id=message.channel.id,
+                    message_id=message.id,
+                )
+                await member.send(view=view)
+            except (discord.Forbidden, discord.HTTPException):
+                continue
+
+    @commands.Cog.listener()
+    async def on_interaction(self, interaction: discord.Interaction) -> None:
+        if interaction.type != discord.InteractionType.component or not interaction.data:
+            return
+        custom_id = str(interaction.data.get("custom_id", ""))
+        if custom_id.startswith("krovex_mn_reply:"):
+            parts = custom_id.split(":")
+            if len(parts) == 4:
+                try:
+                    guild_id, channel_id, message_id = int(parts[1]), int(parts[2]), int(parts[3])
+                    await interaction.response.send_modal(MentionReplyModal(self.bot, guild_id, channel_id, message_id))
+                except ValueError:
+                    await interaction.response.send_message("Invalid reply target.", ephemeral=True)
+        elif custom_id.startswith("krovex_mn_block:"):
+            parts = custom_id.split(":")
+            if len(parts) == 2:
+                try:
+                    guild_id = int(parts[1])
+                    await self._set_blocked(interaction.user.id, guild_id, True)
+                    await interaction.response.send_message(
+                        "Blocked mention DM notifications from this server. Use `/mentionnotify unblock` in that server to re-enable.",
+                        ephemeral=True,
+                    )
+                except ValueError:
+                    await interaction.response.send_message("Invalid server target.", ephemeral=True)
+
+    @commands.hybrid_group(name="mentionnotify", description="Manage KROVEX Secure DM mention notifications.")
+    async def mentionnotify(self, ctx: commands.Context) -> None:
+        if ctx.invoked_subcommand is None:
+            blocked = await self._is_blocked(ctx.author.id, ctx.guild.id) if ctx.guild else False
+            state = "blocked" if blocked else "enabled"
+            await ctx.send(f"KROVEX Secure DM mention notifications for this server are currently **{state}**.", ephemeral=True)
+
+    @mentionnotify.command(name="unblock", description="Re-enable KROVEX Secure DM mention notifications for this server.")
+    async def mentionnotify_unblock(self, ctx: commands.Context) -> None:
+        if ctx.guild is None:
+            await ctx.send("Run this command inside the server you want to unblock.", ephemeral=True)
+            return
+        await self._set_blocked(ctx.author.id, ctx.guild.id, False)
+        await ctx.send("KROVEX Secure DM mention notifications are now **enabled** for this server.", ephemeral=True)
