@@ -252,6 +252,9 @@ class DashboardServer:
         self.app.router.add_get("/api/owner/config/registry", self.handle_owner_config_registry)
         self.app.router.add_post("/api/owner/config/set", self.handle_owner_config_set)
         self.app.router.add_post("/api/owner/config/rollback", self.handle_owner_config_rollback)
+        self.app.router.add_get("/api/owner/extensions", self.handle_owner_extensions_list)
+        self.app.router.add_post("/api/owner/extensions/{ext_id}/enable", self.handle_owner_extensions_enable)
+        self.app.router.add_post("/api/owner/extensions/{ext_id}/disable", self.handle_owner_extensions_disable)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2096,6 +2099,50 @@ class DashboardServer:
             return web.json_response(res)
         except Exception as exc:
             return web.json_response({"error": "ConfigError", "message": str(exc)}, status=400)
+
+    def _get_extension_manager(self):
+        from bot.services.extension_manager import ExtensionManagerService
+        svc = getattr(self.bot, "_extension_manager_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            ext_db = Path(db_path).parent / "extensions.sqlite"
+            svc = ExtensionManagerService(db_path=ext_db)
+            self.bot._extension_manager_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    async def handle_owner_extensions_list(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response({"extensions": self._get_extension_manager().list_extensions()})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_extensions_enable(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        ext_id = request.match_info["ext_id"]
+        try:
+            res = self._get_extension_manager().enable_extension(ext_id, actor_id=int(request["session"]["user_id"]))
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "ExtensionError", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_extensions_disable(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        ext_id = request.match_info["ext_id"]
+        try:
+            res = self._get_extension_manager().disable_extension(ext_id, actor_id=int(request["session"]["user_id"]))
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "ExtensionError", "message": str(exc)}, status=400)
 
     @require_auth
     @require_csrf
