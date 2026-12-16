@@ -242,6 +242,10 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/recovery/drill", self.handle_owner_recovery_drill)
         self.app.router.add_post("/api/owner/recovery/preview", self.handle_owner_recovery_preview)
         self.app.router.add_post("/api/owner/recovery/restore", self.handle_owner_recovery_restore)
+        self.app.router.add_get("/api/owner/governance/audit", self.handle_owner_governance_audit)
+        self.app.router.add_post("/api/owner/governance/staff", self.handle_owner_governance_staff)
+        self.app.router.add_post("/api/owner/governance/approvals/{request_id}/decide", self.handle_owner_governance_approval_decide)
+        self.app.router.add_post("/api/owner/governance/sessions/revoke", self.handle_owner_governance_session_revoke)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -1888,6 +1892,82 @@ class DashboardServer:
             return web.json_response(res)
         except Exception as exc:
             return web.json_response({"error": "RestoreRejected", "message": str(exc)}, status=403)
+
+    def _get_governance_service(self):
+        from bot.services.access_governance import AccessGovernanceService
+        svc = getattr(self.bot, "_access_governance_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            gov_db = Path(db_path).parent / "access_governance.sqlite"
+            owner_ids = set(int(x) for x in (getattr(getattr(self.bot, "config", None), "owner_ids", []) or []))
+            svc = AccessGovernanceService(db_path=gov_db, bot_owner_ids=owner_ids)
+            self.bot._access_governance_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    async def handle_owner_governance_audit(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response({"events": self._get_governance_service().get_audit_log(limit=100)})
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_governance_staff(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        data = await request.json()
+        try:
+            self._get_governance_service().assign_staff(
+                actor_id=int(request["session"]["user_id"]),
+                guild_id=str(data.get("guild_id", "global")),
+                user_id=int(data["user_id"]),
+                role_name=str(data["role_name"]),
+                allow=data.get("allow"),
+                deny=data.get("deny"),
+                expires_at=data.get("expires_at"),
+                notes=str(data.get("notes", "")),
+            )
+            return web.json_response({"status": "ok"})
+        except Exception as exc:
+            return web.json_response({"error": "GovernanceError", "message": str(exc)}, status=403)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_governance_approval_decide(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        request_id = request.match_info["request_id"]
+        data = await request.json()
+        try:
+            res = self._get_governance_service().decide_approval(
+                approver_id=int(request["session"]["user_id"]),
+                request_id=request_id,
+                approve=bool(data.get("approve", False)),
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "ApprovalError", "message": str(exc)}, status=400)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_governance_session_revoke(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        data = await request.json()
+        session_id = str(data.get("session_id", "")).strip()
+        if not session_id:
+            return web.json_response({"error": "BadRequest", "message": "session_id is required"}, status=400)
+        self._get_governance_service().revoke_session(
+            actor_id=int(request["session"]["user_id"]),
+            session_id=session_id,
+            reason=str(data.get("reason", "")),
+        )
+        return web.json_response({"status": "revoked", "session_id": session_id})
 
     @require_auth
     @require_csrf
