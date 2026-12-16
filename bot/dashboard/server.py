@@ -254,6 +254,8 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/emergency/lockdown", self.handle_owner_emergency_lockdown)
         self.app.router.add_get("/api/owner/repo-intel/scan", self.handle_owner_repo_intel_scan)
         self.app.router.add_post("/api/owner/repo-intel/decisions", self.handle_owner_repo_intel_decision)
+        self.app.router.add_get("/api/owner/ai/router", self.handle_owner_ai_router)
+        self.app.router.add_post("/api/owner/ai/router/models/{model_id}/toggle", self.handle_owner_ai_router_toggle)
         self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
         self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
         self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
@@ -2184,6 +2186,36 @@ class DashboardServer:
         self._get_repo_scanner().set_decision(name, decision)
         return web.json_response({"status": "updated", "name": name, "decision": decision})
 
+    def _get_ai_router(self):
+        from bot.services.ai.router import MultiModelAIRouter
+        router = getattr(self.bot, "_ai_router", None)
+        if router is None:
+            router = MultiModelAIRouter(getattr(self.bot, "db", None))
+            self.bot._ai_router = router  # type: ignore[attr-defined]
+        return router
+
+    @require_auth
+    async def handle_owner_ai_router(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(await self._get_ai_router().get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_ai_router_toggle(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        model_id = request.match_info.get("model_id", "").strip()
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", True))
+        await self._get_ai_router().set_model_enabled(model_id, enabled)
+        return web.json_response({"status": "updated", "model_id": model_id, "enabled": enabled})
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_invitation_action(self, request: web.Request) -> web.Response:
@@ -2392,6 +2424,36 @@ class DashboardServer:
             return web.json_response({"error": "BadRequest", "message": "Invalid name or decision"}, status=400)
         self._get_repo_scanner().set_decision(name, decision)
         return web.json_response({"status": "updated", "name": name, "decision": decision})
+
+    def _get_ai_router(self):
+        from bot.services.ai.router import MultiModelAIRouter
+        router = getattr(self.bot, "_ai_router", None)
+        if router is None:
+            router = MultiModelAIRouter(getattr(self.bot, "db", None))
+            self.bot._ai_router = router  # type: ignore[attr-defined]
+        return router
+
+    @require_auth
+    async def handle_owner_ai_router(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(await self._get_ai_router().get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_ai_router_toggle(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        model_id = request.match_info.get("model_id", "").strip()
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", True))
+        await self._get_ai_router().set_model_enabled(model_id, enabled)
+        return web.json_response({"status": "updated", "model_id": model_id, "enabled": enabled})
 
     @require_auth
     @require_csrf
@@ -2606,6 +2668,36 @@ class DashboardServer:
         self._get_repo_scanner().set_decision(name, decision)
         return web.json_response({"status": "updated", "name": name, "decision": decision})
 
+    def _get_ai_router(self):
+        from bot.services.ai.router import MultiModelAIRouter
+        router = getattr(self.bot, "_ai_router", None)
+        if router is None:
+            router = MultiModelAIRouter(getattr(self.bot, "db", None))
+            self.bot._ai_router = router  # type: ignore[attr-defined]
+        return router
+
+    @require_auth
+    async def handle_owner_ai_router(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(await self._get_ai_router().get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_ai_router_toggle(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        model_id = request.match_info.get("model_id", "").strip()
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", True))
+        await self._get_ai_router().set_model_enabled(model_id, enabled)
+        return web.json_response({"status": "updated", "model_id": model_id, "enabled": enabled})
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_member_status(self, request: web.Request) -> web.Response:
@@ -2819,6 +2911,36 @@ class DashboardServer:
         self._get_repo_scanner().set_decision(name, decision)
         return web.json_response({"status": "updated", "name": name, "decision": decision})
 
+    def _get_ai_router(self):
+        from bot.services.ai.router import MultiModelAIRouter
+        router = getattr(self.bot, "_ai_router", None)
+        if router is None:
+            router = MultiModelAIRouter(getattr(self.bot, "db", None))
+            self.bot._ai_router = router  # type: ignore[attr-defined]
+        return router
+
+    @require_auth
+    async def handle_owner_ai_router(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(await self._get_ai_router().get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_ai_router_toggle(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        model_id = request.match_info.get("model_id", "").strip()
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", True))
+        await self._get_ai_router().set_model_enabled(model_id, enabled)
+        return web.json_response({"status": "updated", "model_id": model_id, "enabled": enabled})
+
     @require_auth
     @require_csrf
     async def handle_owner_staff_member_remove(self, request: web.Request) -> web.Response:
@@ -3026,6 +3148,36 @@ class DashboardServer:
             return web.json_response({"error": "BadRequest", "message": "Invalid name or decision"}, status=400)
         self._get_repo_scanner().set_decision(name, decision)
         return web.json_response({"status": "updated", "name": name, "decision": decision})
+
+    def _get_ai_router(self):
+        from bot.services.ai.router import MultiModelAIRouter
+        router = getattr(self.bot, "_ai_router", None)
+        if router is None:
+            router = MultiModelAIRouter(getattr(self.bot, "db", None))
+            self.bot._ai_router = router  # type: ignore[attr-defined]
+        return router
+
+    @require_auth
+    async def handle_owner_ai_router(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response(await self._get_ai_router().get_overview())
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_ai_router_toggle(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        model_id = request.match_info.get("model_id", "").strip()
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", True))
+        await self._get_ai_router().set_model_enabled(model_id, enabled)
+        return web.json_response({"status": "updated", "model_id": model_id, "enabled": enabled})
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""
