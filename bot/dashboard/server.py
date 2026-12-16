@@ -261,6 +261,8 @@ class DashboardServer:
         self.app.router.add_post("/api/profile/me", self.handle_profile_me_update)
         self.app.router.add_get("/api/profile/me/export", self.handle_profile_me_export)
         self.app.router.add_get("/api/profile/{user_id}", self.handle_profile_view)
+        self.app.router.add_get("/api/guilds/{guild_id}/events", self.handle_guild_events_list)
+        self.app.router.add_post("/api/guilds/{guild_id}/events", self.handle_guild_events_create)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2242,6 +2244,44 @@ class DashboardServer:
             return web.json_response(res)
         except Exception as exc:
             return web.json_response({"error": "ProfilePrivacyError", "message": str(exc)}, status=403)
+
+    def _get_event_service(self):
+        from bot.services.event_community import EventCommunityService
+        svc = getattr(self.bot, "_event_community_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            evt_db = Path(db_path).parent / "events.sqlite"
+            svc = EventCommunityService(db_path=evt_db)
+            self.bot._event_community_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    async def handle_guild_events_list(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info["guild_id"]
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        return web.json_response({"events": self._get_event_service().list_events(guild_id)})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_events_create(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info["guild_id"]
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        data = await request.json()
+        evt = self._get_event_service().create_event(
+            guild_id=guild_id,
+            name=str(data["name"]),
+            category=str(data.get("category", "community_hangout")),
+            start_time=str(data["start_time"]),
+            organizer_id=int(request["session"]["user_id"]),
+            capacity=int(data.get("capacity", 0)),
+            description=str(data.get("description", "")),
+        )
+        return web.json_response(evt)
 
     @require_auth
     @require_csrf
