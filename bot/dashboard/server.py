@@ -265,6 +265,8 @@ class DashboardServer:
         self.app.router.add_get("/api/owner/licensing/overview", self.handle_owner_licensing_overview)
         self.app.router.add_post("/api/owner/licensing/grant", self.handle_owner_licensing_grant)
         self.app.router.add_post("/api/owner/licensing/licenses", self.handle_owner_licensing_create_license)
+        self.app.router.add_get("/api/guilds/{guild_id}/workflows", self.handle_guild_workflows_list)
+        self.app.router.add_post("/api/guilds/{guild_id}/workflows", self.handle_guild_workflows_save)
         self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
         self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
         self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
@@ -2385,6 +2387,54 @@ class DashboardServer:
         return web.json_response(res)
 
     @require_auth
+    async def handle_guild_workflows_list(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id", "")
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return web.json_response({"workflows": []})
+        await db.execute(
+            "CREATE TABLE IF NOT EXISTS guild_workflows (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, nodes_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
+        rows = await db.fetchall("SELECT id, name, enabled, nodes_json, updated_at FROM guild_workflows WHERE guild_id = ? ORDER BY updated_at DESC", (guild_id,))
+        import json
+        return web.json_response({"workflows": [{**dict(r), "enabled": bool(r["enabled"]), "nodes": json.loads(r["nodes_json"])} for r in rows]})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_workflows_save(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id", "")
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        nodes = payload.get("nodes", [])
+        if not name or not isinstance(nodes, list):
+            return web.json_response({"error": "BadRequest", "message": "name and nodes list are required"}, status=400)
+        import json, secrets
+        from datetime import datetime, timezone
+        wf_id = str(payload.get("id") or secrets.token_hex(6))
+        enabled = 1 if payload.get("enabled", True) else 0
+        now = datetime.now(timezone.utc).isoformat()
+        db = getattr(self.bot, "db", None)
+        if db is not None:
+            await db.execute(
+                "CREATE TABLE IF NOT EXISTS guild_workflows (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, nodes_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
+            )
+            await db.execute(
+                "INSERT INTO guild_workflows (id, guild_id, name, enabled, nodes_json, updated_at) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET name = excluded.name, enabled = excluded.enabled, nodes_json = excluded.nodes_json, updated_at = excluded.updated_at",
+                (wf_id, guild_id, name[:80], enabled, json.dumps(nodes), now),
+            )
+        return web.json_response({"status": "saved", "id": wf_id, "name": name, "enabled": bool(enabled)})
+
+    @require_auth
     @require_csrf
     async def handle_owner_staff_invitation_action(self, request: web.Request) -> web.Response:
         err = await self._authorize_bot_owner_request(request)
@@ -2781,6 +2831,54 @@ class DashboardServer:
         days = payload.get("days")
         res = await self._get_licensing_mgr().create_license(plan_id, str(session.user_id), guild_id=str(guild_id) if guild_id else None, days=int(days) if days else None)
         return web.json_response(res)
+
+    @require_auth
+    async def handle_guild_workflows_list(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id", "")
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return web.json_response({"workflows": []})
+        await db.execute(
+            "CREATE TABLE IF NOT EXISTS guild_workflows (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, nodes_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
+        rows = await db.fetchall("SELECT id, name, enabled, nodes_json, updated_at FROM guild_workflows WHERE guild_id = ? ORDER BY updated_at DESC", (guild_id,))
+        import json
+        return web.json_response({"workflows": [{**dict(r), "enabled": bool(r["enabled"]), "nodes": json.loads(r["nodes_json"])} for r in rows]})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_workflows_save(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id", "")
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        nodes = payload.get("nodes", [])
+        if not name or not isinstance(nodes, list):
+            return web.json_response({"error": "BadRequest", "message": "name and nodes list are required"}, status=400)
+        import json, secrets
+        from datetime import datetime, timezone
+        wf_id = str(payload.get("id") or secrets.token_hex(6))
+        enabled = 1 if payload.get("enabled", True) else 0
+        now = datetime.now(timezone.utc).isoformat()
+        db = getattr(self.bot, "db", None)
+        if db is not None:
+            await db.execute(
+                "CREATE TABLE IF NOT EXISTS guild_workflows (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, nodes_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
+            )
+            await db.execute(
+                "INSERT INTO guild_workflows (id, guild_id, name, enabled, nodes_json, updated_at) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET name = excluded.name, enabled = excluded.enabled, nodes_json = excluded.nodes_json, updated_at = excluded.updated_at",
+                (wf_id, guild_id, name[:80], enabled, json.dumps(nodes), now),
+            )
+        return web.json_response({"status": "saved", "id": wf_id, "name": name, "enabled": bool(enabled)})
 
     @require_auth
     @require_csrf
@@ -3185,6 +3283,54 @@ class DashboardServer:
         return web.json_response(res)
 
     @require_auth
+    async def handle_guild_workflows_list(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id", "")
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return web.json_response({"workflows": []})
+        await db.execute(
+            "CREATE TABLE IF NOT EXISTS guild_workflows (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, nodes_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
+        rows = await db.fetchall("SELECT id, name, enabled, nodes_json, updated_at FROM guild_workflows WHERE guild_id = ? ORDER BY updated_at DESC", (guild_id,))
+        import json
+        return web.json_response({"workflows": [{**dict(r), "enabled": bool(r["enabled"]), "nodes": json.loads(r["nodes_json"])} for r in rows]})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_workflows_save(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id", "")
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        nodes = payload.get("nodes", [])
+        if not name or not isinstance(nodes, list):
+            return web.json_response({"error": "BadRequest", "message": "name and nodes list are required"}, status=400)
+        import json, secrets
+        from datetime import datetime, timezone
+        wf_id = str(payload.get("id") or secrets.token_hex(6))
+        enabled = 1 if payload.get("enabled", True) else 0
+        now = datetime.now(timezone.utc).isoformat()
+        db = getattr(self.bot, "db", None)
+        if db is not None:
+            await db.execute(
+                "CREATE TABLE IF NOT EXISTS guild_workflows (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, nodes_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
+            )
+            await db.execute(
+                "INSERT INTO guild_workflows (id, guild_id, name, enabled, nodes_json, updated_at) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET name = excluded.name, enabled = excluded.enabled, nodes_json = excluded.nodes_json, updated_at = excluded.updated_at",
+                (wf_id, guild_id, name[:80], enabled, json.dumps(nodes), now),
+            )
+        return web.json_response({"status": "saved", "id": wf_id, "name": name, "enabled": bool(enabled)})
+
+    @require_auth
     @require_csrf
     async def handle_owner_staff_member_status(self, request: web.Request) -> web.Response:
         err = await self._authorize_bot_owner_request(request)
@@ -3587,6 +3733,54 @@ class DashboardServer:
         return web.json_response(res)
 
     @require_auth
+    async def handle_guild_workflows_list(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id", "")
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return web.json_response({"workflows": []})
+        await db.execute(
+            "CREATE TABLE IF NOT EXISTS guild_workflows (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, nodes_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
+        rows = await db.fetchall("SELECT id, name, enabled, nodes_json, updated_at FROM guild_workflows WHERE guild_id = ? ORDER BY updated_at DESC", (guild_id,))
+        import json
+        return web.json_response({"workflows": [{**dict(r), "enabled": bool(r["enabled"]), "nodes": json.loads(r["nodes_json"])} for r in rows]})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_workflows_save(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id", "")
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        nodes = payload.get("nodes", [])
+        if not name or not isinstance(nodes, list):
+            return web.json_response({"error": "BadRequest", "message": "name and nodes list are required"}, status=400)
+        import json, secrets
+        from datetime import datetime, timezone
+        wf_id = str(payload.get("id") or secrets.token_hex(6))
+        enabled = 1 if payload.get("enabled", True) else 0
+        now = datetime.now(timezone.utc).isoformat()
+        db = getattr(self.bot, "db", None)
+        if db is not None:
+            await db.execute(
+                "CREATE TABLE IF NOT EXISTS guild_workflows (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, nodes_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
+            )
+            await db.execute(
+                "INSERT INTO guild_workflows (id, guild_id, name, enabled, nodes_json, updated_at) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET name = excluded.name, enabled = excluded.enabled, nodes_json = excluded.nodes_json, updated_at = excluded.updated_at",
+                (wf_id, guild_id, name[:80], enabled, json.dumps(nodes), now),
+            )
+        return web.json_response({"status": "saved", "id": wf_id, "name": name, "enabled": bool(enabled)})
+
+    @require_auth
     @require_csrf
     async def handle_owner_staff_member_remove(self, request: web.Request) -> web.Response:
         err = await self._authorize_bot_owner_request(request)
@@ -3982,6 +4176,54 @@ class DashboardServer:
         days = payload.get("days")
         res = await self._get_licensing_mgr().create_license(plan_id, str(session.user_id), guild_id=str(guild_id) if guild_id else None, days=int(days) if days else None)
         return web.json_response(res)
+
+    @require_auth
+    async def handle_guild_workflows_list(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id", "")
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return web.json_response({"workflows": []})
+        await db.execute(
+            "CREATE TABLE IF NOT EXISTS guild_workflows (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, nodes_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
+        rows = await db.fetchall("SELECT id, name, enabled, nodes_json, updated_at FROM guild_workflows WHERE guild_id = ? ORDER BY updated_at DESC", (guild_id,))
+        import json
+        return web.json_response({"workflows": [{**dict(r), "enabled": bool(r["enabled"]), "nodes": json.loads(r["nodes_json"])} for r in rows]})
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_workflows_save(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id", "")
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        name = str(payload.get("name", "")).strip()
+        nodes = payload.get("nodes", [])
+        if not name or not isinstance(nodes, list):
+            return web.json_response({"error": "BadRequest", "message": "name and nodes list are required"}, status=400)
+        import json, secrets
+        from datetime import datetime, timezone
+        wf_id = str(payload.get("id") or secrets.token_hex(6))
+        enabled = 1 if payload.get("enabled", True) else 0
+        now = datetime.now(timezone.utc).isoformat()
+        db = getattr(self.bot, "db", None)
+        if db is not None:
+            await db.execute(
+                "CREATE TABLE IF NOT EXISTS guild_workflows (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, nodes_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
+            )
+            await db.execute(
+                "INSERT INTO guild_workflows (id, guild_id, name, enabled, nodes_json, updated_at) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET name = excluded.name, enabled = excluded.enabled, nodes_json = excluded.nodes_json, updated_at = excluded.updated_at",
+                (wf_id, guild_id, name[:80], enabled, json.dumps(nodes), now),
+            )
+        return web.json_response({"status": "saved", "id": wf_id, "name": name, "enabled": bool(enabled)})
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""
