@@ -49,14 +49,34 @@ body {
 
 .text-\[\#172033\],
 .text-\[\#172035\],
-.text-slate-900 {
+.text-\[\#0F172A\],
+.text-slate-950,
+.text-slate-900,
+.text-slate-800,
+.text-slate-700,
+.text-gray-900,
+.text-gray-800,
+.text-gray-700,
+.text-black {
   color: #e0f7ff !important;
 }
 
 .text-\[\#5B6475\],
 .text-\[\#64748B\],
-.text-slate-600 {
+.text-\[\#334155\],
+.text-\[\#475569\],
+.text-slate-600,
+.text-slate-500,
+.text-gray-600,
+.text-gray-500 {
   color: #94a3b8 !important;
+}
+
+input,
+select,
+textarea {
+  color: #e0f7ff !important;
+  background-color: #05070a !important;
 }
 
 .border-slate-200,
