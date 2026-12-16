@@ -1,24 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #05070a;
-  --surface: #0b1116;
-  --electric-lime: #22ff22;
-  --electric-magenta: #d946ef;
-  --electric-ice: #e0f7ff;
-  --electric-blush: #fce7ff;
+  --bg: #05060a;
+  --surface: #0b0d14;
+  --card: #10131c;
+  --purple: #8b5cf6;
+  --bright-purple: #a855f7;
+  --cyan: #22d3ee;
   color-scheme: dark;
-  --bg-main: #05070a;
-  --bg-secondary: #0b1116;
-  --bg-card: #0b1116;
-  --purple: #d946ef;
-  --cyan: #22ff22;
+  --bg-main: #05060a;
+  --bg-secondary: #0b0d14;
+  --bg-card: #10131c;
   --success: #22c55e;
   --warning: #f59e0b;
   --error: #ef4444;
-  --text-main: #e0f7ff;
+  --text-main: #f8fafc;
+  --text-body: #cbd5e1;
   --text-muted: #94a3b8;
-  --border-subtle: rgba(34, 255, 34, 0.24);
+  --border-subtle: rgba(139, 92, 246, 0.24);
 }
 
 .electric-card {
@@ -31,20 +30,20 @@
   box-shadow: 0 0 22px rgba(217, 70, 239, 0.28), 0 0 12px rgba(34, 255, 34, 0.16);
 }
 
-/* Global Electric Dark surface & text overrides */
+/* Global Cyber Void Typography & Contrast Tokens */
 body {
-  background-color: #05070a !important;
-  color: #e0f7ff !important;
+  background-color: #05060a !important;
+  color: #cbd5e1 !important;
 }
 
 .bg-white {
-  background-color: #0b1116 !important;
+  background-color: #10131c !important;
 }
 
 .bg-\[\#F5F7FB\],
 .bg-\[\#F8FAFC\],
 .bg-\[\#F8F9FC\] {
-  background-color: #05070a !important;
+  background-color: #0b0d14 !important;
 }
 
 .text-\[\#172033\],
@@ -58,7 +57,7 @@ body {
 .text-gray-800,
 .text-gray-700,
 .text-black {
-  color: #e0f7ff !important;
+  color: #f8fafc !important;
 }
 
 .text-\[\#5B6475\],
@@ -69,20 +68,26 @@ body {
 .text-slate-500,
 .text-gray-600,
 .text-gray-500 {
-  color: #94a3b8 !important;
+  color: #cbd5e1 !important;
 }
 
 input,
 select,
 textarea {
-  color: #e0f7ff !important;
-  background-color: #05070a !important;
+  color: #f8fafc !important;
+  background-color: #0b0d14 !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1 !important;
 }
 
 .border-slate-200,
 .border-slate-200\/90,
 .border-slate-200\/80 {
-  border-color: rgba(34, 255, 34, 0.22) !important;
+  border-color: rgba(139, 92, 246, 0.24) !important;
 }
 
 html { scroll-behavior: smooth; }
