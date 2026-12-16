@@ -232,6 +232,9 @@ class DashboardServer:
         self.app.router.add_get("/api/owner/guilds", self.handle_owner_guilds)
         self.app.router.add_post("/api/owner/guilds/{guild_id}/leave", self.handle_owner_guild_leave)
         self.app.router.add_get("/api/owner/health", self.handle_owner_health)
+        self.app.router.add_get("/api/owner/runtime", self.handle_owner_runtime)
+        self.app.router.add_post("/api/owner/runtime/reconnect", self.handle_owner_runtime_reconnect)
+        self.app.router.add_post("/api/owner/runtime/maintenance", self.handle_owner_runtime_maintenance)
         self.app.router.add_get("/api/owner/commands", self.handle_owner_commands)
         self.app.router.add_post("/api/owner/backup", self.handle_owner_backup)
         self.app.router.add_post("/api/owner/restart", self.handle_owner_restart)
@@ -1669,8 +1672,13 @@ class DashboardServer:
         disk_usage = 0
         wal_size = 0
         if db_path and os.path.exists(db_path):
-            stat = os.statvfs(db_path)
-            disk_usage = (stat.f_blocks - stat.f_bfree) * stat.f_frsize / (1024 * 1024)
+            if hasattr(os, "statvfs"):
+                stat = os.statvfs(db_path)
+                disk_usage = (stat.f_blocks - stat.f_bfree) * stat.f_frsize / (1024 * 1024)
+            else:
+                import shutil
+                du = shutil.disk_usage(os.path.dirname(os.path.abspath(db_path)))
+                disk_usage = du.used / (1024 * 1024)
             wal_path = f"{db_path}-wal"
             if os.path.exists(wal_path):
                 wal_size = os.path.getsize(wal_path) / (1024 * 1024)
@@ -1763,6 +1771,10 @@ class DashboardServer:
         if err is not None:
             return err
 
+        if getattr(self.bot, "_restart_in_progress", False):
+            return web.json_response({"error": "Conflict", "message": "A restart is already in progress."}, status=409)
+        self.bot._restart_in_progress = True  # type: ignore[attr-defined]
+
         # Schedule restart after response is sent
         async def delayed_close():
             await asyncio.sleep(1)
@@ -1771,6 +1783,74 @@ class DashboardServer:
         asyncio.create_task(delayed_close())
         logger.warning("Bot restart requested by owner")
         return web.json_response({"status": "restarting", "message": "Bot will restart shortly"})
+
+    @require_auth
+    async def handle_owner_runtime(self, request: web.Request) -> web.Response:
+        """Return live bot runtime metrics, cogs, tasks, and recent logs (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+
+        import psutil
+        import os
+
+        process = psutil.Process(os.getpid())
+        cpu_usage = round(process.cpu_percent(interval=0.05), 1)
+        mem_mb = round(process.memory_info().rss / (1024 * 1024), 1)
+        cogs = sorted(list(getattr(self.bot, "cogs", {}).keys()))
+        all_tasks = [t for t in asyncio.all_tasks() if not t.done()]
+        log_buf = list(getattr(self.bot, "_runtime_log_buffer", []))
+        errors_warnings = [x for x in log_buf if x.get("level") in ("ERROR", "WARNING", "CRITICAL")]
+
+        return web.json_response({
+            "gateway_connected": bool(getattr(self.bot, "is_ready", lambda: False)()),
+            "latency_ms": round(float(getattr(self.bot, "latency", 0.0)) * 1000),
+            "uptime_seconds": int(getattr(self.bot, "uptime_seconds", 0)),
+            "cpu_usage": cpu_usage,
+            "memory_mb": mem_mb,
+            "cog_count": len(cogs),
+            "cogs": cogs,
+            "active_task_count": len(all_tasks),
+            "maintenance_mode": bool(getattr(self.bot, "maintenance_mode", False)),
+            "restart_in_progress": bool(getattr(self.bot, "_restart_in_progress", False)),
+            "last_gateway_sync": getattr(self.bot, "_presence_last_synced_at", None),
+            "recent_logs": log_buf[-40:],
+            "recent_errors": errors_warnings[-20:],
+        })
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_runtime_reconnect(self, request: web.Request) -> web.Response:
+        """Safely reconnect the Discord Gateway (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+
+        ws = getattr(self.bot, "ws", None)
+        if ws is None or not hasattr(ws, "close"):
+            return web.json_response({"error": "ServiceUnavailable", "message": "Gateway WebSocket is not connected."}, status=503)
+        try:
+            await ws.close(code=1000)
+            logger.warning("Gateway reconnect triggered by bot owner")
+            return web.json_response({"status": "reconnecting", "message": "Gateway reconnect initiated."})
+        except Exception as exc:
+            return web.json_response({"error": "InternalError", "message": str(exc)}, status=500)
+
+    @require_auth
+    @require_csrf
+    async def handle_owner_runtime_maintenance(self, request: web.Request) -> web.Response:
+        """Toggle bot maintenance mode (bot owner only)."""
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+        enabled = bool(payload.get("enabled", not getattr(self.bot, "maintenance_mode", False)))
+        self.bot.maintenance_mode = enabled  # type: ignore[attr-defined]
+        logger.warning("Maintenance mode %s by bot owner", "ENABLED" if enabled else "DISABLED")
+        return web.json_response({"status": "updated", "maintenance_mode": enabled})
 
     async def handle_security_dashboard_page(self, request: web.Request) -> web.Response:
         """Serve the built-in bot dashboard (owner-only) with secure session/CSRF handling."""

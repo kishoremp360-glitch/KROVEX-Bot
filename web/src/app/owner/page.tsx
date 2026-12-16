@@ -94,6 +94,7 @@ const TABS = [
   { id: "overview", label: "Overview", icon: Activity },
   { id: "guilds", label: "Guilds", icon: Server },
   { id: "presence", label: "Presence", icon: Activity },
+  { id: "runtime", label: "Runtime", icon: Terminal },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "health", label: "System Health", icon: Activity },
   { id: "audit", label: "Audit Log", icon: List },
@@ -107,6 +108,20 @@ export default function OwnerPage() {
   const [status, setStatus] = useState<OwnerStatus | null>(null);
   const [guilds, setGuilds] = useState<GuildInfo[]>([]);
   const [health, setHealth] = useState<SystemHealth | null>(null);
+  const [runtime, setRuntime] = useState<{
+    gateway_connected: boolean;
+    latency_ms: number;
+    uptime_seconds: number;
+    cpu_usage: number;
+    memory_mb: number;
+    cog_count: number;
+    active_task_count: number;
+    maintenance_mode: boolean;
+    restart_in_progress: boolean;
+    last_gateway_sync: string | null;
+    recent_logs: Array<{ level?: string; message?: string; time?: string }>;
+    recent_errors: Array<{ level?: string; message?: string; time?: string }>;
+  } | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [commandStats, setCommandStats] = useState<CommandStats[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -510,6 +525,99 @@ export default function OwnerPage() {
                             <p className="text-xs text-[#5B6475] mt-1">{p.type} • {p.status}</p>
                           </button>
                         ))}
+                      </div>
+                    </div>
+                  </ScrollReveal>
+                </div>
+              )}
+
+              {/* RUNTIME CONTROL CENTER TAB */}
+              {activeTab === "runtime" && (
+                <div className="space-y-6">
+                  <ScrollReveal>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div>
+                          <h2 className="text-lg font-semibold">Live Bot Runtime Control Center</h2>
+                          <p className="text-sm text-[#5B6475]">Real-time Gateway, process, cog, and task telemetry (bot owner only).</p>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const r = await apiFetch<NonNullable<typeof runtime>>("/api/owner/runtime");
+                            if (r.ok && r.data) setRuntime(r.data);
+                            await loadHealth();
+                          }}
+                          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium hover:border-violet-300"
+                        >
+                          <RefreshCw className="w-4 h-4" /> Refresh
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="p-4 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <p className="text-xs text-[#5B6475]">Gateway</p>
+                          <p className={`text-base font-bold mt-1 ${runtime?.gateway_connected ? "text-emerald-600" : "text-rose-600"}`}>
+                            {runtime?.gateway_connected ? "Connected" : "Disconnected"}
+                          </p>
+                          <p className="text-xs text-[#64748B] mt-0.5">{runtime?.latency_ms ?? 0} ms</p>
+                        </div>
+                        <div className="p-4 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <p className="text-xs text-[#5B6475]">CPU &amp; Memory</p>
+                          <p className="text-base font-bold mt-1 text-[#172033]">{runtime?.cpu_usage ?? 0}% • {runtime?.memory_mb ?? 0} MB</p>
+                          <p className="text-xs text-[#64748B] mt-0.5">Uptime: {fmtUptime(runtime?.uptime_seconds ?? 0)}</p>
+                        </div>
+                        <div className="p-4 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <p className="text-xs text-[#5B6475]">Cogs &amp; Tasks</p>
+                          <p className="text-base font-bold mt-1 text-[#172033]">{runtime?.cog_count ?? 0} cogs</p>
+                          <p className="text-xs text-[#64748B] mt-0.5">{runtime?.active_task_count ?? 0} active tasks</p>
+                        </div>
+                        <div className="p-4 rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                          <p className="text-xs text-[#5B6475]">Maintenance Mode</p>
+                          <p className={`text-base font-bold mt-1 ${runtime?.maintenance_mode ? "text-amber-600" : "text-emerald-600"}`}>
+                            {runtime?.maintenance_mode ? "Enabled" : "Disabled"}
+                          </p>
+                          <p className="text-xs text-[#64748B] mt-0.5">{runtime?.restart_in_progress ? "Restarting..." : "Nominal"}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-3 pt-2">
+                        <button
+                          onClick={async () => {
+                            if (!confirm("Reconnect Discord Gateway?")) return;
+                            const r = await apiFetch("/api/owner/runtime/reconnect", { method: "POST" });
+                            if (!r.ok) { setError(r.error || "Reconnect failed."); return; }
+                            setNotice("Gateway reconnect initiated.");
+                            const rt = await apiFetch<NonNullable<typeof runtime>>("/api/owner/runtime");
+                            if (rt.ok && rt.data) setRuntime(rt.data);
+                          }}
+                          className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:border-violet-300 text-sm font-medium"
+                        >
+                          Safe Gateway Reconnect
+                        </button>
+                        <button
+                          onClick={async () => {
+                            const next = !runtime?.maintenance_mode;
+                            const r = await apiFetch("/api/owner/runtime/maintenance", { method: "POST", body: JSON.stringify({ enabled: next }) });
+                            if (!r.ok) { setError(r.error || "Failed to toggle maintenance mode."); return; }
+                            setNotice(next ? "Maintenance mode enabled." : "Maintenance mode disabled.");
+                            const rt = await apiFetch<NonNullable<typeof runtime>>("/api/owner/runtime");
+                            if (rt.ok && rt.data) setRuntime(rt.data);
+                          }}
+                          className="px-4 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 text-sm font-medium"
+                        >
+                          {runtime?.maintenance_mode ? "Disable Maintenance Mode" : "Enable Maintenance Mode"}
+                        </button>
+                        <button
+                          onClick={async () => {
+                            if (!confirm("Restart the bot process? Render will automatically bring it back online.")) return;
+                            const r = await apiFetch("/api/owner/restart", { method: "POST" });
+                            if (!r.ok) { setError(r.error || "Restart request failed."); return; }
+                            setNotice("Controlled restart initiated.");
+                            const rt = await apiFetch<NonNullable<typeof runtime>>("/api/owner/runtime");
+                            if (rt.ok && rt.data) setRuntime(rt.data);
+                          }}
+                          className="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-sm font-medium"
+                        >
+                          Controlled Restart
+                        </button>
                       </div>
                     </div>
                   </ScrollReveal>
