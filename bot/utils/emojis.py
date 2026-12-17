@@ -293,3 +293,45 @@ class KrovexEmoji:
     def all_emojis(cls) -> List[AppEmoji]:
         """Return a list of all registered application emojis."""
         return list(cls._ALL_EMOJIS)
+
+
+def resolve_safe_component_emoji(raw: object, fallback: str | None = "⚡") -> "discord.PartialEmoji | str | None":
+    """Validate and normalize an emoji for Discord SelectOption/Button components.
+
+    Prevents Discord API 50035 Invalid Form Body errors from malformed custom
+    emoji strings, missing IDs, or non-emoji text.
+    """
+    import logging
+    import re
+    import discord
+
+    log = logging.getLogger("death_bot.emojis")
+    if raw is None:
+        return fallback
+    if isinstance(raw, discord.PartialEmoji):
+        if raw.id is not None and raw.id > 0 and raw.name:
+            return raw
+        if raw.name and not re.match(r"^[a-zA-Z0-9_]+$", raw.name):
+            return raw
+        log.warning("Invalid PartialEmoji in component: %r; using fallback %r", raw, fallback)
+        return fallback
+
+    text = str(raw).strip()
+    if not text:
+        return fallback
+
+    # Custom emoji syntax <:name:id> or <a:name:id>
+    m = re.match(r"^<(a?):([a-zA-Z0-9_]+):(\d+)>$", text)
+    if m:
+        animated, name, eid = bool(m.group(1)), m.group(2), int(m.group(3))
+        if eid > 0:
+            return discord.PartialEmoji(name=name, id=eid, animated=animated)
+        log.warning("Zero/invalid custom emoji ID in %r; using fallback %r", text, fallback)
+        return fallback
+
+    # Plain ASCII word/alphanumeric text is NOT a valid Discord Unicode emoji
+    if re.match(r"^[a-zA-Z0-9_:\-\s]+$", text):
+        log.warning("Invalid ASCII emoji name %r in component; using fallback %r", text, fallback)
+        return fallback
+
+    return text
