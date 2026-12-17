@@ -117,6 +117,28 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
             mention_count = max(len(message.raw_mentions), len(re.findall(r"<@!?\d+>", message.content or "")))
             if mention_count >= int(rules["anti_mentions"]["threshold"]):
                 triggered_rule, triggered_action = "anti_mentions", rules["anti_mentions"]["action"]
+        if not triggered_rule and rules["bad_words"]["enabled"]:
+            bad_list = ("fuck", "shit", "bitch", "asshole", "slur")
+            if any(w in content_l for w in bad_list):
+                triggered_rule, triggered_action = "bad_words", rules["bad_words"]["action"]
+        if not triggered_rule and rules["anti_caps"]["enabled"]:
+            letters = [c for c in (message.content or "") if c.isalpha()]
+            if len(letters) >= 6:
+                pct = (sum(1 for c in letters if c.isupper()) / len(letters)) * 100
+                if pct >= int(rules["anti_caps"]["threshold"]):
+                    triggered_rule, triggered_action = "anti_caps", rules["anti_caps"]["action"]
+        if not triggered_rule and rules["anti_spam"]["enabled"]:
+            import time
+            now_ts = time.monotonic()
+            key = (message.guild.id, message.author.id)
+            buf = getattr(self, "_spam_buf", {})
+            if not hasattr(self, "_spam_buf"):
+                self._spam_buf = buf
+            times = [t for t in buf.get(key, []) if now_ts - t <= 5.0]
+            times.append(now_ts)
+            buf[key] = times
+            if len(times) >= int(rules["anti_spam"]["threshold"]):
+                triggered_rule, triggered_action = "anti_spam", rules["anti_spam"]["action"]
 
         if not triggered_rule:
             return
