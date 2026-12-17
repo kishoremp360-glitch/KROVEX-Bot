@@ -92,6 +92,48 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
         desc = "\n".join(f"• **{h['rule']}** -> `{h['action']}`" for h in hits)
         await ctx.send(embed=discord.Embed(title="🧪 AutoMod Dry-Run", description=desc, color=discord.Color.gold()))
 
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message) -> None:
+        if message.author.bot or not message.guild:
+            return
+        cfg = self.service.get_config(str(message.guild.id))
+        if str(message.channel.id) in cfg["whitelist_channels"]:
+            return
+        if isinstance(message.author, discord.Member):
+            if any(str(r.id) in cfg["whitelist_roles"] for r in message.author.roles):
+                return
+
+        rules = cfg["rules"]
+        triggered_action = None
+        triggered_rule = None
+        content_l = (message.content or "").lower()
+
+        if rules["anti_invites"]["enabled"] and ("discord.gg/" in content_l or "discord.com/invite/" in content_l):
+            triggered_rule, triggered_action = "anti_invites", rules["anti_invites"]["action"]
+        elif rules["anti_links"]["enabled"] and ("http://" in content_l or "https://" in content_l):
+            triggered_rule, triggered_action = "anti_links", rules["anti_links"]["action"]
+        elif rules["anti_mentions"]["enabled"] and len(message.raw_mentions) >= int(rules["anti_mentions"]["threshold"]):
+            triggered_rule, triggered_action = "anti_mentions", rules["anti_mentions"]["action"]
+
+        if not triggered_rule:
+            return
+
+        try:
+            await message.delete()
+        except Exception:
+            pass
+
+        if triggered_action == "timeout" and isinstance(message.author, discord.Member):
+            from datetime import timedelta
+            try:
+                await message.author.timeout(timedelta(minutes=5), reason=f"KROVEX AutoMod: {triggered_rule}")
+            except Exception:
+                pass
+        await message.channel.send(
+            f"🛡️ {message.author.mention} triggered **{triggered_rule}** (`{triggered_action}`).",
+            delete_after=6,
+        )
+
 
 async def setup(bot: "DeathBot") -> None:
     await bot.add_cog(AutoModV2Cog(bot))
