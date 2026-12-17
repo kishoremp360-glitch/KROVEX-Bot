@@ -267,6 +267,8 @@ class DashboardServer:
         self.app.router.add_post("/api/guilds/{guild_id}/trust/review", self.handle_guild_trust_review)
         self.app.router.add_get("/api/kb/articles", self.handle_kb_articles_list)
         self.app.router.add_post("/api/owner/kb/articles", self.handle_owner_kb_articles_create)
+        self.app.router.add_get("/api/owner/performance/overview", self.handle_owner_performance_overview)
+        self.app.router.add_get("/api/owner/performance/recommendations", self.handle_owner_performance_recommendations)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2361,6 +2363,40 @@ class DashboardServer:
         if data.get("publish", True):
             art = kb.publish_article(art["article_id"], search_svc=self._get_global_search())
         return web.json_response(art)
+
+    def _get_perf_monitor(self):
+        from bot.services.performance_monitor import PerformanceMonitorService
+        svc = getattr(self.bot, "_performance_monitor_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            perf_db = Path(db_path).parent / "performance_monitor.sqlite"
+            svc = PerformanceMonitorService(db_path=perf_db)
+            self.bot._performance_monitor_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    async def handle_owner_performance_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        lat = getattr(self.bot, "latency", None)
+        lat_ms = round(float(lat) * 1000, 2) if isinstance(lat, (int, float)) else None
+        svc = self._get_perf_monitor()
+        return web.json_response({
+            "system": svc.get_system_overview(gateway_latency_ms=lat_ms),
+            "commands": svc.get_operation_stats("command"),
+            "database": svc.get_operation_stats("database"),
+            "ai": svc.get_operation_stats("ai"),
+            "music": svc.get_operation_stats("music"),
+        })
+
+    @require_auth
+    async def handle_owner_performance_recommendations(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        return web.json_response({"recommendations": self._get_perf_monitor().get_recommendations()})
 
     @require_auth
     @require_csrf
