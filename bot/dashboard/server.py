@@ -272,6 +272,8 @@ class DashboardServer:
         self.app.router.add_post("/api/guilds/{guild_id}/voice/channel", self.handle_guild_voice_channel_control)
         self.app.router.add_post("/api/guilds/{guild_id}/voice/staff", self.handle_guild_voice_staff_assign)
         self.app.router.add_get("/api/owner/arcade/overview", self.handle_owner_arcade_overview)
+        self.app.router.add_get("/api/guilds/{guild_id}/automod", self.handle_guild_automod_v2_get)
+        self.app.router.add_post("/api/guilds/{guild_id}/automod", self.handle_guild_automod_v2_post)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2469,6 +2471,36 @@ class DashboardServer:
         db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
         svc = ActionEngineService(Path(db_path).parent / "action_engine.sqlite")
         return web.json_response(svc.get_overview())
+
+    def _get_automod_v2(self):
+        from bot.services.automod_v2 import AutoModV2Service
+        db_manager = getattr(self.bot, "db_manager", None)
+        db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+        return AutoModV2Service(Path(db_path).parent / "automod_v2.sqlite")
+
+    @require_auth
+    async def handle_guild_automod_v2_get(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info["guild_id"]
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        return web.json_response(self._get_automod_v2().get_config(guild_id))
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_automod_v2_post(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info["guild_id"]
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        data = await request.json()
+        svc = self._get_automod_v2()
+        rule = str(data.get("rule", "")).strip()
+        if "enabled" in data:
+            svc.toggle_rule(guild_id, rule, bool(data["enabled"]))
+        if "threshold" in data and "action" in data:
+            svc.configure_rule(guild_id, rule, int(data["threshold"]), str(data["action"]))
+        return web.json_response(svc.get_config(guild_id))
 
     @require_auth
     @require_csrf
