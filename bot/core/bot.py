@@ -492,6 +492,8 @@ class DeathBot(commands.AutoShardedBot):
             # Compute module dot path relative to project root
             relative_parts = py_file.relative_to(cogs_dir.parent).with_suffix("").parts
             module_name = f"bot.{'.'.join(relative_parts)}"
+            if not module_name.startswith("bot.cogs.social."):
+                continue
 
             try:
                 await self.load_extension(module_name)
