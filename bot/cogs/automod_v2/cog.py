@@ -112,8 +112,11 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
             triggered_rule, triggered_action = "anti_invites", rules["anti_invites"]["action"]
         elif rules["anti_links"]["enabled"] and ("http://" in content_l or "https://" in content_l):
             triggered_rule, triggered_action = "anti_links", rules["anti_links"]["action"]
-        elif rules["anti_mentions"]["enabled"] and len(message.raw_mentions) >= int(rules["anti_mentions"]["threshold"]):
-            triggered_rule, triggered_action = "anti_mentions", rules["anti_mentions"]["action"]
+        elif rules["anti_mentions"]["enabled"]:
+            import re
+            mention_count = max(len(message.raw_mentions), len(re.findall(r"<@!?\d+>", message.content or "")))
+            if mention_count >= int(rules["anti_mentions"]["threshold"]):
+                triggered_rule, triggered_action = "anti_mentions", rules["anti_mentions"]["action"]
 
         if not triggered_rule:
             return
