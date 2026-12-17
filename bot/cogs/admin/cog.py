@@ -699,7 +699,10 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
             ("Manage Webhooks", perms.manage_webhooks),
             ("View Audit Log", perms.view_audit_log),
         ]
-        lines = [f"{'🟢' if val else '🔴'} **{name}**" for name, val in key_perms]
+        from bot.utils.emojis import KrovexEmoji
+        yes_emoji = str(KrovexEmoji.KITTY_YES)
+        no_emoji = str(KrovexEmoji.ANIMATED_CROSS)
+        lines = [f"{yes_emoji if val else no_emoji} **{name}**" for name, val in key_perms]
 
         target_name = target.mention if hasattr(target, "mention") else str(target)
         embed = EmbedBuilder.base(
