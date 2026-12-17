@@ -67,7 +67,6 @@ class ArcadeActionsCog(commands.Cog, name="arcade_actions"):
                 return _cmd_callback
 
             cmd = commands.hybrid_command(name=action_name, description=meta["desc"])(_make_cb(action_name, meta))
-            cmd.cog = self
             self.__cog_commands__ = (*self.__cog_commands__, cmd)
 
 
