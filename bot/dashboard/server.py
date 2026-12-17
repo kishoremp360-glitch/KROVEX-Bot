@@ -269,6 +269,8 @@ class DashboardServer:
         self.app.router.add_post("/api/owner/kb/articles", self.handle_owner_kb_articles_create)
         self.app.router.add_get("/api/owner/performance/overview", self.handle_owner_performance_overview)
         self.app.router.add_get("/api/owner/performance/recommendations", self.handle_owner_performance_recommendations)
+        self.app.router.add_post("/api/guilds/{guild_id}/voice/channel", self.handle_guild_voice_channel_control)
+        self.app.router.add_post("/api/guilds/{guild_id}/voice/staff", self.handle_guild_voice_staff_assign)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2397,6 +2399,64 @@ class DashboardServer:
         if err is not None:
             return err
         return web.json_response({"recommendations": self._get_perf_monitor().get_recommendations()})
+
+    def _get_voice_control_center(self):
+        from bot.services.voice_control_center import VoiceControlCenterService
+        svc = getattr(self.bot, "_voice_control_center_service", None)
+        if svc is None:
+            db_manager = getattr(self.bot, "db_manager", None)
+            db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+            vc_db = Path(db_path).parent / "voice_control_center.sqlite"
+            svc = VoiceControlCenterService(db_path=vc_db)
+            self.bot._voice_control_center_service = svc  # type: ignore[attr-defined]
+        return svc
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_voice_channel_control(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info["guild_id"]
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        data = await request.json()
+        is_owner = (await self._authorize_bot_owner_request(request)) is None
+        try:
+            res = self._get_voice_control_center().update_channel_control(
+                guild_id=guild_id,
+                channel_id=str(data["channel_id"]),
+                actor_id=int(request["session"]["user_id"]),
+                is_owner=is_owner,
+                locked=data.get("locked"),
+                ghost=data.get("ghost"),
+                hidden=data.get("hidden"),
+                user_limit=data.get("user_limit"),
+                bitrate=data.get("bitrate"),
+                chat_enabled=data.get("chat_enabled"),
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "VoiceControlError", "message": str(exc)}, status=403)
+
+    @require_auth
+    @require_csrf
+    async def handle_guild_voice_staff_assign(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info["guild_id"]
+        err = await self._authorize_guild_request(request, guild_id)
+        if err is not None:
+            return err
+        data = await request.json()
+        is_owner = (await self._authorize_bot_owner_request(request)) is None
+        try:
+            res = self._get_voice_control_center().assign_staff_groups(
+                guild_id=guild_id,
+                target_id=int(data["target_id"]),
+                groups=list(data.get("groups", [])),
+                actor_id=int(request["session"]["user_id"]),
+                is_owner=is_owner,
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": "VoiceAuthorizationError", "message": str(exc)}, status=403)
 
     @require_auth
     @require_csrf
