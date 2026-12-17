@@ -44,7 +44,7 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
     async def automod_toggle(
         self,
         ctx: commands.Context,
-        rule: Literal["anti_spam", "anti_links", "anti_invites", "anti_mentions", "bad_words", "anti_caps"],
+        rule: Literal["all", "anti_spam", "anti_links", "anti_invites", "anti_mentions", "bad_words", "anti_caps"],
         state: Literal["on", "off"],
     ) -> None:
         if not ctx.guild:
@@ -57,7 +57,7 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
     async def automod_config(
         self,
         ctx: commands.Context,
-        rule: Literal["anti_spam", "anti_links", "anti_invites", "anti_mentions", "bad_words", "anti_caps"],
+        rule: Literal["all", "anti_spam", "anti_links", "anti_invites", "anti_mentions", "bad_words", "anti_caps"],
         threshold: int,
         action: Literal["delete", "warn", "timeout"],
     ) -> None:

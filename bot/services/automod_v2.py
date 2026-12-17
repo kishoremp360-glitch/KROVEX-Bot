@@ -82,23 +82,27 @@ class AutoModV2Service:
             )
 
     def toggle_rule(self, guild_id: str, rule: str, enabled: bool) -> dict[str, Any]:
-        if rule not in DEFAULT_RULES:
+        if rule != "all" and rule not in DEFAULT_RULES:
             raise ValueError(f"Unknown rule: {rule}")
         cfg = self.get_config(guild_id)
-        cfg["rules"][rule]["enabled"] = bool(enabled)
+        targets = list(DEFAULT_RULES.keys()) if rule == "all" else [rule]
+        for r in targets:
+            cfg["rules"][r]["enabled"] = bool(enabled)
         self._save_config(guild_id, cfg)
-        return cfg["rules"][rule]
+        return {"enabled": bool(enabled)} if rule == "all" else cfg["rules"][rule]
 
     def configure_rule(self, guild_id: str, rule: str, threshold: int, action: str) -> dict[str, Any]:
-        if rule not in DEFAULT_RULES:
+        if rule != "all" and rule not in DEFAULT_RULES:
             raise ValueError(f"Unknown rule: {rule}")
         if action not in VALID_ACTIONS:
             raise ValueError(f"Invalid action: {action}")
         cfg = self.get_config(guild_id)
-        cfg["rules"][rule]["threshold"] = max(1, int(threshold))
-        cfg["rules"][rule]["action"] = action
+        targets = list(DEFAULT_RULES.keys()) if rule == "all" else [rule]
+        for r in targets:
+            cfg["rules"][r]["threshold"] = max(1, int(threshold))
+            cfg["rules"][r]["action"] = action
         self._save_config(guild_id, cfg)
-        return cfg["rules"][rule]
+        return {"threshold": max(1, int(threshold)), "action": action} if rule == "all" else cfg["rules"][rule]
 
     def update_whitelist(self, guild_id: str, kind: str, target_id: str, add: bool) -> list[str]:
         cfg = self.get_config(guild_id)
