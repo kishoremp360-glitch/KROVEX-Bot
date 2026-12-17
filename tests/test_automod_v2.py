@@ -23,3 +23,22 @@ def test_automod_v2_toggle_config_whitelist_and_dry_run(tmp_path: Path) -> None:
     hits = svc.dry_run_test("g1", "Join https://discord.gg/abc")
     assert any(h["rule"] == "anti_invites" for h in hits)
     assert any(h["rule"] == "anti_links" for h in hits)
+
+
+def test_automod_v2_kick_ban_incidents_and_reset(tmp_path: Path) -> None:
+    svc = AutoModV2Service(tmp_path / "automod_v2.sqlite")
+    svc.configure_rule("g1", "anti_spam", threshold=3, action="kick")
+    assert svc.get_config("g1")["rules"]["anti_spam"]["action"] == "kick"
+    svc.configure_rule("g1", "bad_words", threshold=1, action="ban")
+    assert svc.get_config("g1")["rules"]["bad_words"]["action"] == "ban"
+
+    svc.set_guild_enabled("g1", False)
+    assert svc.get_config("g1")["enabled"] is False
+
+    svc.record_incident("g1", 200, "anti_spam", "kick", "executed")
+    incs = svc.list_incidents("g1")
+    assert len(incs) == 1
+    assert incs[0]["action"] == "kick"
+
+    svc.reset_config("g1")
+    assert svc.get_config("g1")["enabled"] is True

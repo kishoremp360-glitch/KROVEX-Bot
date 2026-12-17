@@ -59,7 +59,7 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
         ctx: commands.Context,
         rule: Literal["all", "anti_spam", "anti_links", "anti_invites", "anti_mentions", "bad_words", "anti_caps"],
         threshold: int,
-        action: Literal["delete", "warn", "timeout"],
+        action: Literal["delete", "warn", "timeout", "kick", "ban", "quarantine"],
     ) -> None:
         if not ctx.guild:
             return
@@ -92,14 +92,43 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
         desc = "\n".join(f"• **{h['rule']}** -> `{h['action']}`" for h in hits)
         await ctx.send(embed=discord.Embed(title="🧪 AutoMod Dry-Run", description=desc, color=discord.Color.gold()))
 
+    @automod_group.command(name="enable", description="Enable AutoMod for this server.")
+    @commands.has_permissions(manage_guild=True)
+    async def automod_enable(self, ctx: commands.Context) -> None:
+        if not ctx.guild:
+            return
+        self.service.set_guild_enabled(str(ctx.guild.id), True)
+        await ctx.send("✅ **AutoMod** is now **ENABLED** for this server.")
+
+    @automod_group.command(name="disable", description="Disable AutoMod for this server.")
+    @commands.has_permissions(manage_guild=True)
+    async def automod_disable(self, ctx: commands.Context) -> None:
+        if not ctx.guild:
+            return
+        self.service.set_guild_enabled(str(ctx.guild.id), False)
+        await ctx.send("🛑 **AutoMod** is now **DISABLED** (settings preserved).")
+
+    @automod_group.command(name="logs", description="View recent AutoMod enforcement incidents.")
+    @commands.has_permissions(manage_guild=True)
+    async def automod_logs(self, ctx: commands.Context) -> None:
+        if not ctx.guild:
+            return
+        incidents = self.service.list_incidents(str(ctx.guild.id), limit=10)
+        desc = "\n".join(f"• <@{i['user_id']}> `{i['rule']}` -> `{i['action']}` (**{i['outcome']}**)" for i in incidents) or "No AutoMod incidents recorded."
+        await ctx.send(embed=discord.Embed(title="📜 AutoMod Incident Logs", description=desc, color=discord.Color.purple()))
+
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
         if message.author.bot or not message.guild:
             return
         cfg = self.service.get_config(str(message.guild.id))
+        if not cfg.get("enabled", True):
+            return
         if str(message.channel.id) in cfg["whitelist_channels"]:
             return
         if isinstance(message.author, discord.Member):
+            if message.author.id == message.guild.owner_id or message.author.guild_permissions.administrator:
+                return
             if any(str(r.id) in cfg["whitelist_roles"] for r in message.author.roles):
                 return
 
@@ -148,14 +177,26 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
         except Exception:
             pass
 
-        if triggered_action == "timeout" and isinstance(message.author, discord.Member):
-            from datetime import timedelta
-            try:
-                await message.author.timeout(timedelta(minutes=5), reason=f"KROVEX AutoMod: {triggered_rule}")
-            except Exception:
-                pass
+        outcome = "executed"
+        err_msg = ""
+        if triggered_action in {"timeout", "kick", "ban"} and isinstance(message.author, discord.Member):
+            if message.guild.me and message.guild.me.top_role <= message.author.top_role:
+                outcome, err_msg = "failed", "Role hierarchy: bot role is not above target."
+            else:
+                try:
+                    if triggered_action == "timeout":
+                        from datetime import timedelta
+                        await message.author.timeout(timedelta(minutes=5), reason=f"KROVEX AutoMod: {triggered_rule}")
+                    elif triggered_action == "kick":
+                        await message.author.kick(reason=f"KROVEX AutoMod: {triggered_rule}")
+                    elif triggered_action == "ban":
+                        await message.author.ban(reason=f"KROVEX AutoMod: {triggered_rule}", delete_message_seconds=0)
+                except Exception as exc:
+                    outcome, err_msg = "failed", str(exc)
+
+        self.service.record_incident(str(message.guild.id), message.author.id, triggered_rule, triggered_action, outcome, err_msg)
         await message.channel.send(
-            f"🛡️ {message.author.mention} triggered **{triggered_rule}** (`{triggered_action}`).",
+            f"🛡️ {message.author.mention} triggered **{triggered_rule}** (`{triggered_action}`: **{outcome}**).",
             delete_after=6,
         )
 

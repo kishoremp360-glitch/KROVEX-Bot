@@ -16,7 +16,7 @@ DEFAULT_RULES: dict[str, dict[str, Any]] = {
     "bad_words": {"enabled": False, "threshold": 1, "action": "delete"},
     "anti_caps": {"enabled": False, "threshold": 70, "action": "delete"},
 }
-VALID_ACTIONS = {"delete", "warn", "timeout"}
+VALID_ACTIONS = {"delete", "warn", "timeout", "kick", "ban", "quarantine"}
 
 
 class AutoModV2Service:
@@ -39,11 +39,23 @@ class AutoModV2Service:
                 PRAGMA journal_mode=WAL;
                 CREATE TABLE IF NOT EXISTS automod_v2_config (
                     guild_id TEXT PRIMARY KEY,
+                    enabled INTEGER NOT NULL DEFAULT 1,
                     rules_json TEXT NOT NULL,
                     whitelist_roles_json TEXT NOT NULL DEFAULT '[]',
                     whitelist_channels_json TEXT NOT NULL DEFAULT '[]',
                     updated_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS automod_v2_incidents (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    rule TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    outcome TEXT NOT NULL,
+                    error TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_automod_inc_guild ON automod_v2_incidents(guild_id, id DESC);
                 """
             )
 
@@ -53,12 +65,14 @@ class AutoModV2Service:
         if not row:
             return {
                 "guild_id": str(guild_id),
+                "enabled": True,
                 "rules": {k: dict(v) for k, v in DEFAULT_RULES.items()},
                 "whitelist_roles": [],
                 "whitelist_channels": [],
             }
         return {
             "guild_id": str(guild_id),
+            "enabled": bool(row["enabled"]) if "enabled" in row.keys() else True,
             "rules": json.loads(row["rules_json"]),
             "whitelist_roles": json.loads(row["whitelist_roles_json"]),
             "whitelist_channels": json.loads(row["whitelist_channels_json"]),
@@ -69,11 +83,12 @@ class AutoModV2Service:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO automod_v2_config
-                (guild_id, rules_json, whitelist_roles_json, whitelist_channels_json, updated_at)
-                VALUES (?, ?, ?, ?, ?)
+                (guild_id, enabled, rules_json, whitelist_roles_json, whitelist_channels_json, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
                     str(guild_id),
+                    1 if cfg.get("enabled", True) else 0,
                     json.dumps(cfg["rules"]),
                     json.dumps(cfg["whitelist_roles"]),
                     json.dumps(cfg["whitelist_channels"]),
@@ -127,3 +142,30 @@ class AutoModV2Service:
         if rules["anti_mentions"]["enabled"] and message.count("<@") >= rules["anti_mentions"]["threshold"]:
             triggered.append({"rule": "anti_mentions", "action": rules["anti_mentions"]["action"]})
         return triggered
+
+
+    def set_guild_enabled(self, guild_id: str, enabled: bool) -> bool:
+        cfg = self.get_config(guild_id)
+        cfg["enabled"] = bool(enabled)
+        self._save_config(guild_id, cfg)
+        return cfg["enabled"]
+
+    def reset_config(self, guild_id: str) -> dict[str, Any]:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM automod_v2_config WHERE guild_id = ?", (str(guild_id),))
+        return self.get_config(guild_id)
+
+    def record_incident(self, guild_id: str, user_id: int | str, rule: str, action: str, outcome: str, error: str = "") -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO automod_v2_incidents (guild_id, user_id, rule, action, outcome, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (str(guild_id), str(user_id), rule, action, outcome, error[:300], datetime.now(timezone.utc).isoformat()),
+            )
+
+    def list_incidents(self, guild_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM automod_v2_incidents WHERE guild_id = ? ORDER BY id DESC LIMIT ?",
+                (str(guild_id), limit),
+            ).fetchall()
+        return [dict(r) for r in rows]
