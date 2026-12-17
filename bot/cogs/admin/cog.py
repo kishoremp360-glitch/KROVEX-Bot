@@ -146,16 +146,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
         except Exception as e:
             await ctx.send_error("Operation Failed", str(e))
 
-    @commands.command(name="channeltopic", aliases=["settopic"], help="Set text channel topic.")
-    @commands.has_permissions(manage_channels=True)
-    async def channeltopic_prefix(self, ctx: commands.Context, channel: discord.TextChannel, *, topic: str) -> None:
-        await self._execute_channeltopic(UnifiedContext.from_prefix(ctx), channel, topic)
 
-    @app_commands.command(name="channeltopic", description="Set topic for a text channel.")
-    @app_commands.describe(channel="Text channel", topic="New topic text")
-    @app_commands.default_permissions(manage_channels=True)
-    async def channeltopic_slash(self, interaction: discord.Interaction, channel: discord.TextChannel, topic: str) -> None:
-        await self._execute_channeltopic(UnifiedContext.from_interaction(interaction), channel, topic)
 
     # ── 6. categorycreate ───────────────────────────────────────────────────
 
@@ -217,16 +208,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
         except Exception as e:
             await ctx.send_error("Operation Failed", str(e))
 
-    @commands.command(name="rolecreate", aliases=["createrole"], help="Create a new guild role.")
-    @commands.has_permissions(manage_roles=True)
-    async def rolecreate_prefix(self, ctx: commands.Context, name: str, color_hex: Optional[str] = None) -> None:
-        await self._execute_rolecreate(UnifiedContext.from_prefix(ctx), name, color_hex)
 
-    @app_commands.command(name="rolecreate", description="Create a new guild role.")
-    @app_commands.describe(name="Role name", color_hex="Hex color (e.g. #9D4EDD)")
-    @app_commands.default_permissions(manage_roles=True)
-    async def rolecreate_slash(self, interaction: discord.Interaction, name: str, color_hex: Optional[str] = None) -> None:
-        await self._execute_rolecreate(UnifiedContext.from_interaction(interaction), name, color_hex)
 
     # ── 10. roledelete ──────────────────────────────────────────────────────
 
@@ -245,16 +227,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
         except Exception as e:
             await ctx.send_error("Operation Failed", str(e))
 
-    @commands.command(name="roledelete", aliases=["delrole"], help="Delete a guild role.")
-    @commands.has_permissions(manage_roles=True)
-    async def roledelete_prefix(self, ctx: commands.Context, role: discord.Role) -> None:
-        await self._execute_roledelete(UnifiedContext.from_prefix(ctx), role)
 
-    @app_commands.command(name="roledelete", description="Delete an existing role.")
-    @app_commands.describe(role="Role to delete")
-    @app_commands.default_permissions(manage_roles=True)
-    async def roledelete_slash(self, interaction: discord.Interaction, role: discord.Role) -> None:
-        await self._execute_roledelete(UnifiedContext.from_interaction(interaction), role)
 
     # ── 11. rolecolor ───────────────────────────────────────────────────────
 
@@ -274,16 +247,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
         except Exception as e:
             await ctx.send_error("Operation Failed", str(e))
 
-    @commands.command(name="rolecolor", help="Change role hex color.")
-    @commands.has_permissions(manage_roles=True)
-    async def rolecolor_prefix(self, ctx: commands.Context, role: discord.Role, hex_color: str) -> None:
-        await self._execute_rolecolor(UnifiedContext.from_prefix(ctx), role, hex_color)
 
-    @app_commands.command(name="rolecolor", description="Change role hex color.")
-    @app_commands.describe(role="Role to modify", hex_color="Hex code (e.g. #9D4EDD)")
-    @app_commands.default_permissions(manage_roles=True)
-    async def rolecolor_slash(self, interaction: discord.Interaction, role: discord.Role, hex_color: str) -> None:
-        await self._execute_rolecolor(UnifiedContext.from_interaction(interaction), role, hex_color)
 
     # ── 12. rolename ────────────────────────────────────────────────────────
 
