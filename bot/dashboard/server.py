@@ -271,6 +271,7 @@ class DashboardServer:
         self.app.router.add_get("/api/owner/performance/recommendations", self.handle_owner_performance_recommendations)
         self.app.router.add_post("/api/guilds/{guild_id}/voice/channel", self.handle_guild_voice_channel_control)
         self.app.router.add_post("/api/guilds/{guild_id}/voice/staff", self.handle_guild_voice_staff_assign)
+        self.app.router.add_get("/api/owner/arcade/overview", self.handle_owner_arcade_overview)
         self.app.router.add_get("/api/owner/music", self.handle_owner_music)
         self.app.router.add_get("/api/owner/soul", self.handle_owner_soul)
         self.app.router.add_post("/api/owner/soul", self.handle_owner_soul_update)
@@ -2457,6 +2458,17 @@ class DashboardServer:
             return web.json_response(res)
         except Exception as exc:
             return web.json_response({"error": "VoiceAuthorizationError", "message": str(exc)}, status=403)
+
+    @require_auth
+    async def handle_owner_arcade_overview(self, request: web.Request) -> web.Response:
+        err = await self._authorize_bot_owner_request(request)
+        if err is not None:
+            return err
+        from bot.services.action_engine import ActionEngineService
+        db_manager = getattr(self.bot, "db_manager", None)
+        db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
+        svc = ActionEngineService(Path(db_path).parent / "action_engine.sqlite")
+        return web.json_response(svc.get_overview())
 
     @require_auth
     @require_csrf
