@@ -99,16 +99,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
         except Exception as e:
             await ctx.send_error("Operation Failed", str(e))
 
-    @commands.command(name="channelcreate", aliases=["chcreate", "createchannel"], help="Create a text, voice, or stage channel.")
-    @commands.has_permissions(manage_channels=True)
-    async def channelcreate_prefix(self, ctx: commands.Context, name: str, channel_type: str = "text") -> None:
-        await self._execute_channelcreate(UnifiedContext.from_prefix(ctx), name, channel_type)
 
-    @app_commands.command(name="channelcreate", description="Create a new guild channel.")
-    @app_commands.describe(name="Name for the new channel", channel_type="Channel type (text, voice, stage)")
-    @app_commands.default_permissions(manage_channels=True)
-    async def channelcreate_slash(self, interaction: discord.Interaction, name: str, channel_type: str = "text") -> None:
-        await self._execute_channelcreate(UnifiedContext.from_interaction(interaction), name, channel_type)
 
     # ── 3. channeldelete ────────────────────────────────────────────────────
 
@@ -124,16 +115,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
         except Exception as e:
             await ctx.send_error("Operation Failed", str(e))
 
-    @commands.command(name="channeldelete", aliases=["chdelete", "delchannel"], help="Delete a channel.")
-    @commands.has_permissions(manage_channels=True)
-    async def channeldelete_prefix(self, ctx: commands.Context, channel: discord.abc.GuildChannel, *, reason: str = "No reason provided") -> None:
-        await self._execute_channeldelete(UnifiedContext.from_prefix(ctx), channel, reason)
 
-    @app_commands.command(name="channeldelete", description="Delete an existing channel.")
-    @app_commands.describe(channel="Channel to delete", reason="Reason for deletion")
-    @app_commands.default_permissions(manage_channels=True)
-    async def channeldelete_slash(self, interaction: discord.Interaction, channel: discord.abc.GuildChannel, reason: str = "No reason provided") -> None:
-        await self._execute_channeldelete(UnifiedContext.from_interaction(interaction), channel, reason)
 
     # ── 4. channelrename ────────────────────────────────────────────────────
 
@@ -149,16 +131,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
         except Exception as e:
             await ctx.send_error("Operation Failed", str(e))
 
-    @commands.command(name="channelrename", aliases=["chrename"], help="Rename a channel.")
-    @commands.has_permissions(manage_channels=True)
-    async def channelrename_prefix(self, ctx: commands.Context, channel: discord.abc.GuildChannel, new_name: str) -> None:
-        await self._execute_channelrename(UnifiedContext.from_prefix(ctx), channel, new_name)
 
-    @app_commands.command(name="channelrename", description="Rename an existing channel.")
-    @app_commands.describe(channel="Channel to rename", new_name="New channel name")
-    @app_commands.default_permissions(manage_channels=True)
-    async def channelrename_slash(self, interaction: discord.Interaction, channel: discord.abc.GuildChannel, new_name: str) -> None:
-        await self._execute_channelrename(UnifiedContext.from_interaction(interaction), channel, new_name)
 
     # ── 5. channeltopic ─────────────────────────────────────────────────────
 
@@ -197,16 +170,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
         except Exception as e:
             await ctx.send_error("Operation Failed", str(e))
 
-    @commands.command(name="categorycreate", aliases=["catcreate"], help="Create a channel category.")
-    @commands.has_permissions(manage_channels=True)
-    async def categorycreate_prefix(self, ctx: commands.Context, *, name: str) -> None:
-        await self._execute_categorycreate(UnifiedContext.from_prefix(ctx), name)
 
-    @app_commands.command(name="categorycreate", description="Create a new channel category.")
-    @app_commands.describe(name="Category name")
-    @app_commands.default_permissions(manage_channels=True)
-    async def categorycreate_slash(self, interaction: discord.Interaction, name: str) -> None:
-        await self._execute_categorycreate(UnifiedContext.from_interaction(interaction), name)
 
     # ── 7. categorydelete ───────────────────────────────────────────────────
 
@@ -222,16 +186,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
         except Exception as e:
             await ctx.send_error("Operation Failed", str(e))
 
-    @commands.command(name="categorydelete", aliases=["catdelete"], help="Delete a channel category.")
-    @commands.has_permissions(manage_channels=True)
-    async def categorydelete_prefix(self, ctx: commands.Context, category: discord.CategoryChannel) -> None:
-        await self._execute_categorydelete(UnifiedContext.from_prefix(ctx), category)
 
-    @app_commands.command(name="categorydelete", description="Delete a channel category.")
-    @app_commands.describe(category="Category to delete")
-    @app_commands.default_permissions(manage_channels=True)
-    async def categorydelete_slash(self, interaction: discord.Interaction, category: discord.CategoryChannel) -> None:
-        await self._execute_categorydelete(UnifiedContext.from_interaction(interaction), category)
 
     # ── 8. channelmove ──────────────────────────────────────────────────────
 
@@ -246,16 +201,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
         except Exception as e:
             await ctx.send_error("Operation Failed", str(e))
 
-    @commands.command(name="channelmove", aliases=["chmove"], help="Move a channel to a category.")
-    @commands.has_permissions(manage_channels=True)
-    async def channelmove_prefix(self, ctx: commands.Context, channel: discord.abc.GuildChannel, category: discord.CategoryChannel) -> None:
-        await self._execute_channelmove(UnifiedContext.from_prefix(ctx), channel, category)
 
-    @app_commands.command(name="channelmove", description="Move a channel to a category.")
-    @app_commands.describe(channel="Channel to move", category="Target category")
-    @app_commands.default_permissions(manage_channels=True)
-    async def channelmove_slash(self, interaction: discord.Interaction, channel: discord.abc.GuildChannel, category: discord.CategoryChannel) -> None:
-        await self._execute_channelmove(UnifiedContext.from_interaction(interaction), channel, category)
 
     # ── 9. rolecreate ───────────────────────────────────────────────────────
 
@@ -752,16 +698,7 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
                     pass
         await ctx.send_success("Bulk Role Complete", f"Successfully granted {role.mention} to **{added_count}** members.")
 
-    @commands.command(name="bulkroleadd", help="Bulk add a role to humans, bots, or all members.")
-    @commands.has_permissions(administrator=True)
-    async def bulkroleadd_prefix(self, ctx: commands.Context, role: discord.Role, target_filter: str = "humans") -> None:
-        await self._execute_bulkroleadd(UnifiedContext.from_prefix(ctx), role, target_filter)
 
-    @app_commands.command(name="bulkroleadd", description="Bulk add a role to humans, bots, or all members.")
-    @app_commands.describe(role="Role to assign", target_filter="Filter: humans, bots, all")
-    @app_commands.default_permissions(administrator=True)
-    async def bulkroleadd_slash(self, interaction: discord.Interaction, role: discord.Role, target_filter: str = "humans") -> None:
-        await self._execute_bulkroleadd(UnifiedContext.from_interaction(interaction), role, target_filter)
 
 
 async def setup(bot: "DeathBot") -> None:
