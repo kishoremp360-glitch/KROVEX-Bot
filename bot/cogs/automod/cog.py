@@ -71,6 +71,11 @@ async def _ensure_settings(bot: "DeathBot", guild_id: int) -> dict:
         )
     return row or {}
 
+def _invalidate_automod_cache(bot: "DeathBot", guild_id: int) -> None:
+    am_svc = bot.get_cog("AutoModService")
+    if am_svc and hasattr(am_svc, "invalidate_guild_cache"):
+        am_svc.invalidate_guild_cache(guild_id)
+
 
 # ── cog ───────────────────────────────────────────────────────────────────────
 
@@ -111,13 +116,15 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
         filters = "\n".join(
             f"{'✅' if s.get(key) else '❌'}  · {label}"
             for key, label in (
-                ("bad_words_enabled", "Anti-spam"),
+                ("phishing_protection", "Anti-phishing"),
+                ("bad_words_enabled", "Bad words"),
                 ("caps_enabled", "Anti-caps"),
                 ("links_blocked", "Anti-link"),
                 ("invites_blocked", "Anti-invites"),
                 ("mentions_enabled", "Anti-mass mention"),
                 ("emojis_enabled", "Anti-emoji spam"),
                 ("flood_enabled", "Anti-flood"),
+                ("zalgo_blocked", "Zalgo glitch text"),
             )
         )
         embed.add_field(name="Filters", value=filters, inline=False)
@@ -148,6 +155,37 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
     async def automod_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_automod(UnifiedContext.from_interaction(interaction))
 
+    async def _execute_global_toggle(self, ctx: UnifiedContext, state: str) -> None:
+        """Enable or disable the live AutoMod enforcement pipeline for this guild."""
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        state = state.lower()
+        if state not in ("enable", "disable"):
+            await ctx.send_error("Invalid Argument", "Use `enable` or `disable`.")
+            return
+        await _ensure_settings(self.bot, ctx.guild.id)
+        enabled = 1 if state == "enable" else 0
+        await self.bot.db.execute(
+            "UPDATE automod_settings SET enabled=? WHERE guild_id=?",
+            (enabled, ctx.guild.id),
+        )
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
+        await ctx.send_success(
+            f"AutoMod {'Enabled' if enabled else 'Disabled'}",
+            f"AutoMod is now **{'enabled' if enabled else 'disabled'}** in this server."
+        )
+
+    @commands.command(name="automodenable", help="Enable AutoMod for this server.")
+    @commands.has_permissions(administrator=True)
+    async def automodenable_prefix(self, ctx: commands.Context) -> None:
+        await self._execute_global_toggle(UnifiedContext.from_prefix(ctx), "enable")
+
+    @commands.command(name="automoddisable", help="Disable AutoMod for this server.")
+    @commands.has_permissions(administrator=True)
+    async def automoddisable_prefix(self, ctx: commands.Context) -> None:
+        await self._execute_global_toggle(UnifiedContext.from_prefix(ctx), "disable")
+
     # ══════════════════════════════════════════════════════════════════════════
     # 2. automodrules — list custom rules
     # ══════════════════════════════════════════════════════════════════════════
@@ -158,7 +196,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             return
         await ctx.defer(ephemeral=False)
         rules = await self.bot.db.fetchall(
-            "SELECT * FROM automod_rules WHERE guild_id=? ORDER BY id", (ctx.guild.id,)
+            "SELECT * FROM automod_rules WHERE guild_id=? ORDER BY rule_id", (ctx.guild.id,)
         )
         if not rules:
             await ctx.send_info("No Rules", "No custom automod rules configured yet.")
@@ -179,7 +217,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             state = _bool_icon(r.get("enabled", 1))
             action = r.get("action", "delete")
             embed.add_field(
-                name=f"`#{r['id']}` {state} {r['name']}",
+                name=f"`#{r['rule_id']}` {state} {r['name']}",
                 value=f"**Type:** `{r['rule_type']}` | **Action:** `{action}`\n**Pattern:** `{r['pattern'][:80]}`",
                 inline=False,
             )
@@ -284,6 +322,8 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             f"UPDATE automod_settings SET {col}=? WHERE guild_id=?",
             (enabled, ctx.guild.id)
         )
+
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
         label = FILTER_LABELS.get(col, col)
         icon = "🟢" if enabled else "🔴"
         await ctx.send_success(
@@ -456,6 +496,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
                 "UPDATE automod_settings SET invite_whitelist = ? WHERE guild_id = ?",
                 (json.dumps(whitelist), ctx.guild.id),
             )
+            _invalidate_automod_cache(self.bot, ctx.guild.id)
             await ctx.send_success("Invite Whitelisted", f"Added `discord.gg/{clean_code}` to permitted invites.")
         elif act in ("remove", "delete", "-"):
             if clean_code not in whitelist:
@@ -466,6 +507,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
                 "UPDATE automod_settings SET invite_whitelist = ? WHERE guild_id = ?",
                 (json.dumps(whitelist), ctx.guild.id),
             )
+            _invalidate_automod_cache(self.bot, ctx.guild.id)
             await ctx.send_success("Invite Removed", f"Removed `discord.gg/{clean_code}` from permitted invites.")
         else:
             await ctx.send_error("Invalid Action", "Action must be `add`, `remove`, or `list`.")
@@ -511,6 +553,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             "UPDATE automod_settings SET bad_words_list=? WHERE guild_id=?",
             (json.dumps(bad_words), ctx.guild.id)
         )
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
         await ctx.send_success("Word Added", f"Added `{word}` to the bad words list. ({len(bad_words)} total)")
 
     @commands.command(name="badwordsadd", help="Add a word to the bad words filter.")
@@ -546,6 +589,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             "UPDATE automod_settings SET bad_words_list=? WHERE guild_id=?",
             (json.dumps(bad_words), ctx.guild.id)
         )
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
         await ctx.send_success("Word Removed", f"Removed `{word}` from the bad words list. ({len(bad_words)} remaining)")
 
     @commands.command(name="badwordsremove", help="Remove a word from the bad words filter.")
@@ -612,6 +656,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             "UPDATE automod_settings SET caps_percentage=? WHERE guild_id=?",
             (percentage, ctx.guild.id)
         )
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
         await ctx.send_success("Caps Limit Updated", f"Caps filter threshold set to **{percentage}%**.")
 
     @commands.command(name="capslimit", help="Set caps filter percentage threshold (50-100).")
@@ -641,6 +686,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             "UPDATE automod_settings SET emoji_limit=? WHERE guild_id=?",
             (count, ctx.guild.id)
         )
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
         await ctx.send_success("Emoji Limit Updated", f"Emoji spam filter limit set to **{count}** emojis per message.")
 
     @commands.command(name="emojilimit", help="Set emoji limit per message (1-50).")
@@ -670,6 +716,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             "UPDATE automod_settings SET mention_limit=? WHERE guild_id=?",
             (count, ctx.guild.id)
         )
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
         await ctx.send_success("Mention Limit Updated", f"Mass mention threshold set to **{count}** mentions per message.")
 
     @commands.command(name="mentionlimit", help="Set max mentions per message (1-20).")
@@ -699,9 +746,10 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             return
         await _ensure_settings(self.bot, ctx.guild.id)
         await self.bot.db.execute(
-            "UPDATE automod_settings SET flood_messages=?, flood_interval_seconds=? WHERE guild_id=?",
-            (messages, seconds, ctx.guild.id)
+            "UPDATE automod_settings SET repeat_threshold=?, flood_messages=?, flood_interval_seconds=? WHERE guild_id=?",
+            (messages, messages, seconds, ctx.guild.id)
         )
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
         await ctx.send_success(
             "Flood Limit Updated",
             f"Flood filter set to **{messages} messages** per **{seconds} seconds**."
@@ -743,9 +791,10 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
                 await ctx.send_error("Invalid Regex", f"Pattern is not valid regex: `{e}`")
                 return
         await self.bot.db.execute(
-            "INSERT INTO automod_rules (guild_id, name, rule_type, pattern, action) VALUES (?,?,?,?,?)",
-            (ctx.guild.id, name, rule_type, pattern, action)
+            "INSERT INTO automod_rules (guild_id, name, rule_type, pattern, action, duration_seconds, enabled) VALUES (?,?,?,?,?,?,1)",
+            (ctx.guild.id, name, rule_type.lower(), pattern, action.lower(), 300)
         )
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
         await ctx.send_success(
             "Rule Added",
             f"Created `{rule_type}` rule **{name}**\nPattern: `{pattern[:100]}`\nAction: `{action}`"
@@ -776,12 +825,13 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             await ctx.send_error("Server Only", "This command can only be used in a server.")
             return
         row = await self.bot.db.fetchone(
-            "SELECT * FROM automod_rules WHERE id=? AND guild_id=?", (rule_id, ctx.guild.id)
+            "SELECT * FROM automod_rules WHERE rule_id=? AND guild_id=?", (rule_id, ctx.guild.id)
         )
         if not row:
             await ctx.send_error("Not Found", f"No rule found with ID `{rule_id}`.")
             return
-        await self.bot.db.execute("DELETE FROM automod_rules WHERE id=?", (rule_id,))
+        await self.bot.db.execute("DELETE FROM automod_rules WHERE rule_id=? AND guild_id=?", (rule_id, ctx.guild.id))
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
         await ctx.send_success("Rule Removed", f"Deleted rule **{row['name']}** (`#{rule_id}`).")
 
     @commands.command(name="automodruleremove", help="Remove a custom automod rule by ID.")
@@ -810,7 +860,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             await ctx.send_error("Invalid Field", f"Field must be one of: {', '.join(f'`{f}`' for f in allowed)}")
             return
         row = await self.bot.db.fetchone(
-            "SELECT * FROM automod_rules WHERE id=? AND guild_id=?", (rule_id, ctx.guild.id)
+            "SELECT * FROM automod_rules WHERE rule_id=? AND guild_id=?", (rule_id, ctx.guild.id)
         )
         if not row:
             await ctx.send_error("Not Found", f"No rule found with ID `{rule_id}`.")
@@ -833,8 +883,9 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             db_val = value
 
         await self.bot.db.execute(
-            f"UPDATE automod_rules SET {field}=? WHERE id=?", (db_val, rule_id)
+            f"UPDATE automod_rules SET {field}=? WHERE rule_id=? AND guild_id=?", (db_val, rule_id, ctx.guild.id)
         )
+        _invalidate_automod_cache(self.bot, ctx.guild.id)
         await ctx.send_success("Rule Updated", f"Rule `#{rule_id}` → `{field}` set to `{db_val}`.")
 
     @commands.command(name="automodruleedit", help="Edit a custom rule field (pattern, action, enabled).")
@@ -908,25 +959,37 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
 
         if kind == "role":
             if operation == "add":
-                if target_id not in exempt_roles:
-                    exempt_roles.append(target_id)
+                if target_id in exempt_roles:
+                    await ctx.send_info("Already Exempt", f"{target_id} is already an AutoMod-exempt role.")
+                    return
+                exempt_roles.append(target_id)
             else:
+                if target_id not in exempt_roles:
+                    await ctx.send_error("Not Exempt", f"{target_id} is not an AutoMod-exempt role.")
+                    return
                 exempt_roles = [r for r in exempt_roles if r != target_id]
             await self.bot.db.execute(
                 "UPDATE automod_settings SET exempt_roles=? WHERE guild_id=?",
                 (json.dumps(exempt_roles), ctx.guild.id)
             )
+            _invalidate_automod_cache(self.bot, ctx.guild.id)
             label = f"<@&{target_id}>"
         else:
             if operation == "add":
-                if target_id not in exempt_channels:
-                    exempt_channels.append(target_id)
+                if target_id in exempt_channels:
+                    await ctx.send_info("Already Exempt", f"{target_id} is already an AutoMod-exempt channel.")
+                    return
+                exempt_channels.append(target_id)
             else:
+                if target_id not in exempt_channels:
+                    await ctx.send_error("Not Exempt", f"{target_id} is not an AutoMod-exempt channel.")
+                    return
                 exempt_channels = [c for c in exempt_channels if c != target_id]
             await self.bot.db.execute(
                 "UPDATE automod_settings SET exempt_channels=? WHERE guild_id=?",
                 (json.dumps(exempt_channels), ctx.guild.id)
             )
+            _invalidate_automod_cache(self.bot, ctx.guild.id)
             label = f"<#{target_id}>"
 
         verb = "Added" if operation == "add" else "Removed"
@@ -973,7 +1036,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             ts = row.get("timestamp", "")
             user_mention = f"<@{row['user_id']}>"
             embed.add_field(
-                name=f"`#{row['id']}` {row['rule_type']} — {row['action_taken']}",
+                name=f"`#{row.get('id', row.get('rule_id', '?'))}` {row['rule_type']} - {row['action_taken']}",
                 value=f"**User:** {user_mention}\n**Matched:** `{str(row.get('matched_content',''))[:60]}`\n**When:** {ts}",
                 inline=False,
             )
@@ -1018,15 +1081,15 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             return
         clean = domain.lower().strip().lstrip("https://").lstrip("http://").split("/")[0]
         if act == "add":
-            if clean not in allowlist:
-                allowlist.append(clean)
-                await self.bot.db.execute(
-                    "UPDATE automod_settings SET phishing_allowlist=? WHERE guild_id=?",
-                    (json.dumps(allowlist), ctx.guild.id),
-                )
-                am_svc = self.bot.get_cog("AutoModService")
-                if am_svc and hasattr(am_svc, "invalidate_guild_cache"):
-                    am_svc.invalidate_guild_cache(ctx.guild.id)
+            if clean in allowlist:
+                await ctx.send_info("Already Allowlisted", f"`{clean}` is already in this server's phishing allowlist.")
+                return
+            allowlist.append(clean)
+            await self.bot.db.execute(
+                "UPDATE automod_settings SET phishing_allowlist=? WHERE guild_id=?",
+                (json.dumps(allowlist), ctx.guild.id),
+            )
+            _invalidate_automod_cache(self.bot, ctx.guild.id)
             await ctx.send_success("Domain Allowlisted", f"`{clean}` added to this server's phishing allowlist.")
             return
         if act == "remove":
@@ -1036,9 +1099,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
                     "UPDATE automod_settings SET phishing_allowlist=? WHERE guild_id=?",
                     (json.dumps(allowlist), ctx.guild.id),
                 )
-                am_svc = self.bot.get_cog("AutoModService")
-                if am_svc and hasattr(am_svc, "invalidate_guild_cache"):
-                    am_svc.invalidate_guild_cache(ctx.guild.id)
+                _invalidate_automod_cache(self.bot, ctx.guild.id)
                 await ctx.send_success("Domain Removed", f"`{clean}` removed from this server's phishing allowlist.")
             else:
                 await ctx.send_error("Not Found", f"`{clean}` is not in this server's allowlist.")

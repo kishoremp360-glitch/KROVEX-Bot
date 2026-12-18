@@ -271,13 +271,20 @@ CREATE TABLE IF NOT EXISTS automod_settings (
     emojis_enabled BOOLEAN NOT NULL DEFAULT 1,
     emoji_limit INTEGER NOT NULL DEFAULT 8,
     mention_limit INTEGER NOT NULL DEFAULT 5,
+    mentions_enabled BOOLEAN NOT NULL DEFAULT 1,
     repeat_enabled BOOLEAN NOT NULL DEFAULT 1,
     repeat_threshold INTEGER NOT NULL DEFAULT 3,
+    flood_enabled BOOLEAN NOT NULL DEFAULT 1,
+    flood_messages INTEGER NOT NULL DEFAULT 5,
     flood_interval_seconds REAL NOT NULL DEFAULT 1.0,
     log_channel_id INTEGER,
     exempt_roles TEXT NOT NULL DEFAULT '[]',
     exempt_channels TEXT NOT NULL DEFAULT '[]',
-    phishing_protection BOOLEAN NOT NULL DEFAULT 1
+    phishing_protection BOOLEAN NOT NULL DEFAULT 1,
+    phishing_allowlist TEXT NOT NULL DEFAULT '[]',
+    invite_whitelist TEXT NOT NULL DEFAULT '[]',
+    zalgo_blocked BOOLEAN NOT NULL DEFAULT 1,
+    dangerous_attachments_blocked BOOLEAN NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS automod_rules (
@@ -1474,6 +1481,10 @@ class SQLiteDatabaseManager:
             ("automod_settings", "invite_whitelist", "TEXT NOT NULL DEFAULT '[]'"),
             ("automod_settings", "zalgo_blocked", "BOOLEAN NOT NULL DEFAULT 1"),
             ("automod_settings", "phishing_allowlist", "TEXT NOT NULL DEFAULT '[]'"),
+            ("automod_settings", "mentions_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("automod_settings", "flood_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("automod_settings", "flood_messages", "INTEGER NOT NULL DEFAULT 5"),
+            ("automod_settings", "dangerous_attachments_blocked", "BOOLEAN NOT NULL DEFAULT 1"),
             ("member_levels", "voice_xp", "INTEGER NOT NULL DEFAULT 0"),
             ("member_levels", "voice_minutes", "INTEGER NOT NULL DEFAULT 0"),
             ("member_levels", "last_voice_xp_at", "TIMESTAMP"),

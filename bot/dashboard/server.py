@@ -48,6 +48,30 @@ ALLOWED_ORIGINS = {
     "http://127.0.0.1:3000",
 }
 
+# The dashboard AutoMod endpoint keeps the V2 response shape for compatibility,
+# but must read/write the same legacy settings table the live enforcer uses.
+AUTOMOD_DASHBOARD_TOGGLE_COLUMNS = {
+    "anti_spam": ("repeat_enabled", "flood_enabled"),
+    "anti_links": ("links_blocked",),
+    "anti_invites": ("invites_blocked",),
+    "anti_mentions": ("mentions_enabled",),
+    "bad_words": ("bad_words_enabled",),
+    "anti_caps": ("caps_enabled",),
+}
+AUTOMOD_DASHBOARD_THRESHOLDS = {
+    "anti_spam": ("repeat_threshold", 2, 30),
+    "anti_mentions": ("mention_limit", 1, 20),
+    "anti_caps": ("caps_percentage", 50, 100),
+}
+AUTOMOD_DASHBOARD_ACTIONS = {
+    "anti_spam": "timeout",
+    "anti_links": "warn",
+    "anti_invites": "warn",
+    "anti_mentions": "timeout",
+    "bad_words": "warn",
+    "anti_caps": "warn",
+}
+
 
 class SimpleRateLimiter:
     def __init__(self) -> None:
@@ -2472,35 +2496,184 @@ class DashboardServer:
         svc = ActionEngineService(Path(db_path).parent / "action_engine.sqlite")
         return web.json_response(svc.get_overview())
 
-    def _get_automod_v2(self):
-        from bot.services.automod_v2 import AutoModV2Service
-        db_manager = getattr(self.bot, "db_manager", None)
-        db_path = getattr(db_manager, "db_path", Path("db/death_bot.sqlite"))
-        return AutoModV2Service(Path(db_path).parent / "automod_v2.sqlite")
+    async def _get_automod_dashboard_settings(self, guild_id: int) -> Dict[str, Any]:
+        """Read the same automod_settings row the live AutoModService enforces."""
+        repo = getattr(self.bot, "automod_repo", None)
+        if repo is not None and hasattr(repo, "get_settings"):
+            settings = await repo.get_settings(guild_id)
+            return dict(settings or {})
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return {}
+        row = await db.fetchone("SELECT * FROM automod_settings WHERE guild_id=?", (guild_id,))
+        if not row:
+            await db.execute("INSERT OR IGNORE INTO automod_settings (guild_id) VALUES (?)", (guild_id,))
+            row = await db.fetchone("SELECT * FROM automod_settings WHERE guild_id=?", (guild_id,))
+        settings = dict(row) if row else {}
+        for key in ("bad_words_list", "exempt_roles", "exempt_channels", "invite_whitelist", "phishing_allowlist"):
+            value = settings.get(key)
+            if isinstance(value, str):
+                try:
+                    settings[key] = json.loads(value or "[]")
+                except Exception:
+                    settings[key] = []
+        return settings
+
+    def _invalidate_automod_runtime_cache(self, guild_id: int) -> None:
+        """Ensure dashboard writes are seen immediately by loaded AutoMod cogs."""
+        get_cog = getattr(self.bot, "get_cog", None)
+        if not callable(get_cog):
+            return
+        for cog_name in ("AutoModService", "AutoMod"):
+            cog = get_cog(cog_name)
+            if cog is not None and hasattr(cog, "invalidate_guild_cache"):
+                cog.invalidate_guild_cache(guild_id)
+
+    @staticmethod
+    def _automod_dashboard_config(guild_id: int, settings: Dict[str, Any]) -> Dict[str, Any]:
+        """Expose legacy AutoMod settings in the existing V2 API response shape."""
+        def flag(key: str, default: int = 1) -> bool:
+            return bool(settings.get(key, default))
+
+        def as_ids(value: Any) -> List[str]:
+            if isinstance(value, str):
+                try:
+                    value = json.loads(value or "[]")
+                except Exception:
+                    value = []
+            return [str(item) for item in (value or [])]
+
+        anti_spam_enabled = flag("flood_enabled", 1) and flag("repeat_enabled", 1)
+        anti_spam_threshold = int(settings.get("flood_messages") or settings.get("repeat_threshold") or 5)
+        return {
+            "guild_id": str(guild_id),
+            "enabled": flag("enabled", 1),
+            "rules": {
+                "anti_spam": {
+                    "enabled": anti_spam_enabled,
+                    "threshold": max(2, min(30, anti_spam_threshold)),
+                    "action": AUTOMOD_DASHBOARD_ACTIONS["anti_spam"],
+                },
+                "anti_links": {
+                    "enabled": flag("links_blocked", 0),
+                    "threshold": 1,
+                    "action": AUTOMOD_DASHBOARD_ACTIONS["anti_links"],
+                },
+                "anti_invites": {
+                    "enabled": flag("invites_blocked", 1),
+                    "threshold": 1,
+                    "action": AUTOMOD_DASHBOARD_ACTIONS["anti_invites"],
+                },
+                "anti_mentions": {
+                    "enabled": flag("mentions_enabled", 1),
+                    "threshold": int(settings.get("mention_limit") or 5),
+                    "action": AUTOMOD_DASHBOARD_ACTIONS["anti_mentions"],
+                },
+                "bad_words": {
+                    "enabled": flag("bad_words_enabled", 1),
+                    "threshold": 1,
+                    "action": AUTOMOD_DASHBOARD_ACTIONS["bad_words"],
+                },
+                "anti_caps": {
+                    "enabled": flag("caps_enabled", 1),
+                    "threshold": int(settings.get("caps_percentage") or 70),
+                    "action": AUTOMOD_DASHBOARD_ACTIONS["anti_caps"],
+                },
+            },
+            "whitelist_roles": as_ids(settings.get("exempt_roles")),
+            "whitelist_channels": as_ids(settings.get("exempt_channels")),
+        }
 
     @require_auth
     async def handle_guild_automod_v2_get(self, request: web.Request) -> web.Response:
-        guild_id = request.match_info["guild_id"]
-        err = await self._authorize_guild_request(request, guild_id)
-        if err is not None:
-            return err
-        return web.json_response(self._get_automod_v2().get_config(guild_id))
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        settings = await self._get_automod_dashboard_settings(guild_id)
+        return web.json_response(self._automod_dashboard_config(guild_id, settings))
 
     @require_auth
     @require_csrf
     async def handle_guild_automod_v2_post(self, request: web.Request) -> web.Response:
-        guild_id = request.match_info["guild_id"]
-        err = await self._authorize_guild_request(request, guild_id)
-        if err is not None:
-            return err
-        data = await request.json()
-        svc = self._get_automod_v2()
+        guild_id, err_resp = await self._authorize_guild_request(request)
+        if err_resp is not None or guild_id is None:
+            return err_resp  # type: ignore
+        try:
+            data = await request.json()
+        except Exception:
+            return web.json_response({"error": "BadRequest", "message": "Invalid JSON body"}, status=400)
+        if not isinstance(data, dict):
+            return web.json_response({"error": "BadRequest", "message": "JSON object required"}, status=400)
+
         rule = str(data.get("rule", "")).strip()
+        known_rules = set(AUTOMOD_DASHBOARD_TOGGLE_COLUMNS)
+        if "enabled" not in data and "threshold" not in data and "action" not in data:
+            settings = await self._get_automod_dashboard_settings(guild_id)
+            return web.json_response(self._automod_dashboard_config(guild_id, settings))
+        if rule != "all" and rule not in known_rules:
+            return web.json_response({"error": "UnknownRule", "rule": rule}, status=400)
+
+        updates: Dict[str, Any] = {}
         if "enabled" in data:
-            svc.toggle_rule(guild_id, rule, bool(data["enabled"]))
-        if "threshold" in data and "action" in data:
-            svc.configure_rule(guild_id, rule, int(data["threshold"]), str(data["action"]))
-        return web.json_response(svc.get_config(guild_id))
+            enabled_value = 1 if bool(data["enabled"]) else 0
+            if rule == "all":
+                updates["enabled"] = enabled_value
+            else:
+                for column in AUTOMOD_DASHBOARD_TOGGLE_COLUMNS[rule]:
+                    updates[column] = enabled_value
+
+        requested_action = data.get("action")
+        if "action" in data or "threshold" in data:
+            if rule == "all":
+                return web.json_response(
+                    {"error": "UnsupportedRule", "message": "Per-rule thresholds/actions cannot be applied to 'all'."},
+                    status=400,
+                )
+            expected_action = AUTOMOD_DASHBOARD_ACTIONS[rule]
+            if "action" in data and str(requested_action).lower() != expected_action:
+                return web.json_response(
+                    {
+                        "error": "UnsupportedAction",
+                        "message": f"Legacy AutoMod enforces '{expected_action}' for {rule}; '{requested_action}' would not take effect.",
+                    },
+                    status=400,
+                )
+            if "threshold" in data:
+                try:
+                    threshold = int(data["threshold"])
+                except (ValueError, TypeError):
+                    return web.json_response({"error": "BadRequest", "message": "Invalid threshold"}, status=400)
+                if rule not in AUTOMOD_DASHBOARD_THRESHOLDS:
+                    if threshold != 1:
+                        return web.json_response(
+                            {"error": "UnsupportedThreshold", "message": f"{rule} has a fixed threshold of 1."},
+                            status=400,
+                        )
+                else:
+                    column, low, high = AUTOMOD_DASHBOARD_THRESHOLDS[rule]
+                    if not (low <= threshold <= high):
+                        return web.json_response(
+                            {"error": "BadRequest", "message": f"threshold must be between {low} and {high}"},
+                            status=400,
+                        )
+                    updates[column] = threshold
+                    if rule == "anti_spam":
+                        updates["flood_messages"] = threshold
+
+        db = getattr(self.bot, "db", None)
+        if db is None:
+            return web.json_response({"error": "ServiceUnavailable"}, status=503)
+        if updates:
+            await db.execute("INSERT OR IGNORE INTO automod_settings (guild_id) VALUES (?)", (guild_id,))
+            set_clause = ", ".join(f"{column}=?" for column in updates)
+            await db.execute(
+                f"UPDATE automod_settings SET {set_clause} WHERE guild_id=?",
+                tuple(list(updates.values()) + [guild_id]),
+            )
+            self._invalidate_automod_runtime_cache(guild_id)
+            self._audit_log(request, "automod_settings_update", "success", "guild_automod", str(guild_id), {"rule": rule, "keys": list(updates.keys())})
+        settings = await self._get_automod_dashboard_settings(guild_id)
+        return web.json_response(self._automod_dashboard_config(guild_id, settings))
 
     @require_auth
     @require_csrf
@@ -2643,9 +2816,29 @@ class DashboardServer:
         if err is not None:
             return err
         import os
+        cfg = self.bot.config
         return web.json_response({
-            "enabled": bool(os.getenv("GROQ_API_KEY")),
-            "model": getattr(self.bot, "_soul_model_override", None) or os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+            "enabled": bool(cfg.soul_enabled),
+            "provider": cfg.soul_provider,
+            "model": getattr(self.bot, "_soul_model_override", None) or cfg.soul_model,
+            "providers": {
+                "gemini": {
+                    "configured": bool(cfg.gemini_api_key),
+                    "model": cfg.soul_model,
+                },
+                "openai": {
+                    "configured": bool(cfg.openai_api_key),
+                    "model": cfg.openai_model,
+                },
+                "anthropic": {
+                    "configured": bool(cfg.anthropic_api_key),
+                    "model": cfg.anthropic_model,
+                },
+                "groq": {
+                    "configured": bool(cfg.groq_api_key),
+                    "model": cfg.groq_model,
+                },
+            },
         })
 
     @require_auth
@@ -2658,11 +2851,39 @@ class DashboardServer:
             payload = await request.json()
         except Exception:
             payload = {}
+        
+        provider = str(payload.get("provider", "")).strip().lower()
         model = str(payload.get("model", "")).strip()
-        if not model or len(model) > 100:
-            return web.json_response({"error": "BadRequest", "message": "Invalid model name"}, status=400)
-        self.bot._soul_model_override = model  # type: ignore[attr-defined]
-        return web.json_response({"status": "updated", "model": model})
+        
+        if provider and provider not in ("gemini", "openai", "anthropic", "groq"):
+            return web.json_response({"error": "BadRequest", "message": "Invalid provider"}, status=400)
+        
+        if provider:
+            self.bot.config.soul_provider = provider
+        if model:
+            if len(model) > 100:
+                return web.json_response({"error": "BadRequest", "message": "Invalid model name"}, status=400)
+            self.bot._soul_model_override = model  # type: ignore[attr-defined]
+            # Also update the config model based on provider
+            if provider == "openai":
+                self.bot.config.openai_model = model
+            elif provider == "anthropic":
+                self.bot.config.anthropic_model = model
+            elif provider == "groq":
+                self.bot.config.groq_model = model
+            else:
+                self.bot.config.soul_model = model
+        
+        # Recreate provider with new settings
+        from bot.services.ai.provider_factory import create_soul_provider
+        self.bot.soul_provider = create_soul_provider(self.bot.config, session=self.bot.session)
+        self.bot.soul_service.provider = self.bot.soul_provider
+        
+        return web.json_response({
+            "status": "updated",
+            "provider": self.bot.config.soul_provider,
+            "model": getattr(self.bot, "_soul_model_override", None) or self.bot.config.soul_model,
+        })
 
     @require_auth
     @require_csrf

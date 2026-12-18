@@ -605,6 +605,78 @@ class Soul(commands.Cog, name="Soul"):
     async def soul_usage_prefix(self, ctx: commands.Context) -> None:
         await self._execute_soul_usage(ctx)
 
+    @soul_group.command(name="provider", help="Show or change the active AI provider (Bot Owner only). Usage: ,soul provider [gemini|openai|anthropic|groq] [model]")
+    async def soul_provider_prefix(self, ctx: commands.Context, provider: Optional[str] = None, model: Optional[str] = None) -> None:
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send_error("Permission Denied", "Only bot owners can change the AI provider.")
+            return
+        
+        cfg = self.bot.config
+        current_provider = cfg.soul_provider
+        current_model = getattr(self.bot, "_soul_model_override", None) or cfg.soul_model
+        
+        if provider is None:
+            # Show current provider info
+            providers_info = {
+                "gemini": {"configured": bool(cfg.gemini_api_key), "model": cfg.soul_model},
+                "openai": {"configured": bool(cfg.openai_api_key), "model": cfg.openai_model},
+                "anthropic": {"configured": bool(cfg.anthropic_api_key), "model": cfg.anthropic_model},
+                "groq": {"configured": bool(cfg.groq_api_key), "model": cfg.groq_model},
+            }
+            lines = [f"**Active:** `{current_provider}` ({current_model})", ""]
+            for name, info in providers_info.items():
+                status = "🟢 Ready" if info["configured"] else "🔴 Not Configured"
+                lines.append(f"{name}: {status} — model: `{info['model']}`")
+            await ctx.reply(embed=EmbedBuilder.base(
+                title="🤖 SOUL AI Provider",
+                description="\n".join(lines),
+                color=0x8B5CF6,
+            ))
+            return
+        
+        # Validate provider
+        if provider not in ("gemini", "openai", "anthropic", "groq"):
+            await ctx.send_error("Invalid Provider", "Must be one of: gemini, openai, anthropic, groq")
+            return
+        
+        # Check if provider is configured
+        provider_configured = {
+            "gemini": cfg.gemini_api_key,
+            "openai": cfg.openai_api_key,
+            "anthropic": cfg.anthropic_api_key,
+            "groq": cfg.groq_api_key,
+        }.get(provider)
+        
+        if not provider_configured:
+            await ctx.send_error("Not Configured", f"{provider} API key is not set in environment.")
+            return
+        
+        # Update provider and model
+        cfg.soul_provider = provider
+        if model:
+            if len(model) > 100:
+                await ctx.send_error("Invalid Model", "Model name too long.")
+                return
+            if provider == "openai":
+                cfg.openai_model = model
+            elif provider == "anthropic":
+                cfg.anthropic_model = model
+            elif provider == "groq":
+                cfg.groq_model = model
+            else:
+                cfg.soul_model = model
+            self.bot._soul_model_override = model
+        
+        # Recreate provider
+        from bot.services.ai.provider_factory import create_soul_provider
+        self.bot.soul_provider = create_soul_provider(cfg, session=self.bot.session)
+        self.bot.soul_service.provider = self.bot.soul_provider
+        
+        await ctx.send_success(
+            "Provider Updated",
+            f"**Active Provider:** `{cfg.soul_provider}`\n**Model:** `{getattr(self.bot, '_soul_model_override', None) or cfg.soul_model}`"
+        )
+
     # ── Slash Command Group ──────────────────────────────────────────────────
 
     soul_slash_group = app_commands.Group(name="soul", description="KROVEX SOUL Natural Language Assistant controls")
@@ -856,6 +928,96 @@ class Soul(commands.Cog, name="Soul"):
                 ),
                 color=0x22C55E if provider_ok else 0xF59E0B,
             )
+        )
+
+    @soul_slash_group.command(name="provider", description="Show or change the active AI provider (Bot Owner only)")
+    @app_commands.describe(
+        provider="AI provider: gemini, openai, anthropic, groq",
+        model="Model name for the selected provider"
+    )
+    @app_commands.choices(provider=[
+        app_commands.Choice(name="Google Gemini", value="gemini"),
+        app_commands.Choice(name="OpenAI", value="openai"),
+        app_commands.Choice(name="Anthropic (Claude)", value="anthropic"),
+        app_commands.Choice(name="Groq", value="groq"),
+    ])
+    async def soul_provider_slash(
+        self,
+        interaction: discord.Interaction,
+        provider: Optional[str] = None,
+        model: Optional[str] = None,
+    ) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=True)
+        # Bot owner only check
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send_error("Permission Denied", "Only bot owners can change the AI provider.")
+            return
+        
+        cfg = self.bot.config
+        current_provider = cfg.soul_provider
+        current_model = getattr(self.bot, "_soul_model_override", None) or cfg.soul_model
+        
+        if provider is None:
+            # Show current provider info
+            providers_info = {
+                "gemini": {"configured": bool(cfg.gemini_api_key), "model": cfg.soul_model},
+                "openai": {"configured": bool(cfg.openai_api_key), "model": cfg.openai_model},
+                "anthropic": {"configured": bool(cfg.anthropic_api_key), "model": cfg.anthropic_model},
+                "groq": {"configured": bool(cfg.groq_api_key), "model": cfg.groq_model},
+            }
+            lines = [f"**Active:** `{current_provider}` ({current_model})", ""]
+            for name, info in providers_info.items():
+                status = "🟢 Ready" if info["configured"] else "🔴 Not Configured"
+                lines.append(f"{name}: {status} — model: `{info['model']}`")
+            await ctx.reply(embed=EmbedBuilder.base(
+                title="🤖 SOUL AI Provider",
+                description="\n".join(lines),
+                color=0x8B5CF6,
+            ))
+            return
+        
+        # Validate provider
+        if provider not in ("gemini", "openai", "anthropic", "groq"):
+            await ctx.send_error("Invalid Provider", "Must be one of: gemini, openai, anthropic, groq")
+            return
+        
+        # Check if provider is configured
+        provider_configured = {
+            "gemini": cfg.gemini_api_key,
+            "openai": cfg.openai_api_key,
+            "anthropic": cfg.anthropic_api_key,
+            "groq": cfg.groq_api_key,
+        }.get(provider)
+        
+        if not provider_configured:
+            await ctx.send_error("Not Configured", f"{provider} API key is not set in environment.")
+            return
+        
+        # Update provider and model
+        cfg.soul_provider = provider
+        if model:
+            if len(model) > 100:
+                await ctx.send_error("Invalid Model", "Model name too long.")
+                return
+            if provider == "openai":
+                cfg.openai_model = model
+            elif provider == "anthropic":
+                cfg.anthropic_model = model
+            elif provider == "groq":
+                cfg.groq_model = model
+            else:
+                cfg.soul_model = model
+            self.bot._soul_model_override = model
+        
+        # Recreate provider
+        from bot.services.ai.provider_factory import create_soul_provider
+        self.bot.soul_provider = create_soul_provider(cfg, session=self.bot.session)
+        self.bot.soul_service.provider = self.bot.soul_provider
+        
+        await ctx.send_success(
+            "Provider Updated",
+            f"**Active Provider:** `{cfg.soul_provider}`\n**Model:** `{getattr(self.bot, '_soul_model_override', None) or cfg.soul_model}`"
         )
 
 

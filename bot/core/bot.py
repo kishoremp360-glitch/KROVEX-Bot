@@ -303,11 +303,8 @@ class DeathBot(commands.AutoShardedBot):
         if hasattr(self, "custom_command_repo") and self.custom_command_repo:
             self.custom_command_service = CustomCommandService(self.custom_command_repo, bot=self)
         if hasattr(self, "soul_repo") and self.soul_repo:
-            self.soul_provider = GeminiProvider(
-                api_key=self.config.gemini_api_key,
-                model=self.config.soul_model,
-                session=self.session,
-            )
+            from bot.services.ai.provider_factory import create_soul_provider
+            self.soul_provider = create_soul_provider(self.config, session=self.session)
             self.soul_service = SoulService(
                 db=self.db_manager,
                 repo=self.soul_repo,
@@ -492,7 +489,9 @@ class DeathBot(commands.AutoShardedBot):
             # Compute module dot path relative to project root
             relative_parts = py_file.relative_to(cogs_dir.parent).with_suffix("").parts
             module_name = f"bot.{'.'.join(relative_parts)}"
-            if not (module_name.startswith("bot.cogs.social.") or module_name.startswith("bot.cogs.automod_v2.")):
+            # AutoMod V2 is intentionally not loaded: it conflicts with the real AutoMod
+            # command/enforcement system backed by automod_settings/rules/violations.
+            if not (module_name.startswith("bot.cogs.social.") or module_name.startswith("bot.cogs.automod.")):
                 continue
 
             try:

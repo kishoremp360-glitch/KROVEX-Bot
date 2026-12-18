@@ -401,25 +401,29 @@ class AutoModService(commands.Cog):
                 return
 
         # 7. Mention filter
-        mention_limit = settings.get("mention_limit", 5)
-        if len(message.mentions) + len(message.role_mentions) > mention_limit:
-            applied = await self._apply_action(message, "timeout", 300, reason=f"Mass mention (>{mention_limit})")
-            await self._log_violation(guild_id, user_id, "mass_mention", f"{len(message.mentions)} mentions", applied, channel_id)
-            return
+        if settings.get("mentions_enabled", 1):
+            mention_limit = settings.get("mention_limit", 5)
+            mention_count = len(message.mentions) + len(message.role_mentions)
+            if mention_count > mention_limit:
+                applied = await self._apply_action(message, "timeout", 300, reason=f"Mass mention (>{mention_limit})")
+                await self._log_violation(guild_id, user_id, "mass_mention", f"{mention_count} mentions", applied, channel_id)
+                return
 
         # 8. Flood filter
-        if check_flood:
+        if check_flood and settings.get("flood_enabled", 1):
             if len(self._flood_tracker) > 50 or len(self._duplicate_tracker) > 50:
                 self._sweep_stale_trackers()
             flood_interval = settings.get("flood_interval_seconds", 1.0)
+            flood_messages = int(settings.get("flood_messages", settings.get("repeat_threshold", 5)) or 5)
+            flood_messages = max(2, min(30, flood_messages))
             self._flood_tracker[guild_id][user_id].append(datetime.now(timezone.utc))
-            cutoff = datetime.now(timezone.utc) - timedelta(seconds=flood_interval * 5)
+            cutoff = datetime.now(timezone.utc) - timedelta(seconds=max(1.0, float(flood_interval)))
             self._flood_tracker[guild_id][user_id] = [
                 t for t in self._flood_tracker[guild_id][user_id] if t > cutoff
             ]
-            if len(self._flood_tracker[guild_id][user_id]) > 5:
+            if len(self._flood_tracker[guild_id][user_id]) > flood_messages:
                 applied = await self._apply_action(message, "timeout", 60, reason="Message flooding")
-                await self._log_violation(guild_id, user_id, "flood", "5+ msgs rapid", applied, channel_id)
+                await self._log_violation(guild_id, user_id, "flood", f"{len(self._flood_tracker[guild_id][user_id])} msgs/{flood_interval}s", applied, channel_id)
                 self._flood_tracker[guild_id][user_id].clear()
                 return
 

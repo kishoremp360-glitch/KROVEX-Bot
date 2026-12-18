@@ -81,9 +81,14 @@ class BotConfig:
     # KROVEX SOUL & AI Engine configuration (Phase 2)
     gemini_api_key: Optional[str] = None
     groq_api_key: Optional[str] = None
-    groq_model: str = "llama-3.1-8b-instant" 
+    groq_model: str = "llama-3.1-8b-instant"
+    openai_api_key: Optional[str] = None
+    openai_model: str = "gpt-4o-mini"
+    anthropic_api_key: Optional[str] = None
+    anthropic_model: str = "claude-3-5-haiku-20241022"
     soul_enabled: bool = False
     soul_model: str = "gemini-3.5-flash-lite"
+    soul_provider: str = "gemini"  # gemini, openai, anthropic, groq
     soul_timeout: float = 12.0
     soul_max_turns: int = 10
     soul_cooldown_seconds: float = 3.0
@@ -285,8 +290,13 @@ class BotConfig:
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip() or None,
             groq_api_key=os.getenv("GROQ_API_KEY", "").strip() or None,
             groq_model=os.getenv("GROQ_MODEL", "llama-3.1-8b-instant").strip() or "llama-3.1-8b-instant",
+            openai_api_key=os.getenv("OPENAI_API_KEY", "").strip() or None,
+            openai_model=os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini",
+            anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", "").strip() or None,
+            anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-20241022").strip() or "claude-3-5-haiku-20241022",
             soul_enabled=parse_bool("SOUL_ENABLED", False),
             soul_model=os.getenv("SOUL_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite",
+            soul_provider=os.getenv("SOUL_PROVIDER", "gemini").strip() or "gemini",
             soul_timeout=float(os.getenv("SOUL_TIMEOUT", "12.0")),
             soul_max_turns=parse_int("SOUL_MAX_TURNS", 10),
             soul_cooldown_seconds=float(os.getenv("SOUL_COOLDOWN_SECONDS", "3.0")),

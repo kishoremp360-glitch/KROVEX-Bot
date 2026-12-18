@@ -216,3 +216,143 @@ async def test_automod_escalates_existing_timeout_action():
     assert applied == "timeout_10m+delete"
     timeout_until = message.author.timeout.await_args.args[0]
     assert timeout_until > datetime.now(timezone.utc)
+
+
+@pytest.mark.asyncio
+async def test_automodrules_lists_real_rule_id(mock_bot):
+    """Custom-rule listing must use the real schema's rule_id column."""
+    cog = AutoMod(mock_bot)
+    mock_bot.db.fetchall = AsyncMock(return_value=[{
+        "rule_id": 7,
+        "name": "Block spam",
+        "rule_type": "word",
+        "pattern": "spam",
+        "action": "delete",
+        "enabled": 1,
+    }])
+    ctx = MagicMock(spec=UnifiedContext)
+    ctx.guild = MagicMock()
+    ctx.guild.id = 111111
+    ctx.defer = AsyncMock()
+    ctx.reply = AsyncMock()
+
+    await cog._execute_automodrules(ctx)
+
+    sql = mock_bot.db.fetchall.await_args.args[0]
+    assert "ORDER BY rule_id" in sql
+    embed = ctx.reply.call_args.kwargs["embed"]
+    assert "#7" in embed.fields[0].name
+
+
+@pytest.mark.asyncio
+async def test_rule_crud_uses_rule_id_and_persists_runtime_columns(mock_bot):
+    """Rule add/remove must write/read the same columns the enforcer uses."""
+    cog = AutoMod(mock_bot)
+    ctx = MagicMock(spec=UnifiedContext)
+    ctx.guild = MagicMock()
+    ctx.guild.id = 111111
+    ctx.send_success = AsyncMock()
+    ctx.send_error = AsyncMock()
+
+    await cog._execute_automodruleadd(ctx, "Block spam", "WORD", "spam", "WARN")
+    insert_sql = mock_bot.db.execute.await_args.args[0]
+    insert_params = mock_bot.db.execute.await_args.args[1]
+    assert "duration_seconds" in insert_sql
+    assert "enabled" in insert_sql
+    assert insert_params[2] == "word"
+    assert insert_params[4] == "warn"
+
+    mock_bot.db.execute.reset_mock()
+    mock_bot.db.fetchone = AsyncMock(return_value={"name": "Block spam"})
+    await cog._execute_automodruleremove(ctx, 7)
+    delete_sql = mock_bot.db.execute.await_args.args[0]
+    delete_params = mock_bot.db.execute.await_args.args[1]
+    assert "rule_id=?" in delete_sql
+    assert delete_params == (7, 111111)
+
+
+@pytest.mark.asyncio
+async def test_floodlimit_persists_runtime_columns(mock_bot):
+    """floodlimit must update both the legacy threshold and the live flood counter."""
+    cog = AutoMod(mock_bot)
+    ctx = MagicMock(spec=UnifiedContext)
+    ctx.guild = MagicMock()
+    ctx.guild.id = 111111
+    ctx.send_success = AsyncMock()
+    ctx.send_error = AsyncMock()
+
+    await cog._execute_floodlimit(ctx, 5, 7)
+
+    sql, params = mock_bot.db.execute.await_args.args
+    assert "repeat_threshold" in sql
+    assert "flood_messages" in sql
+    assert "flood_interval_seconds" in sql
+    assert params == (5, 5, 7, 111111)
+
+
+@pytest.mark.asyncio
+async def test_automodexempt_duplicate_add_is_not_reported_as_success(mock_bot):
+    """A no-op exemption change must not claim a successful mutation."""
+    cog = AutoMod(mock_bot)
+    ctx = MagicMock(spec=UnifiedContext)
+    ctx.guild = MagicMock()
+    ctx.guild.id = 111111
+    role = MagicMock()
+    role.id = 222
+    ctx.guild.get_role.return_value = role
+    ctx.send_info = AsyncMock()
+    ctx.send_error = AsyncMock()
+    ctx.send_success = AsyncMock()
+    mock_bot.db.fetchone = AsyncMock(return_value={
+        "exempt_roles": json.dumps([222]),
+        "exempt_channels": "[]",
+    })
+
+    await cog._execute_automodexempt(ctx, "add", "<@&222>")
+
+    mock_bot.db.execute.assert_not_awaited()
+    ctx.send_info.assert_awaited()
+    ctx.send_success.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_disabled_mention_and_flood_filters_do_not_enforce():
+    """Toggles must genuinely gate the live message-inspection pipeline."""
+    bot = MagicMock()
+    bot.config = MagicMock(owner_ids=[])
+    bot.owner_ids = []
+    bot.db = MagicMock()
+    bot.db.fetchone = AsyncMock(return_value={
+        "enabled": 1,
+        "mentions_enabled": 0,
+        "flood_enabled": 0,
+        "phishing_protection": 1,
+        "zalgo_blocked": 1,
+    })
+    bot.db.execute = AsyncMock()
+    bot.db.fetchall = AsyncMock(return_value=[])
+    service = AutoModService(bot)
+    service._apply_action = AsyncMock(return_value="blocked")
+    service._log_violation = AsyncMock()
+
+    message = MagicMock(spec=discord.Message)
+    message.guild = MagicMock()
+    message.guild.id = 999999
+    message.guild.owner_id = 123
+    message.author = MagicMock(spec=discord.Member)
+    message.author.id = 888888
+    message.author.bot = False
+    message.author.guild_permissions = MagicMock(administrator=False)
+    message.author.roles = []
+    message.channel = MagicMock(spec=discord.TextChannel)
+    message.channel.id = 555
+    message.content = "hello there"
+    message.attachments = []
+    message.stickers = []
+    message.mentions = [MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock()]
+    message.role_mentions = []
+
+    await service._inspect_message(message, check_flood=True)
+
+    service._apply_action.assert_not_awaited()
+    service._log_violation.assert_not_awaited()
