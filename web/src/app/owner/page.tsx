@@ -1389,7 +1389,7 @@ function GuildCard({ guild, onLeave }: { guild: GuildInfo; onLeave: () => void }
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-200 transition-colors">
       <div className="flex items-start gap-4">
-        <div className="w-14 h-14 rounded-xl bg-violet-100 flex items-center justify-center flex-shrink-0">
+        <div className="w-14 h-14 rounded-xl bg-violet-100 flex items-center justify-center shrink-0">
           {guild.icon ? (
             <img src={`https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png`} alt="" className="w-full h-full rounded-xl object-cover" />
           ) : (
@@ -1405,7 +1405,7 @@ function GuildCard({ guild, onLeave }: { guild: GuildInfo; onLeave: () => void }
             <span className={`inline-flex items-center gap-1 ${guild.bot_present ? "text-emerald-600" : "text-rose-600"}`}><Activity className="w-3 h-3" /> {guild.bot_present ? "Bot Present" : "Bot Missing"}</span>
           </div>
         </div>
-        <button onClick={onLeave} className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-medium hover:bg-rose-100 transition-colors flex-shrink-0">Leave</button>
+        <button onClick={onLeave} className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-medium hover:bg-rose-100 transition-colors shrink-0">Leave</button>
       </div>
     </div>
   );

@@ -284,7 +284,14 @@ CREATE TABLE IF NOT EXISTS automod_settings (
     phishing_allowlist TEXT NOT NULL DEFAULT '[]',
     invite_whitelist TEXT NOT NULL DEFAULT '[]',
     zalgo_blocked BOOLEAN NOT NULL DEFAULT 1,
-    dangerous_attachments_blocked BOOLEAN NOT NULL DEFAULT 1
+    dangerous_attachments_blocked BOOLEAN NOT NULL DEFAULT 1,
+    blocked_domains TEXT NOT NULL DEFAULT '[]',
+    max_message_length INTEGER NOT NULL DEFAULT 2000,
+    mention_window_seconds INTEGER NOT NULL DEFAULT 5,
+    mention_window_limit INTEGER NOT NULL DEFAULT 10,
+    actions_json TEXT NOT NULL DEFAULT '{}',
+    punishment_escalation TEXT NOT NULL DEFAULT '[]',
+    quarantine_role_id INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS automod_rules (
@@ -297,6 +304,8 @@ CREATE TABLE IF NOT EXISTS automod_rules (
     duration_seconds INTEGER DEFAULT 300,
     enabled BOOLEAN NOT NULL DEFAULT 1
 );
+CREATE INDEX IF NOT EXISTS idx_automod_rules_guild_enabled
+    ON automod_rules (guild_id, enabled);
 
 -- Reaction Roles / Button Roles
 CREATE TABLE IF NOT EXISTS reaction_roles (
@@ -563,8 +572,15 @@ CREATE TABLE IF NOT EXISTS automod_violations (
     matched_content TEXT NOT NULL DEFAULT '',
     action_taken TEXT NOT NULL DEFAULT 'delete',
     channel_id INTEGER,
+    message_id INTEGER,
+    action_success BOOLEAN NOT NULL DEFAULT 0,
+    action_error TEXT NOT NULL DEFAULT '',
     timestamp TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE INDEX IF NOT EXISTS idx_automod_violations_guild_time
+    ON automod_violations (guild_id, timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_automod_violations_user_time
+    ON automod_violations (guild_id, user_id, timestamp DESC);
 
 -- Flood Tracking (in-memory supported by DB for persistence across restarts)
 CREATE TABLE IF NOT EXISTS flood_tracking (
@@ -1485,6 +1501,16 @@ class SQLiteDatabaseManager:
             ("automod_settings", "flood_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
             ("automod_settings", "flood_messages", "INTEGER NOT NULL DEFAULT 5"),
             ("automod_settings", "dangerous_attachments_blocked", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("automod_settings", "blocked_domains", "TEXT NOT NULL DEFAULT '[]'"),
+            ("automod_settings", "max_message_length", "INTEGER NOT NULL DEFAULT 2000"),
+            ("automod_settings", "mention_window_seconds", "INTEGER NOT NULL DEFAULT 5"),
+            ("automod_settings", "mention_window_limit", "INTEGER NOT NULL DEFAULT 10"),
+            ("automod_settings", "actions_json", "TEXT NOT NULL DEFAULT '{}'"),
+            ("automod_settings", "punishment_escalation", "TEXT NOT NULL DEFAULT '[]'"),
+            ("automod_settings", "quarantine_role_id", "INTEGER"),
+            ("automod_violations", "message_id", "INTEGER"),
+            ("automod_violations", "action_success", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("automod_violations", "action_error", "TEXT NOT NULL DEFAULT ''"),
             ("member_levels", "voice_xp", "INTEGER NOT NULL DEFAULT 0"),
             ("member_levels", "voice_minutes", "INTEGER NOT NULL DEFAULT 0"),
             ("member_levels", "last_voice_xp_at", "TIMESTAMP"),

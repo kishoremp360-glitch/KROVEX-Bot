@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone, timedelta
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, List, Optional, Literal
 
 import discord
 from discord import app_commands
@@ -12,6 +12,7 @@ from discord.ext import commands
 
 from bot.core.context import UnifiedContext
 from bot.utils.embeds import EmbedBuilder, COLOR_PRIMARY, COLOR_SUCCESS, COLOR_ERROR, COLOR_WARNING, COLOR_DARK
+from bot.utils.logger import get_logger
 
 if TYPE_CHECKING:
     from bot.core.bot import DeathBot
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 BRAND = 0x2B2D31
+logger = get_logger("death_bot.automod.cog")
 
 FILTER_COLUMNS = {
     "bad_words": "bad_words_enabled",
@@ -83,9 +85,69 @@ def _invalidate_automod_cache(bot: "DeathBot", guild_id: int) -> None:
 class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanced automated moderation and filters"):
     """Advanced automated moderation: filters, custom rules, violation logs."""
 
+    settings_group = app_commands.Group(
+        name="settings",
+        description="Configure live AutoMod detection and enforcement.",
+    )
+
     def __init__(self, bot: "DeathBot") -> None:
         super().__init__()
         self.bot = bot
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        guild = interaction.guild
+        member = interaction.user
+        if guild is None:
+            await interaction.response.send_message("AutoMod commands can only be used in a server.", ephemeral=True)
+            return False
+        is_admin = (
+            getattr(getattr(member, "guild_permissions", None), "administrator", False)
+            or getattr(member, "id", None) == getattr(guild, "owner_id", None)
+        )
+        if not is_admin:
+            await interaction.response.send_message("Administrator permission is required.", ephemeral=True)
+        return bool(is_admin)
+
+    async def _require_runtime(self, ctx: UnifiedContext):
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return None
+        service = self.bot.get_cog("AutoModService") if hasattr(self.bot, "get_cog") else None
+        if service is None or not hasattr(service, "_inspect_message"):
+            await ctx.send_error(
+                "AutoMod Unavailable",
+                "Settings were not changed because the live detection service is not loaded.",
+            )
+            return None
+        return service
+
+    async def _persist_settings(self, ctx: UnifiedContext, updates: dict, title: str, message: str) -> bool:
+        service = await self._require_runtime(ctx)
+        if service is None or ctx.guild is None:
+            return False
+        try:
+            await _ensure_settings(self.bot, ctx.guild.id)
+            set_clause = ", ".join(f"{column}=?" for column in updates)
+            await self.bot.db.execute(
+                f"UPDATE automod_settings SET {set_clause} WHERE guild_id=?",
+                tuple(list(updates.values()) + [ctx.guild.id]),
+            )
+            _invalidate_automod_cache(self.bot, ctx.guild.id)
+            saved = await self.bot.db.fetchone(
+                "SELECT * FROM automod_settings WHERE guild_id=?", (ctx.guild.id,)
+            )
+            if not saved or any(saved.get(column) != value for column, value in updates.items()):
+                await ctx.send_error("AutoMod Save Failed", "The database did not confirm the requested settings.")
+                return False
+        except Exception as exc:
+            logger.exception("AutoMod settings write failed for guild %s.", ctx.guild.id)
+            await ctx.send_error(
+                "AutoMod Save Failed",
+                f"Database write failed ({type(exc).__name__}); settings were not confirmed.",
+            )
+            return False
+        await ctx.send_success(title, message)
+        return True
 
     # ══════════════════════════════════════════════════════════════════════════
     # 1. automod — full status overview
@@ -106,7 +168,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
 
         global_state = _bool_icon(s.get("enabled"))
         embed = EmbedBuilder.base(
-            title="🛡️ AutoMod Status — Enabled Successfully" if s.get("enabled") else "🛡️ AutoMod Status",
+            title="🛡️ AutoMod Status — Enabled" if s.get("enabled") else "🛡️ AutoMod Status",
             description=f"**Global AutoMod:** {global_state} {'Enabled' if s.get('enabled') else 'Disabled'}",
             color=COLOR_DARK,
             footer_text="KROVEX • AutoMod System",
@@ -164,16 +226,12 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
         if state not in ("enable", "disable"):
             await ctx.send_error("Invalid Argument", "Use `enable` or `disable`.")
             return
-        await _ensure_settings(self.bot, ctx.guild.id)
         enabled = 1 if state == "enable" else 0
-        await self.bot.db.execute(
-            "UPDATE automod_settings SET enabled=? WHERE guild_id=?",
-            (enabled, ctx.guild.id),
-        )
-        _invalidate_automod_cache(self.bot, ctx.guild.id)
-        await ctx.send_success(
+        await self._persist_settings(
+            ctx,
+            {"enabled": enabled},
             f"AutoMod {'Enabled' if enabled else 'Disabled'}",
-            f"AutoMod is now **{'enabled' if enabled else 'disabled'}** in this server."
+            f"AutoMod is now **{'enabled' if enabled else 'disabled'}** in this server.",
         )
 
     @commands.command(name="automodenable", help="Enable AutoMod for this server.")
@@ -295,7 +353,7 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
     async def automodstats_prefix(self, ctx: commands.Context) -> None:
         await self._execute_automodstats(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="automodstats", description="Show automod violation statistics.")
+    @settings_group.command(name="stats", description="Show AutoMod violation statistics.")
     @app_commands.default_permissions(administrator=True)
     async def automodstats_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_automodstats(UnifiedContext.from_interaction(interaction))
@@ -317,18 +375,13 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             await ctx.send_error("Internal Error", "Unknown toggle column.")
             return
         enabled = 1 if state == "enable" else 0
-        await _ensure_settings(self.bot, ctx.guild.id)
-        await self.bot.db.execute(
-            f"UPDATE automod_settings SET {col}=? WHERE guild_id=?",
-            (enabled, ctx.guild.id)
-        )
-
-        _invalidate_automod_cache(self.bot, ctx.guild.id)
         label = FILTER_LABELS.get(col, col)
         icon = "🟢" if enabled else "🔴"
-        await ctx.send_success(
+        await self._persist_settings(
+            ctx,
+            {col: enabled},
             f"{icon} Filter {'Enabled' if enabled else 'Disabled'}",
-            f"**{label}** filter is now **{'enabled' if enabled else 'disabled'}**."
+            f"**{label}** filter is now **{'enabled' if enabled else 'disabled'}**.",
         )
 
     # ══════════════════════════════════════════════════════════════════════════
@@ -1106,6 +1159,253 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             return
         await ctx.send_error("Invalid Action", "Use `add`, `remove`, or `list`.")
 
+    async def _execute_config(self, ctx: UnifiedContext) -> None:
+        service = await self._require_runtime(ctx)
+        if service is None or ctx.guild is None:
+            return
+        try:
+            settings = await _ensure_settings(self.bot, ctx.guild.id)
+            actions = json.loads(settings.get("actions_json", "{}") or "{}")
+            words = json.loads(settings.get("bad_words_list", "[]") or "[]")
+            domains = json.loads(settings.get("blocked_domains", "[]") or "[]")
+            escalation = json.loads(settings.get("punishment_escalation", "[]") or "[]")
+        except Exception as exc:
+            logger.exception("Could not read AutoMod settings for guild %s.", ctx.guild.id)
+            await ctx.send_error("AutoMod Config Unavailable", f"Could not load saved configuration ({type(exc).__name__}).")
+            return
+        if not isinstance(actions, dict) or not isinstance(words, list) or not isinstance(domains, list) or not isinstance(escalation, list):
+            await ctx.send_error("AutoMod Config Invalid", "Saved AutoMod configuration contains an invalid data shape.")
+            return
+
+        embed = EmbedBuilder.base(
+            title="🛡️ KROVEX AutoMod Configuration",
+            description=f"**Enforcement engine:** Active\n**Guild AutoMod:** {'Enabled' if settings.get('enabled') else 'Disabled'}",
+            color=BRAND,
+        )
+        embed.add_field(
+            name="Detection thresholds",
+            value=(
+                f"Spam: {settings.get('flood_messages', 5)} messages / {settings.get('flood_interval_seconds', 1)}s\n"
+                f"Mentions: {settings.get('mention_limit', 5)} / message; "
+                f"{settings.get('mention_window_limit', 10)} / {settings.get('mention_window_seconds', 5)}s\n"
+                f"Caps: {settings.get('caps_percentage', 70)}% from {settings.get('caps_min_chars', 10)} letters\n"
+                f"Emoji: {settings.get('emoji_limit', 8)} / message\n"
+                f"Message length: {settings.get('max_message_length', 2000)} characters"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="Configured content",
+            value=f"Blocked words: {len(words)} · Blocked domains: {len(domains)} · Escalation steps: {len(escalation)}",
+            inline=False,
+        )
+        if actions:
+            embed.add_field(
+                name="Punishment actions",
+                value="\n".join(f"`{rule}` → `{action}`" for rule, action in sorted(actions.items())[:12]),
+                inline=False,
+            )
+        await ctx.reply(embed=embed)
+
+    async def _execute_module_config(self, ctx: UnifiedContext, module: str, enabled: bool, **options) -> None:
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        field_maps = {
+            "spam": ("flood_enabled", "repeat_enabled"),
+            "mentions": ("mentions_enabled",),
+            "links": ("links_blocked",),
+            "words": ("bad_words_enabled",),
+            "caps": ("caps_enabled",),
+            "emoji": ("emojis_enabled",),
+            "flood": ("flood_enabled",),
+        }
+        fields = field_maps.get(module)
+        if fields is None:
+            await ctx.send_error("Invalid Module", "Unknown AutoMod module.")
+            return
+        updates = {column: int(enabled) for column in fields}
+        if module in {"spam", "flood"}:
+            messages = int(options.get("messages", 5))
+            seconds = int(options.get("seconds", 5 if module == "spam" else 1))
+            if not 2 <= messages <= 30 or not 1 <= seconds <= 60:
+                await ctx.send_error("Invalid Threshold", "Message count must be 2–30 and the window 1–60 seconds.")
+                return
+            updates.update({"flood_messages": messages, "repeat_threshold": messages, "flood_interval_seconds": seconds})
+        elif module == "mentions":
+            limit = int(options.get("limit", 5))
+            window = int(options.get("window", 5))
+            window_limit = int(options.get("window_limit", 10))
+            if not 1 <= limit <= 20 or not 1 <= window <= 300 or not 1 <= window_limit <= 100:
+                await ctx.send_error("Invalid Threshold", "Mention limit must be 1–20; window 1–300s; window count 1–100.")
+                return
+            updates.update({"mention_limit": limit, "mention_window_seconds": window, "mention_window_limit": window_limit})
+        elif module == "caps":
+            percentage = int(options.get("percentage", 70))
+            min_chars = int(options.get("min_chars", 10))
+            if not 50 <= percentage <= 100 or not 3 <= min_chars <= 500:
+                await ctx.send_error("Invalid Threshold", "Caps percentage must be 50–100 and minimum letters 3–500.")
+                return
+            updates.update({"caps_percentage": percentage, "caps_min_chars": min_chars})
+        elif module == "emoji":
+            limit = int(options.get("limit", 8))
+            if not 1 <= limit <= 50:
+                await ctx.send_error("Invalid Threshold", "Emoji limit must be between 1 and 50.")
+                return
+            updates["emoji_limit"] = limit
+        elif module == "words":
+            word = (options.get("word") or "").strip().casefold()
+            operation = options.get("operation")
+            if bool(word) != bool(operation) or operation not in (None, "add", "remove"):
+                await ctx.send_error("Invalid Word Operation", "Provide both a word and add/remove operation, or neither.")
+                return
+            if word:
+                try:
+                    settings = await _ensure_settings(self.bot, ctx.guild.id)
+                    words = json.loads(settings.get("bad_words_list", "[]") or "[]")
+                except Exception as exc:
+                    await ctx.send_error("AutoMod Read Failed", f"Could not load blocked words ({type(exc).__name__}).")
+                    return
+                if operation == "add" and word not in words:
+                    words.append(word)
+                elif operation == "remove" and word in words:
+                    words.remove(word)
+                elif operation == "remove":
+                    await ctx.send_error("Word Not Found", f"`{word}` is not in the blocked-word list.")
+                    return
+                updates["bad_words_list"] = json.dumps(words)
+        await self._persist_settings(
+            ctx,
+            updates,
+            f"{module.title()} protection saved",
+            f"{module.title()} detection is {'enabled' if enabled else 'disabled'}; saved settings were reloaded by the active engine.",
+        )
+
+    async def _execute_action(self, ctx: UnifiedContext, rule: str, action: str) -> None:
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        if action not in {"delete", "warn", "timeout", "kick", "ban", "quarantine", "dm"}:
+            await ctx.send_error("Invalid Action", "Choose delete, warn, timeout, kick, ban, quarantine, or dm.")
+            return
+        try:
+            settings = await _ensure_settings(self.bot, ctx.guild.id)
+            actions = json.loads(settings.get("actions_json", "{}") or "{}")
+            if not isinstance(actions, dict):
+                raise ValueError("actions_json must be an object")
+            if action == "quarantine" and not settings.get("quarantine_role_id"):
+                await ctx.send_error("Quarantine Not Configured", "Set an AutoMod quarantine role before selecting this action.")
+                return
+            actions[rule] = action
+            updates = {"actions_json": json.dumps(actions, sort_keys=True)}
+        except Exception as exc:
+            await ctx.send_error("AutoMod Read Failed", f"Could not update action policy ({type(exc).__name__}).")
+            return
+        await self._persist_settings(ctx, updates, "Punishment Saved", f"`{rule}` violations will use `{action}` when enforcement succeeds.")
+
+    async def _execute_limit(self, ctx: UnifiedContext, rule: str, limit: int, seconds: Optional[int] = None) -> None:
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        column_limits = {
+            "spam": ("flood_messages", 2, 30),
+            "flood": ("flood_messages", 2, 30),
+            "repeat": ("repeat_threshold", 2, 30),
+            "mentions": ("mention_limit", 1, 20),
+            "emoji": ("emoji_limit", 1, 50),
+            "caps": ("caps_percentage", 50, 100),
+            "length": ("max_message_length", 0, 4000),
+        }
+        config = column_limits.get(rule)
+        if config is None:
+            await ctx.send_error("Invalid Rule", "Unknown threshold rule.")
+            return
+        column, minimum, maximum = config
+        if not minimum <= limit <= maximum:
+            await ctx.send_error(
+                "Invalid Threshold",
+                f"`{rule}` must be between {minimum} and {maximum}."
+                + (" (0 disables the length limit)." if rule == "length" else ""),
+            )
+            return
+        updates = {column: limit}
+        if rule == "spam":
+            updates["repeat_threshold"] = limit
+        if seconds is not None:
+            if not 1 <= seconds <= 300:
+                await ctx.send_error("Invalid Window", "The time window must be between 1 and 300 seconds.")
+                return
+            if rule in {"spam", "flood"}:
+                updates["flood_interval_seconds"] = seconds
+            elif rule == "mentions":
+                updates["mention_window_seconds"] = seconds
+                updates["mention_window_limit"] = limit
+        await self._persist_settings(ctx, updates, "AutoMod Limit Saved", f"`{rule}` threshold is now `{limit}`.")
+
+    async def _execute_blocked_domain(self, ctx: UnifiedContext, operation: str, domain: Optional[str]) -> None:
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        if operation not in {"add", "remove", "list"}:
+            await ctx.send_error("Invalid Operation", "Use add, remove, or list.")
+            return
+        try:
+            settings = await _ensure_settings(self.bot, ctx.guild.id)
+            domains = json.loads(settings.get("blocked_domains", "[]") or "[]")
+            if operation == "list":
+                await ctx.send_info("Blocked Domains", ", ".join(f"`{item}`" for item in domains) or "No blocked domains.")
+                return
+            normalized = (domain or "").lower().strip().rstrip(".")
+            normalized = normalized.removeprefix("https://").removeprefix("http://").split("/", 1)[0]
+            if not normalized or " " in normalized or "." not in normalized:
+                await ctx.send_error("Invalid Domain", "Provide a hostname such as `example.com`.")
+                return
+            if operation == "add" and normalized not in domains:
+                domains.append(normalized)
+            elif operation == "remove" and normalized not in domains:
+                await ctx.send_error("Domain Not Found", f"`{normalized}` is not blocked.")
+                return
+            elif operation == "remove":
+                domains.remove(normalized)
+            updates = {"blocked_domains": json.dumps(domains)}
+        except Exception as exc:
+            await ctx.send_error("AutoMod Read Failed", f"Could not update blocked domains ({type(exc).__name__}).")
+            return
+        await self._persist_settings(ctx, updates, "Blocked Domains Saved", f"`{normalized}` was {operation}ed.")
+
+    async def _execute_raid(self, ctx: UnifiedContext, enabled: bool, joins: int, seconds: int) -> None:
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        security_service = self.bot.get_cog("SecurityService") if hasattr(self.bot, "get_cog") else None
+        if security_service is None or not hasattr(security_service, "on_member_join"):
+            await ctx.send_error("Raid Protection Unavailable", "SecurityService is not loaded; no settings were changed.")
+            return
+        if not 2 <= joins <= 100 or not 1 <= seconds <= 300:
+            await ctx.send_error("Invalid Threshold", "Join threshold must be 2–100 and window 1–300 seconds.")
+            return
+        try:
+            await self.bot.db.execute("INSERT OR IGNORE INTO security_settings (guild_id) VALUES (?)", (ctx.guild.id,))
+            await self.bot.db.execute(
+                "UPDATE security_settings SET anti_raid=?, join_rate_max=?, join_rate_seconds=? WHERE guild_id=?",
+                (int(enabled), joins, seconds, ctx.guild.id),
+            )
+            saved = await self.bot.db.fetchone(
+                "SELECT anti_raid, join_rate_max, join_rate_seconds FROM security_settings WHERE guild_id=?",
+                (ctx.guild.id,),
+            )
+            if not saved or int(saved["anti_raid"]) != int(enabled) or int(saved["join_rate_max"]) != joins or int(saved["join_rate_seconds"]) != seconds:
+                raise RuntimeError("saved raid settings did not match requested values")
+        except Exception as exc:
+            logger.exception("AutoMod raid configuration failed for guild %s.", ctx.guild.id)
+            await ctx.send_error("Raid Settings Failed", f"Could not persist raid settings ({type(exc).__name__}).")
+            return
+        await ctx.send_success(
+            "Raid Protection Saved",
+            f"SecurityService raid detection is {'enabled' if enabled else 'disabled'} "
+            f"at {joins} joins per {seconds}s. No raid punishment is claimed unless its configured policy succeeds.",
+        )
+
     @commands.command(name="domainallowlist", help="Manage per-guild phishing domain allowlist (add/remove/list).")
     @commands.has_permissions(administrator=True)
     async def domainallowlist_prefix(self, ctx: commands.Context, action: str, domain: Optional[str] = None) -> None:
@@ -1135,6 +1435,328 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
         else:
             await uctx.send_error("Native AutoMod Sync", msg)
 
+    @app_commands.command(name="config", description="Show the persisted AutoMod configuration and runtime status.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_config_slash(self, interaction: discord.Interaction) -> None:
+        await self._execute_config(UnifiedContext.from_interaction(interaction))
+
+    @settings_group.command(name="status", description="Show AutoMod runtime status.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_status_slash(self, interaction: discord.Interaction) -> None:
+        await self._execute_automod(UnifiedContext.from_interaction(interaction))
+
+    @commands.command(name="automodconfig", help="Show the live AutoMod configuration.")
+    @commands.has_permissions(administrator=True)
+    async def automod_config_prefix(self, ctx: commands.Context) -> None:
+        await self._execute_config(UnifiedContext.from_prefix(ctx))
+
+    @settings_group.command(name="enable", description="Enable live AutoMod for this server.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_enable_slash(self, interaction: discord.Interaction) -> None:
+        await self._execute_global_toggle(UnifiedContext.from_interaction(interaction), "enable")
+
+    @settings_group.command(name="disable", description="Disable live AutoMod and preserve its configuration.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_disable_slash(self, interaction: discord.Interaction) -> None:
+        await self._execute_global_toggle(UnifiedContext.from_interaction(interaction), "disable")
+
+    @settings_group.command(name="reset", description="Disable AutoMod and reset settings; preserve rules and incident history.")
+    @app_commands.describe(confirm="Confirm resetting AutoMod settings (custom rules and logs are preserved).")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_reset_slash(self, interaction: discord.Interaction, confirm: bool = False) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        if not confirm:
+            await ctx.send_info(
+                "Confirmation Required",
+                "No changes made. Run `/automod settings reset` with `confirm` enabled. This disables AutoMod and resets thresholds, exemptions, word/domain lists, action overrides, and escalation settings; custom rules and incident history remain.",
+            )
+            return
+        await self._reset_settings(ctx)
+
+    @commands.command(name="automodreset", help="Reset AutoMod settings; add 'confirm' to apply.")
+    @commands.has_permissions(administrator=True)
+    async def automod_reset_prefix(self, ctx: commands.Context, confirm: Optional[str] = None) -> None:
+        if (confirm or "").casefold() != "confirm":
+            await ctx.send_info("Confirmation Required", "No changes made. Run `automodreset confirm` to reset settings.")
+            return
+        await self._reset_settings(UnifiedContext.from_prefix(ctx))
+
+    async def _reset_settings(self, ctx: UnifiedContext) -> None:
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        defaults = {
+            "enabled": 0, "bad_words_enabled": 1, "bad_words_list": "[]",
+            "invites_blocked": 1, "links_blocked": 0, "caps_enabled": 1,
+            "caps_min_chars": 10, "caps_percentage": 70, "emojis_enabled": 1,
+            "emoji_limit": 8, "mention_limit": 5, "mentions_enabled": 1,
+            "repeat_enabled": 1, "repeat_threshold": 3, "flood_enabled": 1,
+            "flood_messages": 5, "flood_interval_seconds": 1.0,
+            "exempt_roles": "[]", "exempt_channels": "[]", "blocked_domains": "[]",
+            "max_message_length": 2000, "mention_window_seconds": 5,
+            "mention_window_limit": 10, "actions_json": "{}",
+            "punishment_escalation": "[]", "quarantine_role_id": None,
+        }
+        await self._persist_settings(
+            ctx, defaults, "AutoMod Settings Reset",
+            "AutoMod is disabled; thresholds, exemptions, lists, and action overrides were reset. Custom rules and incident history were preserved.",
+        )
+
+    @settings_group.command(name="test", description="Safely simulate AutoMod detection against sample content.")
+    @app_commands.describe(message="Text to test. No messages will be deleted and nobody will be punished.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_test_slash(self, interaction: discord.Interaction, message: str) -> None:
+        await self._execute_test(UnifiedContext.from_interaction(interaction), message)
+
+    @commands.command(name="automodtest", help="Safely test sample text against AutoMod rules.")
+    @commands.has_permissions(administrator=True)
+    async def automod_test_prefix(self, ctx: commands.Context, *, message: str) -> None:
+        await self._execute_test(UnifiedContext.from_prefix(ctx), message)
+
+    async def _execute_test(self, ctx: UnifiedContext, message: str) -> None:
+        service = await self._require_runtime(ctx)
+        if service is None or ctx.guild is None:
+            return
+        try:
+            hits = await service.evaluate_message(ctx.guild.id, message)
+        except Exception as exc:
+            logger.exception("AutoMod dry-run failed for guild %s.", ctx.guild.id)
+            await ctx.send_error("AutoMod Test Failed", f"Could not evaluate sample content ({type(exc).__name__}).")
+            return
+        if not hits:
+            await ctx.send_info("AutoMod Test", "No content-based rules matched. Rate-window rules require real message history.")
+            return
+        details = "\n".join(f"• `{hit['rule']}` → `{hit['action']}` ({hit['reason']})" for hit in hits[:10])
+        await ctx.send_info("AutoMod Safe Simulation", details + "\n\nNo Discord action was attempted.")
+
+    @settings_group.command(name="action", description="Set the enforcement action for a detector.")
+    @app_commands.describe(rule="Detection module", action="Action to execute after a match.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_action_slash(
+        self,
+        interaction: discord.Interaction,
+        rule: Literal["bad_words", "invites", "links", "blocked_domain", "caps", "emoji", "mentions", "flood", "repeat", "phishing", "attachment", "sticker", "zalgo", "message_length"],
+        action: Literal["delete", "warn", "timeout", "kick", "ban", "quarantine", "dm"],
+    ) -> None:
+        await self._execute_action(UnifiedContext.from_interaction(interaction), rule, action)
+
+    @settings_group.command(name="limit", description="Set a detector threshold and optional time window.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_limit_slash(
+        self,
+        interaction: discord.Interaction,
+        rule: Literal["spam", "flood", "repeat", "mentions", "emoji", "caps", "length"],
+        limit: app_commands.Range[int, 0, 4000],
+        seconds: Optional[app_commands.Range[int, 1, 300]] = None,
+    ) -> None:
+        await self._execute_limit(UnifiedContext.from_interaction(interaction), rule, limit, seconds)
+
+    @settings_group.command(name="cooldown", description="Set the per-user flood window in seconds.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_cooldown_slash(self, interaction: discord.Interaction, seconds: app_commands.Range[int, 1, 60]) -> None:
+        await self._persist_settings(
+            UnifiedContext.from_interaction(interaction),
+            {"flood_interval_seconds": seconds},
+            "AutoMod Cooldown Saved",
+            f"Message flood window set to {seconds} second(s).",
+        )
+
+    @settings_group.command(name="spam", description="Configure repeated and rapid-message protection.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_spam_slash(
+        self, interaction: discord.Interaction, enabled: bool,
+        messages: app_commands.Range[int, 2, 30] = 5,
+        seconds: app_commands.Range[int, 1, 60] = 5,
+    ) -> None:
+        await self._execute_module_config(UnifiedContext.from_interaction(interaction), "spam", enabled, messages=messages, seconds=seconds)
+
+    @settings_group.command(name="mentions", description="Configure per-message and rolling mention protection.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_mentions_slash(
+        self, interaction: discord.Interaction, enabled: bool,
+        limit: app_commands.Range[int, 1, 20] = 5,
+        window: app_commands.Range[int, 1, 300] = 5,
+        window_limit: app_commands.Range[int, 1, 100] = 10,
+    ) -> None:
+        await self._execute_module_config(
+            UnifiedContext.from_interaction(interaction), "mentions", enabled,
+            limit=limit, window=window, window_limit=window_limit,
+        )
+
+    @settings_group.command(name="links", description="Configure external-link filtering.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_links_slash(self, interaction: discord.Interaction, enabled: bool) -> None:
+        await self._execute_module_config(UnifiedContext.from_interaction(interaction), "links", enabled)
+
+    @settings_group.command(name="words", description="Toggle blocked-word filtering or add/remove a blocked phrase.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_words_slash(
+        self, interaction: discord.Interaction, enabled: bool,
+        operation: Optional[Literal["add", "remove"]] = None, word: Optional[str] = None,
+    ) -> None:
+        await self._execute_module_config(
+            UnifiedContext.from_interaction(interaction), "words", enabled, operation=operation, word=word,
+        )
+
+    @settings_group.command(name="caps", description="Configure excessive-caps protection.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_caps_slash(
+        self, interaction: discord.Interaction, enabled: bool,
+        percentage: app_commands.Range[int, 50, 100] = 70,
+        min_chars: app_commands.Range[int, 3, 500] = 10,
+    ) -> None:
+        await self._execute_module_config(
+            UnifiedContext.from_interaction(interaction), "caps", enabled,
+            percentage=percentage, min_chars=min_chars,
+        )
+
+    @settings_group.command(name="emoji", description="Configure emoji-spam protection.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_emoji_slash(
+        self, interaction: discord.Interaction, enabled: bool,
+        limit: app_commands.Range[int, 1, 50] = 8,
+    ) -> None:
+        await self._execute_module_config(UnifiedContext.from_interaction(interaction), "emoji", enabled, limit=limit)
+
+    @settings_group.command(name="flood", description="Configure rapid-message flood protection.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_flood_slash(
+        self, interaction: discord.Interaction, enabled: bool,
+        messages: app_commands.Range[int, 2, 30] = 5,
+        seconds: app_commands.Range[int, 1, 60] = 1,
+    ) -> None:
+        await self._execute_module_config(UnifiedContext.from_interaction(interaction), "flood", enabled, messages=messages, seconds=seconds)
+
+    @settings_group.command(name="domain", description="Add, remove, or list blocked URL domains.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_domain_slash(
+        self, interaction: discord.Interaction,
+        operation: Literal["add", "remove", "list"], domain: Optional[str] = None,
+    ) -> None:
+        await self._execute_blocked_domain(UnifiedContext.from_interaction(interaction), operation, domain)
+
+    @settings_group.command(name="raid", description="Configure the existing SecurityService join-rate detector.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_raid_slash(
+        self, interaction: discord.Interaction, enabled: bool,
+        joins: app_commands.Range[int, 2, 100] = 5,
+        seconds: app_commands.Range[int, 1, 300] = 10,
+    ) -> None:
+        await self._execute_raid(UnifiedContext.from_interaction(interaction), enabled, joins, seconds)
+
+    @settings_group.command(name="quarantine-role", description="Set the role used by AutoMod quarantine actions.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_quarantine_role_slash(self, interaction: discord.Interaction, role: discord.Role) -> None:
+        await self._persist_settings(
+            UnifiedContext.from_interaction(interaction),
+            {"quarantine_role_id": role.id},
+            "Quarantine Role Saved",
+            f"{role.mention} will be assigned for configured quarantine actions.",
+        )
+
+    @settings_group.command(name="escalation", description="Add a timeout escalation step after a violation count.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_escalation_slash(
+        self, interaction: discord.Interaction,
+        threshold: app_commands.Range[int, 2, 50],
+        duration_minutes: app_commands.Range[int, 1, 40320],
+    ) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        try:
+            settings = await _ensure_settings(self.bot, ctx.guild.id)
+            policy = json.loads(settings.get("punishment_escalation", "[]") or "[]")
+            if not isinstance(policy, list):
+                raise ValueError("punishment_escalation must be a list")
+            policy = [step for step in policy if int(step.get("threshold", 0)) != threshold]
+            policy.append({"threshold": threshold, "action": "timeout", "duration_seconds": duration_minutes * 60})
+            policy.sort(key=lambda step: int(step["threshold"]))
+        except Exception as exc:
+            await ctx.send_error("Escalation Read Failed", f"Could not update escalation policy ({type(exc).__name__}).")
+            return
+        await self._persist_settings(
+            ctx, {"punishment_escalation": json.dumps(policy)},
+            "Escalation Saved", f"Violation #{threshold} and later matching steps will timeout for {duration_minutes} minute(s).",
+        )
+
+    @settings_group.command(name="exempt", description="Add or remove an exempt role or channel.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_exempt_slash(
+        self, interaction: discord.Interaction,
+        operation: Literal["add", "remove"],
+        role: Optional[discord.Role] = None,
+        channel: Optional[discord.TextChannel] = None,
+    ) -> None:
+        if (role is None) == (channel is None):
+            await UnifiedContext.from_interaction(interaction).send_error(
+                "Choose One Target", "Provide exactly one role or channel."
+            )
+            return
+        target = f"<@&{role.id}>" if role is not None else f"<#{channel.id}>"
+        await self._execute_automodexempt(UnifiedContext.from_interaction(interaction), operation, target)
+
+    @settings_group.command(name="whitelist", description="Manage AutoMod exemptions for a role or channel.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_whitelist_slash(
+        self, interaction: discord.Interaction,
+        operation: Literal["add", "remove"],
+        role: Optional[discord.Role] = None,
+        channel: Optional[discord.TextChannel] = None,
+    ) -> None:
+        if (role is None) == (channel is None):
+            await UnifiedContext.from_interaction(interaction).send_error(
+                "Choose One Target", "Provide exactly one role or channel."
+            )
+            return
+        target = f"<@&{role.id}>" if role is not None else f"<#{channel.id}>"
+        await self._execute_automodexempt(UnifiedContext.from_interaction(interaction), operation, target)
+
+    @settings_group.command(name="incidents", description="Show stored AutoMod action results.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_incidents_slash(self, interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 10) -> None:
+        await self._execute_incidents(UnifiedContext.from_interaction(interaction), limit)
+
+    @settings_group.command(name="clear", description="Clear AutoMod violation history after confirmation.")
+    @app_commands.default_permissions(administrator=True)
+    async def automod_clear_slash(self, interaction: discord.Interaction, confirm: bool = False) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        if not confirm:
+            await ctx.send_info("Confirmation Required", "No changes made. Set `confirm` to true to delete this server's AutoMod incident history.")
+            return
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        try:
+            await self.bot.db.execute("DELETE FROM automod_violations WHERE guild_id=?", (ctx.guild.id,))
+        except Exception as exc:
+            await ctx.send_error("AutoMod Clear Failed", f"Could not clear incident history ({type(exc).__name__}).")
+            return
+        await ctx.send_success("AutoMod History Cleared", "Stored AutoMod incidents for this server were deleted.")
+
+    async def _execute_incidents(self, ctx: UnifiedContext, limit: int) -> None:
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+        try:
+            rows = await self.bot.db.fetchall(
+                "SELECT user_id, rule_type, action_taken, action_success, action_error, timestamp "
+                "FROM automod_violations WHERE guild_id=? ORDER BY timestamp DESC LIMIT ?",
+                (ctx.guild.id, limit),
+            )
+        except Exception as exc:
+            await ctx.send_error("AutoMod Incidents Unavailable", f"Could not read incident history ({type(exc).__name__}).")
+            return
+        if not rows:
+            await ctx.send_info("AutoMod Incidents", "No stored incidents for this server.")
+            return
+        details = "\n".join(
+            f"• <@{row['user_id']}> `{row['rule_type']}` → `{row['action_taken']}` "
+            f"({'success' if row['action_success'] else 'failed'}{': ' + row['action_error'] if row['action_error'] else ''})"
+            for row in rows
+        )
+        await ctx.send_info("AutoMod Incident Results", details)
 
 # ── setup ─────────────────────────────────────────────────────────────────────
 

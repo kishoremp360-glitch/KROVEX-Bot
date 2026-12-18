@@ -27,6 +27,7 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
 
     def __init__(self, bot: DeathBot) -> None:
         self.bot = bot
+        self._groq_key_index = 0
 
     async def _execute_coinflip(
         self,
@@ -321,11 +322,17 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
         if len(user_text) > max_input:
             await ctx.send_error("Too long", f"Please keep input under {max_input} characters.")
             return
-        api_key = getattr(getattr(self.bot, "config", None), "groq_api_key", None)
+        config = getattr(self.bot, "config", None)
+        api_keys = getattr(config, "groq_api_keys", []) or []
+        if not api_keys:
+            legacy_key = getattr(config, "groq_api_key", None)
+            api_keys = [legacy_key] if legacy_key else []
         model = getattr(getattr(self.bot, "config", None), "groq_model", "llama-3.1-8b-instant")
-        if not api_key:
+        if not api_keys:
             await ctx.send_error("AI not configured", "GROQ_API_KEY is not set on the bot.")
             return
+        api_key = api_keys[self._groq_key_index % len(api_keys)]
+        self._groq_key_index = (self._groq_key_index + 1) % len(api_keys)
         payload = {
             "model": model,
             "messages": [

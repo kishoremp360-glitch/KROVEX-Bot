@@ -59,7 +59,7 @@ async def test_floodlimit_and_filter_toggle_persist_to_real_db(tmp_path):
     await db.connect()
     bot = MagicMock()
     bot.db = db
-    bot.get_cog = MagicMock(return_value=None)
+    bot.get_cog = MagicMock(return_value=MagicMock(_inspect_message=AsyncMock()))
     cog = AutoMod(bot)
     ctx = MagicMock(spec=UnifiedContext)
     ctx.guild = MagicMock()
@@ -82,5 +82,49 @@ async def test_floodlimit_and_filter_toggle_persist_to_real_db(tmp_path):
         await cog._execute_global_toggle(ctx, "enable")
         row = await db.fetchone("SELECT enabled FROM automod_settings WHERE guild_id=?", (424242,))
         assert row["enabled"] == 1
+    finally:
+        await db.close()
+
+
+@pytest.mark.asyncio
+async def test_new_automod_settings_persist_by_guild_and_invalidate_runtime_cache(tmp_path):
+    db = SQLiteDatabaseManager(tmp_path / "automod_new_settings.sqlite")
+    await db.connect()
+    runtime = MagicMock()
+    runtime._inspect_message = AsyncMock()
+    runtime.invalidate_guild_cache = MagicMock()
+    bot = MagicMock()
+    bot.db = db
+    bot.get_cog = MagicMock(return_value=runtime)
+    cog = AutoMod(bot)
+    ctx = MagicMock(spec=UnifiedContext)
+    ctx.guild = MagicMock()
+    ctx.guild.id = 424242
+    ctx.send_success = AsyncMock()
+    ctx.send_error = AsyncMock()
+    ctx.send_info = AsyncMock()
+    try:
+        await cog._execute_module_config(
+            ctx, "mentions", True, limit=4, window=10, window_limit=15
+        )
+        await cog._execute_blocked_domain(ctx, "add", "https://bad.example/path")
+        await cog._execute_limit(ctx, "length", 0)
+
+        row = await db.fetchone(
+            "SELECT mentions_enabled, mention_limit, mention_window_seconds, "
+            "mention_window_limit, blocked_domains, max_message_length "
+            "FROM automod_settings WHERE guild_id=?",
+            (424242,),
+        )
+        assert row["mentions_enabled"] == 1
+        assert row["mention_limit"] == 4
+        assert row["mention_window_seconds"] == 10
+        assert row["mention_window_limit"] == 15
+        assert row["blocked_domains"] == '["bad.example"]'
+        assert row["max_message_length"] == 0
+        assert await db.fetchone(
+            "SELECT guild_id FROM automod_settings WHERE guild_id=?", (424243,)
+        ) is None
+        assert runtime.invalidate_guild_cache.call_count == 3
     finally:
         await db.close()

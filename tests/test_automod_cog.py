@@ -1,5 +1,6 @@
 """Unit tests for the Advanced AutoMod Cog and Service."""
 
+import asyncio
 import json
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock
@@ -174,7 +175,49 @@ async def test_automod_logs_failed_timeout_as_failed():
     message.delete = AsyncMock()
 
     applied = await service._apply_action(message, action="timeout", reason="test")
-    assert applied == "timeout_5m_failed+delete"
+    assert applied == "timeout_5m_failed+delete:Forbidden"
+
+
+@pytest.mark.asyncio
+async def test_automod_safe_simulation_matches_length_and_blocked_domain_without_actions():
+    bot = MagicMock()
+    bot.db = MagicMock()
+    bot.db.fetchone = AsyncMock(return_value={
+        "enabled": 1,
+        "max_message_length": 8,
+        "blocked_domains": '["bad.example"]',
+        "actions_json": '{"message_length":"delete","blocked_domain":"ban"}',
+    })
+    bot.db.fetchall = AsyncMock(return_value=[])
+    service = AutoModService(bot)
+
+    hits = await service.evaluate_message(123, "visit https://sub.bad.example now")
+
+    assert [(hit["rule"], hit["action"]) for hit in hits] == [
+        ("message_length", "delete"),
+        ("blocked_domain", "ban"),
+    ]
+    assert not service._flood_tracker
+    assert not service._mention_tracker
+
+
+@pytest.mark.asyncio
+async def test_automod_claims_each_message_event_once_but_allows_edits():
+    service = AutoModService(MagicMock())
+    message = MagicMock(spec=discord.Message)
+    message.id = 987654
+    message.guild = MagicMock(spec=discord.Guild, id=123456)
+    message.content = "first version"
+
+    results = await asyncio.gather(
+        service._claim_message_event(message),
+        service._claim_message_event(message),
+    )
+    assert sum(results) == 1
+
+    message.content = "edited version"
+    assert await service._claim_message_event(message) is True
+    assert await service._claim_message_event(message) is False
 
 
 @pytest.mark.asyncio

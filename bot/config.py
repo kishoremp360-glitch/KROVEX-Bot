@@ -80,11 +80,15 @@ class BotConfig:
 
     # KROVEX SOUL & AI Engine configuration (Phase 2)
     gemini_api_key: Optional[str] = None
+    gemini_api_keys: List[str] = field(default_factory=list)
     groq_api_key: Optional[str] = None
+    groq_api_keys: List[str] = field(default_factory=list)
     groq_model: str = "llama-3.1-8b-instant"
     openai_api_key: Optional[str] = None
+    openai_api_keys: List[str] = field(default_factory=list)
     openai_model: str = "gpt-4o-mini"
     anthropic_api_key: Optional[str] = None
+    anthropic_api_keys: List[str] = field(default_factory=list)
     anthropic_model: str = "claude-3-5-haiku-20241022"
     soul_enabled: bool = False
     soul_model: str = "gemini-3.5-flash-lite"
@@ -252,7 +256,34 @@ class BotConfig:
             except ValueError:
                 return default
 
+        def parse_api_keys(provider: str) -> List[str]:
+            keys: List[str] = []
+            raw_keys = (
+                os.getenv(f"{provider}_API_KEY", ""),
+                os.getenv(f"{provider}_API_KEYS", ""),
+            )
+            for raw in raw_keys:
+                keys.extend(
+                    key.strip().strip("'\"")
+                    for key in re.split(r"[,;]", raw)
+                    if key.strip().strip("'\"")
+                )
+
+            indexed_keys = []
+            pattern = re.compile(rf"^{re.escape(provider)}_API_KEY_(\d+)$")
+            for name, value in os.environ.items():
+                match = pattern.fullmatch(name)
+                if match and value.strip():
+                    indexed_keys.append((int(match.group(1)), value.strip().strip("'\"")))
+            keys.extend(key for _, key in sorted(indexed_keys))
+
+            return list(dict.fromkeys(keys))
+
         mongodb_uri = os.getenv("MONGODB_URI", "").strip()
+        gemini_api_keys = parse_api_keys("GEMINI")
+        groq_api_keys = parse_api_keys("GROQ")
+        openai_api_keys = parse_api_keys("OPENAI")
+        anthropic_api_keys = parse_api_keys("ANTHROPIC")
         return cls(
             token=token,
             client_id=client_id,
@@ -287,12 +318,16 @@ class BotConfig:
             dashboard_redirect_uri=os.getenv("DASHBOARD_REDIRECT_URI", "").strip() or None,
             session_secret_key=os.getenv("SESSION_SECRET_KEY", "").strip() or None,
             vault_encryption_key=os.getenv("VAULT_ENCRYPTION_KEY", "").strip() or None,
-            gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip() or None,
-            groq_api_key=os.getenv("GROQ_API_KEY", "").strip() or None,
+            gemini_api_key=gemini_api_keys[0] if gemini_api_keys else None,
+            gemini_api_keys=gemini_api_keys,
+            groq_api_key=groq_api_keys[0] if groq_api_keys else None,
+            groq_api_keys=groq_api_keys,
             groq_model=os.getenv("GROQ_MODEL", "llama-3.1-8b-instant").strip() or "llama-3.1-8b-instant",
-            openai_api_key=os.getenv("OPENAI_API_KEY", "").strip() or None,
+            openai_api_key=openai_api_keys[0] if openai_api_keys else None,
+            openai_api_keys=openai_api_keys,
             openai_model=os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini",
-            anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", "").strip() or None,
+            anthropic_api_key=anthropic_api_keys[0] if anthropic_api_keys else None,
+            anthropic_api_keys=anthropic_api_keys,
             anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-20241022").strip() or "claude-3-5-haiku-20241022",
             soul_enabled=parse_bool("SOUL_ENABLED", False),
             soul_model=os.getenv("SOUL_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite",
@@ -406,7 +441,13 @@ class BotConfig:
             "dashboard_redirect_uri": self.dashboard_redirect_uri,
             "session_secret_key": "***REDACTED***" if self.session_secret_key else "NOT_SET",
             "gemini_api_key": "***REDACTED***" if self.gemini_api_key else "NOT_SET",
+            "gemini_api_key_count": len(self.gemini_api_keys) or int(bool(self.gemini_api_key)),
             "groq_api_key": "***REDACTED***" if self.groq_api_key else "NOT_SET",
+            "groq_api_key_count": len(self.groq_api_keys) or int(bool(self.groq_api_key)),
+            "openai_api_key": "***REDACTED***" if self.openai_api_key else "NOT_SET",
+            "openai_api_key_count": len(self.openai_api_keys) or int(bool(self.openai_api_key)),
+            "anthropic_api_key": "***REDACTED***" if self.anthropic_api_key else "NOT_SET",
+            "anthropic_api_key_count": len(self.anthropic_api_keys) or int(bool(self.anthropic_api_key)),
             "groq_model": self.groq_model,
             "spotify_client_id": self.spotify_client_id or "NOT_SET",
             "spotify_client_secret": "***REDACTED***" if self.spotify_client_secret else "NOT_SET",
