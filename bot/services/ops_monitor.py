@@ -5,6 +5,8 @@ import secrets
 from datetime import datetime, timezone
 from typing import Any
 
+from bot.config import get_ai_provider_api_keys
+
 
 class OpsMonitor:
     """Centralized operational health, incident, and controlled recovery manager."""
@@ -52,7 +54,10 @@ class OpsMonitor:
         gw_ready = bool(getattr(self.bot, "is_ready", lambda: False)())
         db_ok = getattr(self.bot, "db", None) is not None
         vault_ok = bool(os.getenv("VAULT_ENCRYPTION_KEY"))
-        ai_ok = bool(os.getenv("GROQ_API_KEY") or os.getenv("GEMINI_API_KEY"))
+        ai_ok = any(
+            get_ai_provider_api_keys(provider)
+            for provider in ("GEMINI", "GROQ", "OPENAI", "ANTHROPIC")
+        )
         return {
             "gateway": "Healthy" if gw_ready else "Unavailable",
             "database": "Healthy" if db_ok else "Unavailable",

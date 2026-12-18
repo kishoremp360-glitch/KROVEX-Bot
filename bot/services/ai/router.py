@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import os
 from datetime import datetime, timezone
 from typing import Any, Optional
+
+from bot.config import get_ai_provider_api_keys
 
 DEFAULT_MODELS = [
     {"model_id": "llama-3.3-70b-versatile", "provider": "groq", "priority": 100, "context_limit": 32768, "timeout_s": 20, "enabled": 1},
@@ -57,11 +58,7 @@ class MultiModelAIRouter:
         self._ready = True
 
     def _provider_configured(self, provider: str) -> bool:
-        if provider == "groq":
-            return bool(os.getenv("GROQ_API_KEY"))
-        if provider == "gemini":
-            return bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
-        return False
+        return bool(get_ai_provider_api_keys(provider))
 
     async def get_overview(self) -> dict[str, Any]:
         await self.ensure_tables()

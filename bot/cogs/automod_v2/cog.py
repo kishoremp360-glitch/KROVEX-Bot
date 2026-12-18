@@ -87,9 +87,17 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
             return
         hits = self.service.dry_run_test(str(ctx.guild.id), message)
         if not hits:
-            await ctx.send("✅ **Dry-Run:** No AutoMod rules triggered.")
+            await ctx.send(
+                "✅ **Dry-Run:** No rules matched the supplied sample. "
+                "Mention tests need at least the configured number of Discord mention tokens. "
+                "Live enforcement exempts the server owner, administrators, and whitelisted roles/channels."
+            )
             return
         desc = "\n".join(f"• **{h['rule']}** -> `{h['action']}`" for h in hits)
+        desc += (
+            "\n\n*Simulation only. Live enforcement exempts the server owner, administrators, "
+            "and whitelisted roles/channels.*"
+        )
         await ctx.send(embed=discord.Embed(title="🧪 AutoMod Dry-Run", description=desc, color=discord.Color.gold()))
 
     @automod_group.command(name="enable", description="Enable AutoMod for this server.")
@@ -142,8 +150,7 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
         elif rules["anti_links"]["enabled"] and ("http://" in content_l or "https://" in content_l):
             triggered_rule, triggered_action = "anti_links", rules["anti_links"]["action"]
         elif rules["anti_mentions"]["enabled"]:
-            import re
-            mention_count = max(len(message.raw_mentions), len(re.findall(r"<@!?\d+>", message.content or "")))
+            mention_count = self.service.count_mentions(message.content or "")
             if mention_count >= int(rules["anti_mentions"]["threshold"]):
                 triggered_rule, triggered_action = "anti_mentions", rules["anti_mentions"]["action"]
         if not triggered_rule and rules["bad_words"]["enabled"]:

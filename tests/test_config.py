@@ -87,6 +87,12 @@ def test_config_secret_masking(monkeypatch):
 
 
 def test_config_parses_multiple_provider_api_keys_without_exposing_them(monkeypatch):
+    for name in list(os.environ):
+        if name.startswith(("GEMINI_API_KEY_", "GROQ_API_KEY_")) or name in {
+            "GEMINI_API_KEYS",
+            "GROQ_API_KEYS",
+        }:
+            monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("DISCORD_TOKEN", "valid_token")
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-primary")
     monkeypatch.setenv("GEMINI_API_KEY_3", "gemini-third")

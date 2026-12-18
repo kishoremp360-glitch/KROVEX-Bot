@@ -19,6 +19,39 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 ENV_PATH = ROOT_DIR / ".env"
 load_dotenv(dotenv_path=ENV_PATH)
 
+_AI_PROVIDER_PREFIXES = {
+    "GEMINI": ("GEMINI", "GOOGLE"),
+    "GROQ": ("GROQ",),
+    "OPENAI": ("OPENAI",),
+    "ANTHROPIC": ("ANTHROPIC",),
+}
+
+
+def get_ai_provider_api_keys(provider: str) -> List[str]:
+    """Return unique configured API keys for a supported provider without exposing them."""
+    prefixes = _AI_PROVIDER_PREFIXES.get(provider.strip().upper(), ())
+    keys: List[str] = []
+    for prefix in prefixes:
+        for raw in (
+            os.getenv(f"{prefix}_API_KEY", ""),
+            os.getenv(f"{prefix}_API_KEYS", ""),
+        ):
+            keys.extend(
+                key.strip().strip("'\"")
+                for key in re.split(r"[,;]", raw)
+                if key.strip().strip("'\"")
+            )
+
+        indexed_keys = []
+        pattern = re.compile(rf"^{re.escape(prefix)}_API_KEY_(\d+)$")
+        for name, value in os.environ.items():
+            match = pattern.fullmatch(name)
+            if match and value.strip():
+                indexed_keys.append((int(match.group(1)), value.strip().strip("'\"")))
+        keys.extend(key for _, key in sorted(indexed_keys))
+
+    return list(dict.fromkeys(keys))
+
 
 class ConfigurationError(Exception):
     """Raised when mandatory configuration variables are missing or invalid."""
@@ -256,34 +289,11 @@ class BotConfig:
             except ValueError:
                 return default
 
-        def parse_api_keys(provider: str) -> List[str]:
-            keys: List[str] = []
-            raw_keys = (
-                os.getenv(f"{provider}_API_KEY", ""),
-                os.getenv(f"{provider}_API_KEYS", ""),
-            )
-            for raw in raw_keys:
-                keys.extend(
-                    key.strip().strip("'\"")
-                    for key in re.split(r"[,;]", raw)
-                    if key.strip().strip("'\"")
-                )
-
-            indexed_keys = []
-            pattern = re.compile(rf"^{re.escape(provider)}_API_KEY_(\d+)$")
-            for name, value in os.environ.items():
-                match = pattern.fullmatch(name)
-                if match and value.strip():
-                    indexed_keys.append((int(match.group(1)), value.strip().strip("'\"")))
-            keys.extend(key for _, key in sorted(indexed_keys))
-
-            return list(dict.fromkeys(keys))
-
         mongodb_uri = os.getenv("MONGODB_URI", "").strip()
-        gemini_api_keys = parse_api_keys("GEMINI")
-        groq_api_keys = parse_api_keys("GROQ")
-        openai_api_keys = parse_api_keys("OPENAI")
-        anthropic_api_keys = parse_api_keys("ANTHROPIC")
+        gemini_api_keys = get_ai_provider_api_keys("GEMINI")
+        groq_api_keys = get_ai_provider_api_keys("GROQ")
+        openai_api_keys = get_ai_provider_api_keys("OPENAI")
+        anthropic_api_keys = get_ai_provider_api_keys("ANTHROPIC")
         return cls(
             token=token,
             client_id=client_id,
