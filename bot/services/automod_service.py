@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 import discord
 from discord.ext import commands
+from bot.services.automod_mentions import count_mention_occurrences
 from bot.services.threat_intelligence import get_threat_service
 from bot.utils.logger import get_logger
 
@@ -41,6 +42,7 @@ class AutoModService(commands.Cog):
         self._duplicate_tracker: Dict[int, Dict[int, List[Tuple[str, datetime]]]] = defaultdict(lambda: defaultdict(list))
         self._mention_tracker: Dict[int, Dict[int, List[Tuple[datetime, int]]]] = defaultdict(lambda: defaultdict(list))
         self._seen_messages: OrderedDict[Tuple[int, int, str], float] = OrderedDict()
+        self._claimed_mention_messages: OrderedDict[Tuple[int, int], float] = OrderedDict()
         self._state_lock = asyncio.Lock()
         self._seen_ttl_seconds = 300.0
         # Short-lived per-guild TTL caches to avoid per-message SQLite contention
@@ -76,6 +78,16 @@ class AutoModService(commands.Cog):
                     del users[uid]
             if not users:
                 del self._duplicate_tracker[gid]
+        for gid in list(self._mention_tracker.keys()):
+            users = self._mention_tracker[gid]
+            for uid in list(users.keys()):
+                kept = [(ts, count) for ts, count in users[uid] if ts > cutoff]
+                if kept:
+                    users[uid] = kept
+                else:
+                    del users[uid]
+            if not users:
+                del self._mention_tracker[gid]
 
     async def cog_load(self) -> None:
         """Asynchronously initialize and periodically refresh threat intelligence feeds."""
@@ -133,10 +145,15 @@ class AutoModService(commands.Cog):
     async def _log_violation(self, guild_id: int, user_id: int, rule_type: str,
                               matched: str, action: str, channel_id: int,
                               message_id: Optional[int] = None) -> None:
-        action_success = "_failed" not in action and "_unsupported" not in action
-        action_error = ""
-        if not action_success:
-            action_error = action.partition(":")[2][:500] or action
+        primary_outcome = action.split("+", 1)[0]
+        action_success = "_failed" not in primary_outcome and "_unsupported" not in primary_outcome
+        failure_detail = action.partition(":")[2]
+        if not failure_detail:
+            failure_detail = next(
+                (part for part in action.split("+") if "_failed" in part or "_unsupported" in part),
+                "",
+            )
+        action_error = failure_detail[:500]
         await self.bot.db.execute(
             "INSERT INTO automod_violations "
             "(guild_id, user_id, rule_type, matched_content, action_taken, channel_id, message_id, action_success, action_error) "
@@ -181,6 +198,23 @@ class AutoModService(commands.Cog):
             self._seen_messages[key] = now
             while len(self._seen_messages) > 10_000:
                 self._seen_messages.popitem(last=False)
+            return True
+
+    async def _claim_mention_action(self, message: discord.Message) -> bool:
+        key = (message.guild.id, message.id)
+        now = time.monotonic()
+        async with self._state_lock:
+            expired = [
+                item for item, timestamp in self._claimed_mention_messages.items()
+                if now - timestamp > self._seen_ttl_seconds
+            ]
+            for item in expired:
+                self._claimed_mention_messages.pop(item, None)
+            if key in self._claimed_mention_messages:
+                return False
+            self._claimed_mention_messages[key] = now
+            while len(self._claimed_mention_messages) > 10_000:
+                self._claimed_mention_messages.popitem(last=False)
             return True
 
     def _is_exempt(self, member: discord.Member, channel: discord.TextChannel,
@@ -311,15 +345,21 @@ class AutoModService(commands.Cog):
                         raise PermissionError("bot_role_hierarchy")
                     until = datetime.now(timezone.utc) + timedelta(seconds=duration_seconds)
                     await member.timeout(until, reason=f"AutoMod: {active_reason}")
-                    await message.channel.send(
-                        f"🛑 {member.mention} has been placed in timeout for "
-                        f"{max(1, duration_seconds // 60)}m: **{active_reason}**",
-                        delete_after=10,
-                    )
                     result = f"timeout_{max(1, duration_seconds // 60)}m{suffix}"
                 except Exception as exc:
                     logger.warning("AutoMod timeout failed for user %s: %s", member.id, exc)
-                    result = f"timeout_{max(1, duration_seconds // 60)}m_failed{suffix}:{type(exc).__name__}"
+                    error_detail = str(exc) if isinstance(exc, PermissionError) else type(exc).__name__
+                    result = f"timeout_{max(1, duration_seconds // 60)}m_failed{suffix}:{error_detail}"
+                else:
+                    try:
+                        await message.channel.send(
+                            f"🛑 {member.mention} has been placed in timeout for "
+                            f"{max(1, duration_seconds // 60)}m: **{active_reason}**",
+                            delete_after=10,
+                        )
+                    except Exception as exc:
+                        logger.warning("AutoMod timeout notification failed for user %s: %s", member.id, exc)
+                        result = f"{result}+notification_failed:{type(exc).__name__}"
         elif action == "kick":
             if permission_missing("kick_members"):
                 result = f"kick_failed{suffix}:missing_kick_members"
@@ -387,8 +427,8 @@ class AutoModService(commands.Cog):
 
         if escalation_lookup_failed and "_failed" not in result:
             logger.warning("AutoMod used base action because escalation history was unavailable.")
-        if not deleted and delete_error and "_failed" not in result:
-            result = f"{result}:{delete_error}"
+        if not deleted and delete_error:
+            result = f"{result}:{delete_error}" if ":" not in result else f"{result}:delete:{delete_error}"
         return result
 
     @commands.Cog.listener()
@@ -588,9 +628,19 @@ class AutoModService(commands.Cog):
 
         # 7. Mention filter
         if settings.get("mentions_enabled", 1):
-            mention_limit = settings.get("mention_limit", 5)
-            mention_count = len(message.mentions) + len(message.role_mentions) + int(bool(message.mention_everyone))
+            if len(self._mention_tracker) > 50:
+                self._sweep_stale_trackers()
+            mention_limit = int(settings.get("mention_limit", 5) or 5)
+            mention_count = count_mention_occurrences(content)
             if mention_count > mention_limit:
+                if not await self._claim_mention_action(message):
+                    return
+                async with self._state_lock:
+                    users = self._mention_tracker.get(guild_id)
+                    if users:
+                        users.pop(user_id, None)
+                        if not users:
+                            self._mention_tracker.pop(guild_id, None)
                 action = self._configured_action(settings, "mentions", "timeout")
                 applied = await self._apply_action(message, action, 300, reason=f"Mass mention (>{mention_limit})")
                 await self._log_violation(guild_id, user_id, "mass_mention", f"{mention_count} mentions", applied, channel_id, message.id)
@@ -606,9 +656,17 @@ class AutoModService(commands.Cog):
                         if ts > cutoff
                     ]
                     history.append((datetime.now(timezone.utc), mention_count))
-                    self._mention_tracker[guild_id][user_id] = history
                     total_mentions = sum(count for _, count in history)
-                if total_mentions > threshold:
+                    mention_burst = total_mentions > threshold
+                    if mention_burst:
+                        self._mention_tracker[guild_id].pop(user_id, None)
+                        if not self._mention_tracker[guild_id]:
+                            self._mention_tracker.pop(guild_id, None)
+                    else:
+                        self._mention_tracker[guild_id][user_id] = history
+                if mention_burst:
+                    if not await self._claim_mention_action(message):
+                        return
                     action = self._configured_action(settings, "mentions", "timeout")
                     applied = await self._apply_action(message, action, 300, reason="Mention flooding")
                     await self._log_violation(
@@ -717,10 +775,7 @@ class AutoModService(commands.Cog):
             emoji_count = len(re.findall(r"<a?:[^:]+:\d+>|[\U00010000-\U0010ffff]", text))
             if emoji_count > int(settings.get("emoji_limit", 8) or 8):
                 add("emoji", f"{emoji_count} emoji-like characters", "warn")
-        mention_count = (
-            len(re.findall(r"<@!?\d+>|<@&\d+>", text))
-            + len(re.findall(r"(?<!\w)@(everyone|here)\b", text, re.IGNORECASE))
-        )
+        mention_count = count_mention_occurrences(text)
         if settings.get("mentions_enabled", 1) and mention_count > int(settings.get("mention_limit", 5) or 5):
             add("mentions", f"{mention_count} mentions", "timeout")
         try:

@@ -3,12 +3,14 @@
 import asyncio
 import json
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 import pytest
 import discord
 
 from bot.cogs.automod.cog import AutoMod
 from bot.services.automod_service import AutoModService, INVITE_PATTERN, URL_PATTERN
+from bot.services.automod_mentions import count_mention_occurrences
 from bot.core.context import UnifiedContext
 
 
@@ -42,6 +44,72 @@ def mock_bot():
     bot.db.execute = AsyncMock()
     bot.db.fetchall = AsyncMock(return_value=[])
     return bot
+
+
+def _mention_settings(**updates):
+    settings = {
+        "enabled": 1,
+        "mentions_enabled": 1,
+        "mention_limit": 2,
+        "mention_window_seconds": 5,
+        "mention_window_limit": 10,
+        "exempt_roles": "[]",
+        "exempt_channels": "[]",
+        "phishing_protection": 0,
+        "dangerous_attachments_blocked": 0,
+        "bad_words_enabled": 0,
+        "invites_blocked": 0,
+        "links_blocked": 0,
+        "caps_enabled": 0,
+        "emojis_enabled": 0,
+        "flood_enabled": 0,
+        "repeat_enabled": 0,
+        "zalgo_blocked": 0,
+        "actions_json": '{"mentions":"timeout"}',
+    }
+    settings.update(updates)
+    return settings
+
+
+def _mention_message(content, message_id=9001, author_id=101):
+    message = MagicMock(spec=discord.Message)
+    message.id = message_id
+    message.content = content
+    message.guild = MagicMock(spec=discord.Guild, id=1234, owner_id=9999, name="Test Guild")
+    message.guild.me = MagicMock(spec=discord.Member)
+    message.guild.me.top_role.position = 10
+    message.channel = MagicMock(spec=discord.TextChannel, id=5678)
+    message.channel.permissions_for.return_value = discord.Permissions(
+        moderate_members=True,
+        manage_messages=True,
+    )
+    message.channel.send = AsyncMock()
+    message.author = MagicMock(spec=discord.Member, id=author_id, bot=False)
+    message.author.guild = message.guild
+    message.author.guild_permissions = discord.Permissions(administrator=False)
+    message.author.roles = []
+    message.author.top_role.position = 1
+    message.author.timeout = AsyncMock()
+    message.delete = AsyncMock()
+    message.mentions = []
+    message.role_mentions = []
+    message.mention_everyone = False
+    message.attachments = []
+    message.stickers = []
+    return message
+
+
+def _mention_service(settings=None):
+    bot = MagicMock()
+    bot.config = SimpleNamespace(owner_ids=[])
+    bot.owner_ids = []
+    bot.get_guild = MagicMock(return_value=None)
+    service = AutoModService(bot)
+    service._get_settings = AsyncMock(return_value=settings or _mention_settings())
+    service._get_custom_rules = AsyncMock(return_value=[])
+    service._apply_action = AsyncMock(return_value="timeout_5m+delete")
+    service._log_violation = AsyncMock()
+    return service
 
 
 @pytest.mark.asyncio
@@ -218,6 +286,108 @@ async def test_automod_claims_each_message_event_once_but_allows_edits():
     message.content = "edited version"
     assert await service._claim_message_event(message) is True
     assert await service._claim_message_event(message) is False
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "<@222222222222222222> <@222222222222222222> <@222222222222222222>",
+        "<@222222222222222222> <@333333333333333333> <@444444444444444444>",
+        "<@101> <@101> <@101>",
+        "<@&555555555555555555> <@&555555555555555555> <@&555555555555555555>",
+        "@everyone @here @everyone",
+    ],
+)
+@pytest.mark.asyncio
+async def test_automod_counts_each_mention_occurrence_and_executes_configured_action(content):
+    service = _mention_service()
+    message = _mention_message(content)
+
+    await service._inspect_message(message)
+
+    service._apply_action.assert_awaited_once_with(
+        message,
+        "timeout",
+        300,
+        reason="Mass mention (>2)",
+    )
+    service._log_violation.assert_awaited_once()
+    assert service._log_violation.await_args.args[2:4] == ("mass_mention", "3 mentions")
+
+
+def test_automod_mention_counter_counts_tokens_not_unique_targets():
+    assert count_mention_occurrences("<@11> <@11> <@22>") == 3
+    assert count_mention_occurrences("<@&33> <@&33> @everyone @here") == 4
+    assert count_mention_occurrences("@hereish <#44>") == 0
+
+
+@pytest.mark.asyncio
+async def test_automod_allows_exactly_the_configured_mention_limit():
+    service = _mention_service()
+    message = _mention_message("<@222222222222222222> <@222222222222222222>")
+
+    await service._inspect_message(message)
+
+    service._apply_action.assert_not_awaited()
+    service._log_violation.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_automod_mention_exempt_role_is_not_punished():
+    service = _mention_service(_mention_settings(exempt_roles="[42]"))
+    message = _mention_message("<@222222222222222222> " * 3)
+    exempt_role = MagicMock()
+    exempt_role.id = 42
+    message.author.roles = [exempt_role]
+
+    await service._inspect_message(message)
+
+    service._apply_action.assert_not_awaited()
+    service._log_violation.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_automod_mention_exempt_administrator_is_not_punished():
+    service = _mention_service()
+    message = _mention_message("<@222222222222222222> " * 3)
+    message.author.guild_permissions = discord.Permissions(administrator=True)
+
+    await service._inspect_message(message)
+
+    service._apply_action.assert_not_awaited()
+    service._log_violation.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_automod_mention_punishment_is_idempotent_for_concurrent_events():
+    service = _mention_service()
+    content = "<@222222222222222222> " * 3
+    first = _mention_message(content, message_id=9100)
+    duplicate_delivery = _mention_message(content + " edited", message_id=9100)
+
+    await asyncio.gather(
+        service._inspect_message(first),
+        service._inspect_message(duplicate_delivery),
+    )
+
+    service._apply_action.assert_awaited_once()
+    service._log_violation.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_automod_mention_window_resets_after_trigger():
+    service = _mention_service(
+        _mention_settings(mention_limit=20, mention_window_limit=2, mention_window_seconds=60)
+    )
+    for message_id in range(9200, 9203):
+        await service._inspect_message(
+            _mention_message("<@222222222222222222>", message_id=message_id)
+        )
+
+    service._apply_action.assert_awaited_once()
+    service._log_violation.assert_awaited_once()
+    assert service._log_violation.await_args.args[2] == "mention_flood"
+    assert not service._mention_tracker
 
 
 @pytest.mark.asyncio

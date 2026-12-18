@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
+import time
+from collections import OrderedDict
 from typing import TYPE_CHECKING, Literal
 
 import discord
@@ -20,6 +23,22 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
     def __init__(self, bot: "DeathBot") -> None:
         self.bot = bot
         self.service = AutoModV2Service(Path("db/automod_v2.sqlite"))
+        self._seen_mention_messages: OrderedDict[tuple[int, int], float] = OrderedDict()
+        self._mention_event_lock = asyncio.Lock()
+
+    async def _claim_mention_message(self, message: discord.Message) -> bool:
+        key = (message.guild.id, message.id)
+        now = time.monotonic()
+        async with self._mention_event_lock:
+            while self._seen_mention_messages:
+                first_key, timestamp = next(iter(self._seen_mention_messages.items()))
+                if now - timestamp <= 300 and len(self._seen_mention_messages) <= 10_000:
+                    break
+                self._seen_mention_messages.pop(first_key)
+            if key in self._seen_mention_messages:
+                return False
+            self._seen_mention_messages[key] = now
+            return True
 
     @commands.hybrid_group(name="automod", invoke_without_command=True)
     @commands.has_permissions(manage_guild=True)
@@ -52,7 +71,7 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
         res = self.service.toggle_rule(str(ctx.guild.id), rule, state == "on")
         await ctx.send(f"✅ **{rule}** is now `{'ON' if res['enabled'] else 'OFF'}`.")
 
-    @automod_group.command(name="config", description="Configure rule threshold and punishment.")
+    @automod_group.command(name="config", description="Set rule limit and action; anti_mentions triggers above its limit.")
     @commands.has_permissions(manage_guild=True)
     async def automod_config(
         self,
@@ -151,7 +170,7 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
             triggered_rule, triggered_action = "anti_links", rules["anti_links"]["action"]
         elif rules["anti_mentions"]["enabled"]:
             mention_count = self.service.count_mentions(message.content or "")
-            if mention_count >= int(rules["anti_mentions"]["threshold"]):
+            if mention_count > int(rules["anti_mentions"]["threshold"]):
                 triggered_rule, triggered_action = "anti_mentions", rules["anti_mentions"]["action"]
         if not triggered_rule and rules["bad_words"]["enabled"]:
             bad_list = ("fuck", "shit", "bitch", "asshole", "slur")
@@ -177,6 +196,8 @@ class AutoModV2Cog(commands.Cog, name="automod_v2"):
                 triggered_rule, triggered_action = "anti_spam", rules["anti_spam"]["action"]
 
         if not triggered_rule:
+            return
+        if triggered_rule == "anti_mentions" and not await self._claim_mention_message(message):
             return
 
         try:

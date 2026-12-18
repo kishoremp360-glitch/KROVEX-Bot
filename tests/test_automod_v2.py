@@ -27,11 +27,16 @@ def test_automod_v2_toggle_config_whitelist_and_dry_run(tmp_path: Path) -> None:
 
 def test_automod_v2_dry_run_counts_user_role_and_mass_mentions(tmp_path: Path) -> None:
     svc = AutoModV2Service(tmp_path / "automod_v2_mentions.sqlite")
-    svc.configure_rule("g1", "anti_mentions", threshold=3, action="timeout")
+    svc.configure_rule("g1", "anti_mentions", threshold=2, action="timeout")
 
+    exactly_at_limit = svc.dry_run_test(
+        "g1",
+        "<@123456789012345678> <@!223456789012345678>",
+    )
+    assert not any(hit["rule"] == "anti_mentions" for hit in exactly_at_limit)
     hits = svc.dry_run_test(
         "g1",
-        "<@123456789012345678> <@!223456789012345678> <@&323456789012345678>",
+        "<@123456789012345678> <@!123456789012345678> <@&323456789012345678>",
     )
 
     assert hits == [{"rule": "anti_mentions", "action": "timeout"}]

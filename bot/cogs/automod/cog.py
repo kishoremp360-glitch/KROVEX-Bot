@@ -770,14 +770,17 @@ class AutoMod(commands.GroupCog, group_name="automod", group_description="Advanc
             (count, ctx.guild.id)
         )
         _invalidate_automod_cache(self.bot, ctx.guild.id)
-        await ctx.send_success("Mention Limit Updated", f"Mass mention threshold set to **{count}** mentions per message.")
+        await ctx.send_success(
+            "Mention Limit Updated",
+            f"Maximum allowed mention occurrences set to **{count}** per message; enforcement triggers above this limit.",
+        )
 
     @commands.command(name="mentionlimit", help="Set max mentions per message (1-20).")
     @commands.has_permissions(administrator=True)
     async def mentionlimit_prefix(self, ctx: commands.Context, count: int) -> None:
         await self._execute_mentionlimit(UnifiedContext.from_prefix(ctx), count)
 
-    @app_commands.command(name="mentionlimit", description="Set max mentions per message (1-20).")
+    @app_commands.command(name="mentionlimit", description="Set max mentions per message; triggers above the limit.")
     @app_commands.describe(count="Max mentions per message (1-20)")
     @app_commands.default_permissions(administrator=True)
     async def mentionlimit_slash(self, interaction: discord.Interaction, count: int) -> None:
