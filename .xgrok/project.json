@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "setup": "integrated",
+  "languages": [
+    "Python"
+  ],
+  "stacks": [
+    "pip"
+  ],
+  "markers": [
+    "requirements.txt"
+  ],
+  "suggestedRun": "python -m src.main",
+  "suggestedTest": "pytest",
+  "createdAt": "2026-12-18T15:12:32.686Z",
+  "tool": "xgrok"
+}
