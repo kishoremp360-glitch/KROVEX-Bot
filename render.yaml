@@ -5,6 +5,7 @@ services:
     buildCommand: pip install -r requirements.txt
     startCommand: python main.py
     autoDeploy: true
+    branch: fix/safety-gates-phase1
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
