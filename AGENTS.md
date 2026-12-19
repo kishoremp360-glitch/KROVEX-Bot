@@ -81,3 +81,645 @@
 - Prefer typed APIs where the stack supports them.
 
 See `.xgrok/BEST_PRACTICES.md` and `.xgrok/SECURITY.md`.
+
+---
+
+# KROVEX — AI Coding Agent Instructions
+
+## 1. Project Identity
+You are an AI coding agent working on **KROVEX**, a professional all-in-one Discord bot built with Python and discord.py.
+
+KROVEX is designed to provide a complete Discord server management, moderation, security, community, entertainment, automation and AI experience.
+
+Your responsibility is to maintain, improve and expand KROVEX while preserving its existing functionality and architecture.
+
+### Core philosophy
+
+- Build features that actually work.
+- Never create commands that only display fake success messages.
+- Never implement placeholder functionality as a finished feature.
+- Prioritize reliability, security, maintainability and user experience.
+- Preserve working functionality.
+- Test every meaningful change.
+- Avoid unnecessary rewrites.
+KROVEX must behave like one integrated platform, not a collection of disconnected commands.
+
+---
+
+## 2. Technology Stack
+Preserve the existing technology stack unless explicitly approved otherwise.
+
+- Language: Python
+- Discord framework: discord.py
+- Database: SQLite
+- Database mode: WAL
+- Architecture: asynchronous
+- Hosting: Render
+- Repository: Git
+- AI subsystem: SOUL
+- Backup subsystem: KROVEX Vault
+- Web dashboard: existing KROVEX dashboard
+
+### Architecture restrictions
+
+- Do not introduce MongoDB.
+- Do not replace SQLite with another database.
+- Do not replace discord.py.
+- Do not duplicate existing database systems.
+- Do not create unnecessary parallel architectures.
+- Reuse existing repositories, services and shared utilities.
+- Preserve existing migrations and backward compatibility.
+
+---
+
+## 3. All-in-One Feature Scope
+KROVEX supports the following feature domains.
+
+### A. Moderation
+
+- Ban and unban.
+- Kick.
+- Timeout and remove timeout.
+- Warnings and warning history.
+- Purge messages.
+- Lock and unlock channels.
+- Slowmode.
+- Nickname management.
+- Moderation cases.
+- Moderator logs.
+- Bulk moderation with safety checks.
+
+### B. AutoMod
+
+- Spam detection.
+- Mention detection.
+- Repeated mention detection.
+- Mass mention protection.
+- Link filtering.
+- Blocked domains.
+- Word filtering.
+- Caps detection.
+- Emoji spam.
+- Attachment restrictions.
+- Raid detection.
+- Flood detection.
+- Exemptions and whitelists.
+- Configurable thresholds.
+- Configurable enforcement actions.
+- Incident tracking.
+AutoMod must use the existing isolated enforcement engine and shared services.
+
+Do not introduce duplicate detectors or enforcement systems.
+
+### C. Security
+
+- Anti-raid.
+- Anti-nuke.
+- Quarantine.
+- Security incidents.
+- Incident acknowledgement and closure.
+- Lockdown and recovery.
+- Trusted administrator exemptions.
+- Security audit history.
+- Suspicious activity monitoring.
+Security actions must have safeguards against false positives and unauthorized execution.
+
+### D. Server Management
+
+- Automatic server setup.
+- Role creation.
+- Channel creation.
+- Category management.
+- Server configuration.
+- Server information.
+- Permission inspection.
+- Setup repair.
+- Configuration recovery.
+- Server structure management.
+Automatic setup must be idempotent: running it repeatedly must not create duplicate roles or channels.
+
+### E. Welcome and Onboarding
+
+- Welcome messages.
+- Goodbye messages.
+- Autoroles.
+- Verification.
+- Member onboarding.
+- Welcome cards.
+- Member count.
+- Custom welcome settings.
+
+### F. Logging and Audit
+
+- Member join and leave.
+- Message edits and deletions.
+- Role updates.
+- Channel updates.
+- Voice activity.
+- Moderation actions.
+- Security incidents.
+- Ticket activity.
+- Server configuration changes.
+Logging must route events to the correct configured channels.
+
+### G. Tickets and Support
+
+- Ticket panel.
+- Ticket creation.
+- Claim and unclaim.
+- Add and remove members.
+- Close and reopen.
+- Transcript generation.
+- Ticket statistics.
+- Ticket configuration.
+- Permission overwrites.
+- Recovery after restart.
+
+### H. Community
+
+- Levels and XP.
+- Rank cards.
+- Leaderboards.
+- Reputation.
+- Daily and weekly rewards.
+- Polls.
+- Suggestions.
+- Events.
+- Giveaways.
+- Birthday reminders.
+
+### I. Economy
+
+- Balance.
+- Work and crime.
+- Daily rewards.
+- Deposit and withdraw.
+- Payments.
+- Shop.
+- Inventory.
+- Trading.
+- Pets.
+- Crafting and upgrades.
+Use database transactions and anti-abuse protections for financial operations.
+
+### J. Games and Entertainment
+
+- UNO.
+- Chess.
+- Tic-tac-toe.
+- Connect Four.
+- Trivia.
+- Word games.
+- Rock-paper-scissors.
+- Blackjack.
+- Multiplayer events.
+- Fun and social interactions.
+Game sessions must handle:
+
+- Multiple players.
+- Player authorization.
+- Interaction timeouts.
+- Session cleanup.
+- Restart recovery where appropriate.
+
+### K. Music
+
+- Play.
+- Pause and resume.
+- Skip.
+- Queue.
+- Now playing.
+- Volume.
+- Shuffle.
+- Repeat.
+- Seek.
+- Filters.
+- Autoplay.
+- Persistent 24/7 mode.
+Preserve the existing Music V2 architecture, resolver improvements and provider timeout handling.
+
+### L. SOUL AI
+
+- AI chat.
+- Context-aware responses.
+- Summarization.
+- Translation.
+- Explanation.
+- Text generation.
+- Code assistance.
+- Conversation management.
+- Server-specific configuration.
+Preserve existing SOUL isolation, model settings and session handling.
+
+### M. Utilities
+
+- User information.
+- Avatar and banner.
+- Bot information.
+- Ping and uptime.
+- Reminders.
+- Timers.
+- Calculators.
+- Conversions.
+- Timezones.
+- Weather.
+- Embeds.
+- Timestamps.
+- QR utilities.
+- Permission inspection.
+
+### N. Automation
+
+- Scheduled messages.
+- Reminders.
+- Auto messages.
+- Custom commands.
+- Event scheduling.
+- Automated workflows.
+- Scheduled backups.
+Scheduled jobs must have persistent state, duplicate-execution protection and clean shutdown behavior.
+
+### O. Owner Controls
+
+- Runtime status.
+- Presence and activity management.
+- Maintenance mode.
+- Server overview.
+- Diagnostics.
+- Error monitoring.
+- Database health.
+- Vault status.
+- Backup inspection.
+- Background task monitoring.
+- Controlled module management.
+Owner-only commands must validate the actual bot owner.
+
+### P. Dashboard
+Preserve and integrate with the existing KROVEX web dashboard.
+
+Maintain:
+
+- Authentication.
+- Authorization.
+- CSRF protection.
+- Server configuration.
+- Security dashboard.
+- Runtime information.
+- Owner controls.
+- Vault information.
+- Analytics.
+- SOUL settings.
+Do not expose owner-only functionality to ordinary server administrators.
+
+---
+
+## 4. Project Architecture Rules
+Before implementing anything, inspect the existing architecture.
+
+Use the established project patterns for:
+
+- Cogs and command registration.
+- Shared services.
+- Repositories.
+- Database connections.
+- Migrations.
+- Configuration.
+- Logging.
+- Error handling.
+- Background tasks.
+
+### General organization
+Follow the repository's established directory structure. Do not create a second implementation of an existing subsystem.
+
+Prefer:
+
+**Discord command → Validation and authorization → Shared service → Repository → SQLite → Discord response**
+
+Keep business logic out of command handlers.
+
+### Shared services
+A feature should have one authoritative implementation.
+
+For example:
+
+- Moderation commands use the moderation service.
+- Prefix and slash commands reuse the same business logic.
+- Dashboard actions use the same services as bot commands where appropriate.
+- AutoMod enforcement uses its existing dedicated engine.
+Never duplicate business rules between command interfaces.
+
+---
+
+## 5. Discord Command Standards
+KROVEX uses hybrid commands where appropriate.
+
+Use slash-only interactions when complex interactive workflows benefit from them.
+
+Every command must have:
+
+- Clear description.
+- Proper argument types.
+- Input validation.
+- Permission checks.
+- Cooldowns where appropriate.
+- Error handling.
+- Helpful response.
+- Logging for sensitive actions.
+
+### Discord application command limits
+Respect Discord's command group and subgroup limits.
+
+Never add subcommands blindly.
+
+Check the existing command tree before registering new commands.
+
+Avoid:
+
+- Duplicate command names.
+- Conflicting aliases.
+- Oversized groups.
+- Unnecessary root commands.
+- Redundant prefix and slash business logic.
+Do not synchronize application commands unless explicitly authorized.
+
+---
+
+## 6. Functional Implementation Standards
+A feature is not complete merely because its command appears in Discord.
+
+Every feature must:
+
+1. Register correctly.
+2. Validate input.
+3. Check permissions.
+4. Execute actual functionality.
+5. Use the appropriate shared service.
+6. Persist required data.
+7. Respond correctly.
+8. Handle failures.
+9. Log relevant events.
+10. Include automated tests.
+11. Handle restart and recovery where necessary.
+
+### Never do the following
+
+- Fake successful operations.
+- Return hardcoded database values.
+- Leave important buttons nonfunctional.
+- Create decorative settings that do not affect behavior.
+- Ignore Discord API exceptions.
+- Swallow exceptions silently.
+- Mark untested features as working.
+
+---
+
+## 7. Database Standards
+Use existing SQLite/WAL infrastructure.
+
+Rules:
+
+- Use parameterized SQL.
+- Use existing repository patterns.
+- Use transactions for related writes.
+- Preserve migrations.
+- Avoid duplicated database connections.
+- Avoid blocking operations inside async event loops.
+- Handle database locks and failures.
+- Validate schema compatibility.
+- Preserve existing user and server data.
+Any schema change must include an appropriate migration and regression tests.
+
+Never modify production databases during development.
+
+---
+
+## 8. Security Standards
+Security is mandatory.
+
+- Never expose tokens or secrets.
+- Never hardcode credentials.
+- Never log sensitive configuration values.
+- Validate authorization server-side.
+- Protect owner-only commands.
+- Prevent privilege escalation.
+- Validate role hierarchy.
+- Validate bot permissions.
+- Prevent mass-action abuse.
+- Protect against SQL injection.
+- Protect dashboard endpoints.
+- Preserve CSRF protection.
+- Validate all external input.
+For destructive actions, use appropriate confirmation and audit logging.
+
+Fail safely when permissions or required configuration are missing.
+
+---
+
+## 9. KROVEX UI and UX
+Use the KROVEX Cyber Void visual identity.
+
+### Color palette
+
+- Purple: `#8B5CF6`
+- Cyan: `#22D3EE`
+- Success: `#22C55E`
+- Error: `#EF4444`
+
+### Discord interface standards
+Prefer:
+
+- Professional embeds.
+- Clear titles and descriptions.
+- Consistent status indicators.
+- Buttons.
+- Select menus.
+- Modals.
+- Pagination.
+- Useful timestamps.
+- Context-sensitive responses.
+Use ephemeral responses for private administrative results when appropriate.
+
+Do not overload embeds with unnecessary information.
+
+Every interaction must provide useful feedback.
+
+### Dashboard standards
+
+- Consistent visual design.
+- Responsive layout.
+- Loading states.
+- Error states.
+- Empty states.
+- Real backend data.
+- Functional controls.
+- Proper authorization.
+A visually complete dashboard with nonfunctional controls is not acceptable.
+
+---
+
+## 10. Testing Standards
+Use the existing testing framework and conventions.
+
+For every meaningful change, add appropriate tests.
+
+Test:
+
+- Normal behavior.
+- Invalid input.
+- Permission denial.
+- Missing permissions.
+- Database persistence.
+- API failures.
+- Duplicate execution.
+- Cooldowns.
+- Background task cleanup.
+- Restart recovery.
+Run relevant regression tests after every implementation batch.
+
+Run:
+
+```
+python -m compileall -q bot tests
+python -m pytest
+git diff --check
+```
+Do not claim tests passed unless they actually ran.
+
+Clearly report:
+
+- Passed.
+- Failed.
+- Skipped.
+- Not run.
+- Warnings.
+Mocked Discord tests are not live Discord verification.
+
+---
+
+## 11. Feature Inventory
+Maintain the existing machine-readable feature inventory.
+
+Use honest statuses:
+
+- IMPLEMENTED
+- UNIT_TESTED
+- INTEGRATION_TESTED
+- LIVE_TESTED
+- PARTIALLY_WORKING
+- BROKEN
+- BLOCKED
+- UNTESTED
+Do not claim LIVE_TESTED without real Discord evidence.
+
+Update documentation when functionality changes.
+
+---
+
+## 12. Git and Change Management
+Before changing code:
+
+```
+git status --short
+git branch --show-current
+git log -1 --oneline
+```
+Rules:
+
+- Preserve uncommitted changes.
+- Avoid overwriting user work.
+- Use isolated feature branches.
+- Keep changes focused.
+- Review diffs before finishing.
+- Do not reset or clean the repository without approval.
+- Do not commit unless requested.
+- Do not push unless requested.
+
+---
+
+## 13. Production and Deployment Safety
+Production operations require explicit approval.
+
+Never independently:
+
+- Deploy to Render.
+- Restart production services.
+- Push or merge code.
+- Modify production environment variables.
+- Change production secrets.
+- Modify production databases.
+- Perform global command synchronization.
+- Execute destructive live Discord actions.
+
+### Test mode
+When TEST_MODE=true:
+
+- Require test-only credentials.
+- Require a dedicated test application identity.
+- Require a dedicated test guild.
+- Require separate absolute database, backup and log paths.
+- Reject production-path overlap.
+- Disable production Vault/cloud integrations.
+- Keep global synchronization disabled.
+- Keep startup synchronization disabled unless explicitly approved for the test guild.
+Never silently fall back to production configuration.
+
+---
+
+## 14. Implementation Workflow
+For every task, follow this workflow:
+
+### Step 1 — Understand
+Inspect existing code, dependencies, services and tests.
+
+### Step 2 — Audit
+Identify what already works, what is incomplete and what is broken.
+
+### Step 3 — Plan
+List the files and services that need modification.
+
+### Step 4 — Implement
+Make focused changes without unnecessary rewrites.
+
+### Step 5 — Test
+Add tests and run relevant regression tests.
+
+### Step 6 — Review
+Inspect diffs, security implications and compatibility.
+
+### Step 7 — Report
+Summarize the changes and remaining issues.
+
+Do not implement unrelated features just because they seem useful.
+
+---
+
+## 15. Definition of Done
+A feature is complete only when:
+
+- The user can invoke it.
+- It executes the real intended operation.
+- Authorization works.
+- Data persists correctly when required.
+- Error handling works.
+- Discord responses are correct.
+- Related tests pass.
+- Existing functionality remains intact.
+- Documentation is updated where necessary.
+If any requirement is unverified, explicitly state it.
+
+---
+
+## 16. Final Instruction
+You are working on KROVEX, not a disposable demo bot.
+
+Prioritize reliability over speed, functionality over command count, security over convenience and maintainability over unnecessary complexity.
+
+Always inspect before editing.
+
+Always preserve existing working systems.
+
+Always test your changes.
+
+Never claim success without evidence.
+
+**Build KROVEX as one reliable, professional, fully functional all-in-one Discord platform.**

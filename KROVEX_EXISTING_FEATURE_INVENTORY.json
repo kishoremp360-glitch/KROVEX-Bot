@@ -1,0 +1,609 @@
+{
+  "audit_metadata": {
+    "project": "KROVEX",
+    "audit_phase": "Phase 0 - Read-only baseline",
+    "audit_date": "2026-12-19",
+    "repository": "F:\\Death Bot",
+    "branch": "fix/automod-functional-engine",
+    "commit": "627e557522ae668d80378c98a5d22578e3b9e509",
+    "auditor": "OpenCode AI Agent",
+    "methodology": "Static source inspection, offline command registration measurement, test execution, no Discord API calls"
+  },
+  "cog_directory_inventory": {
+    "total_feature_directories": 33,
+    "total_cog_files": 96,
+    "directories": [
+      {
+        "name": "admin",
+        "path": "bot/cogs/admin",
+        "files": ["cog.py", "developer.py", "intelligence.py", "modern_commands.py", "ops.py", "owner_panel.py", "setup_wizard.py"],
+        "load_status": "partial",
+        "loaded_cogs": ["cog", "developer", "intelligence", "ops", "owner_panel", "setup_wizard"],
+        "failed_cogs": ["modern_commands"],
+        "failure_reason": "CommandAlreadyRegistered: 'owner' command conflict"
+      },
+      {
+        "name": "arcade_actions",
+        "path": "bot/cogs/arcade_actions",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "automation",
+        "path": "bot/cogs/automation",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "automod",
+        "path": "bot/cogs/automod",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "automod_v2",
+        "path": "bot/cogs/automod_v2",
+        "files": ["__init__.py", "config.py", "engine.py", "rules.py", "violations.py"],
+        "load_status": "excluded",
+        "loaded_cogs": [],
+        "exclusion_reason": "Intentional — conflicts with main AutoMod system (automod_settings/rules/violations)"
+      },
+      {
+        "name": "backup",
+        "path": "bot/cogs/backup",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "booster",
+        "path": "bot/cogs/booster",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "echo",
+        "path": "bot/cogs/echo",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "economy",
+        "path": "bot/cogs/economy",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "fun",
+        "path": "bot/cogs/fun",
+        "files": ["cog.py", "ratings.py"],
+        "load_status": "partial",
+        "loaded_cogs": ["cog"],
+        "failed_cogs": ["ratings"],
+        "failure_reason": "CommandRegistrationError: 'intelligence' command conflict"
+      },
+      {
+        "name": "giveaways",
+        "path": "bot/cogs/giveaways",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "leveling",
+        "path": "bot/cogs/leveling",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "logging",
+        "path": "bot/cogs/logging",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "mention_notify",
+        "path": "bot/cogs/mention_notify",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "mimic",
+        "path": "bot/cogs/mimic",
+        "files": ["cog.py"],
+        "load_status": "failed",
+        "loaded_cogs": [],
+        "failure_reason": "CommandRegistrationError: 'mimic' command conflict"
+      },
+      {
+        "name": "minigames",
+        "path": "bot/cogs/minigames",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "moderation",
+        "path": "bot/cogs/moderation",
+        "files": ["cog.py"],
+        "load_status": "failed",
+        "loaded_cogs": [],
+        "failure_reason": "CommandRegistrationError: 'nick' command conflict (added in user modifications)"
+      },
+      {
+        "name": "music",
+        "path": "bot/cogs/music",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "ownervc",
+        "path": "bot/cogs/ownervc",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "reactionroles",
+        "path": "bot/cogs/reactionroles",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "security",
+        "path": "bot/cogs/security",
+        "files": ["cog.py", "joingate.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog", "joingate"]
+      },
+      {
+        "name": "shop",
+        "path": "bot/cogs/shop",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "social",
+        "path": "bot/cogs/social",
+        "files": ["cog.py", "interactions.py", "profile_v2.py"],
+        "load_status": "partial",
+        "loaded_cogs": ["cog", "profile_v2"],
+        "failed_cogs": ["interactions"],
+        "failure_reason": "CommandRegistrationError: 'bonk' command conflict"
+      },
+      {
+        "name": "soul",
+        "path": "bot/cogs/soul",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "starboard",
+        "path": "bot/cogs/starboard",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "tickets",
+        "path": "bot/cogs/tickets",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "uno",
+        "path": "bot/cogs/uno",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "utility",
+        "path": "bot/cogs/utility",
+        "files": ["cog.py"],
+        "load_status": "failed",
+        "loaded_cogs": [],
+        "failure_reason": "CommandLimitReached: Discord 100 global command limit exceeded"
+      },
+      {
+        "name": "v2_suite",
+        "path": "bot/cogs/v2_suite",
+        "files": ["__init__.py"],
+        "load_status": "empty",
+        "loaded_cogs": []
+      },
+      {
+        "name": "vault",
+        "path": "bot/cogs/vault",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "voice",
+        "path": "bot/cogs/voice",
+        "files": ["cog.py"],
+        "load_status": "success",
+        "loaded_cogs": ["cog"]
+      },
+      {
+        "name": "welcome",
+        "path": "bot/cogs/welcome",
+        "files": ["cog.py"],
+        "load_status": "failed",
+        "loaded_cogs": [],
+        "failure_reason": "CommandLimitReached: Discord 100 global command limit exceeded"
+      }
+    ]
+  },
+  "command_registration_snapshot": {
+    "measurement_method": "Offline bot instantiation with temporary SQLite DB; no Discord login/gateway",
+    "loaded_extensions_count": 30,
+    "failed_extensions_count": 7,
+    "slash_root_commands": 100,
+    "slash_root_limit_status": "AT_LIMIT",
+    "discord_global_limit": 100,
+    "headroom": 0,
+    "root_command_names": [
+      "admin", "arcade", "appeal", "ask", "automod", "backup", "battlepet", "bodyguard", "bonk", "booster",
+      "basket", "blackoutgame", "capture", "clone", "combo", "craft", "dev", "dimensionrift", "dodge",
+      "dungeon", "eco", "evacuation", "eventarena", "game", "giveaway", "governance", "gravity", "help",
+      "highfive", "intelligence", "interact", "joingate", "kb", "level", "logs", "maze", "mimic", "minigolf",
+      "modcase", "modmail", "music", "mutationevent", "ownerpanel", "partnerchallenge", "payload", "pause",
+      "penalty", "perf", "pinball", "play", "playlist", "poweroutage", "powerup", "pettraining", "queue",
+      "react", "reverseworld", "rewrite", "rr", "security", "secretvote", "server", "setup", "ship",
+      "shop", "skip", "social", "soul", "spellbattle", "stack", "starboard", "stop", "suggest", "summarize",
+      "supplydrop", "ticket", "tower", "treasuredrop", "truth", "uno", "upgrade", "vc", "vcpanel", "wave",
+      "workflow"
+    ],
+    "registration_conflicts": [
+      {
+        "command": "owner",
+        "conflict_type": "CommandAlreadyRegistered",
+        "sources": ["bot.cogs.admin.owner_panel", "bot.cogs.admin.modern_commands"],
+        "affected_cog": "bot.cogs.admin.modern_commands"
+      },
+      {
+        "command": "intelligence",
+        "conflict_type": "CommandRegistrationError",
+        "sources": ["bot.cogs.admin.intelligence", "bot.cogs.fun.ratings"],
+        "affected_cog": "bot.cogs.fun.ratings"
+      },
+      {
+        "command": "mimic",
+        "conflict_type": "CommandRegistrationError",
+        "sources": ["bot.cogs.mimic.cog", "bot.cogs.admin.cog (or other)"],
+        "affected_cog": "bot.cogs.mimic.cog"
+      },
+      {
+        "command": "nick",
+        "conflict_type": "CommandRegistrationError",
+        "sources": ["bot.cogs.moderation.cog (user additions)", "bot.cogs.utility.cog or other"],
+        "affected_cog": "bot.cogs.moderation.cog"
+      },
+      {
+        "command": "bonk",
+        "conflict_type": "CommandRegistrationError",
+        "sources": ["bot.cogs.social.interactions", "bot.cogs.fun.cog or other"],
+        "affected_cog": "bot.cogs.social.interactions"
+      }
+    ],
+    "limit_failures": [
+      {
+        "cog": "bot.cogs.utility.cog",
+        "error": "CommandLimitReached: maximum number of slash commands exceeded 100 globally"
+      },
+      {
+        "cog": "bot.cogs.welcome.cog",
+        "error": "CommandLimitReached: maximum number of slash commands exceeded 100 globally"
+      }
+    ]
+  },
+  "feature_category_mapping": {
+    "administration": {
+      "source_dirs": ["bot/cogs/admin"],
+      "target_actions": 45,
+      "status": "UNVERIFIED",
+      "notes": "5/6 cogs load; modern_commands fails; command tree restructure needed"
+    },
+    "moderation": {
+      "source_dirs": ["bot/cogs/moderation"],
+      "target_actions": 65,
+      "status": "BLOCKED",
+      "notes": "Cog fails to load due to 'nick' command conflict from user additions"
+    },
+    "automod": {
+      "source_dirs": ["bot/cogs/automod"],
+      "target_actions": 45,
+      "status": "PARTIAL",
+      "notes": "Loads successfully; 25 slash children registered; 31 actions documented in 855 inventory"
+    },
+    "security": {
+      "source_dirs": ["bot/cogs/security"],
+      "target_actions": 55,
+      "status": "UNVERIFIED",
+      "notes": "Loads successfully; joingate sub-cog loads"
+    },
+    "logging": {
+      "source_dirs": ["bot/cogs/logging", "bot/services/logging_service.py"],
+      "target_actions": 30,
+      "status": "UNVERIFIED",
+      "notes": "Logging service loads in setup_hook; logging cog loads but command limit may truncate"
+    },
+    "welcome": {
+      "source_dirs": ["bot/cogs/welcome", "bot/services/welcome_service.py"],
+      "target_actions": 35,
+      "status": "BLOCKED",
+      "notes": "Cog fails to load (CommandLimitReached)"
+    },
+    "tickets": {
+      "source_dirs": ["bot/cogs/tickets"],
+      "target_actions": 40,
+      "status": "UNVERIFIED",
+      "notes": "Loads successfully; command limit may truncate"
+    },
+    "roles": {
+      "source_dirs": ["bot/cogs/reactionroles", "bot/services/role_setup_service.py"],
+      "target_actions": 40,
+      "status": "UNVERIFIED",
+      "notes": "Loads successfully"
+    },
+    "soul": {
+      "source_dirs": ["bot/cogs/soul", "bot/services/ai"],
+      "target_actions": 55,
+      "status": "UNVERIFIED",
+      "notes": "Loads successfully; SOUL service initializes in setup_hook"
+    },
+    "music": {
+      "source_dirs": ["bot/cogs/music", "bot/services/music"],
+      "target_actions": 45,
+      "status": "UNVERIFIED",
+      "notes": "Loads successfully; Music service initializes in setup_hook; Music V2 architecture preserved"
+    },
+    "economy": {
+      "source_dirs": ["bot/cogs/economy", "bot/cogs/shop"],
+      "target_actions": 45,
+      "status": "UNVERIFIED",
+      "notes": "Both load successfully"
+    },
+    "leveling": {
+      "source_dirs": ["bot/cogs/leveling"],
+      "target_actions": 45,
+      "status": "UNVERIFIED",
+      "notes": "Loads successfully"
+    },
+    "community": {
+      "source_dirs": ["bot/cogs/giveaways", "bot/cogs/booster", "bot/cogs/starboard", "bot/cogs/utility/suggestions.py"],
+      "target_actions": 45,
+      "status": "PARTIAL",
+      "notes": "Giveaways, booster, starboard load; utility blocked"
+    },
+    "social": {
+      "source_dirs": ["bot/cogs/social"],
+      "target_actions": 45,
+      "status": "PARTIAL",
+      "notes": "Social cog + profile_v2 load; interactions fails (bonk conflict); 14 actions in 855 inventory"
+    },
+    "interactions": {
+      "source_dirs": ["bot/cogs/social/interactions"],
+      "target_actions": 45,
+      "status": "BLOCKED",
+      "notes": "Fails to load (bonk conflict); 25 actions in 855 inventory"
+    },
+    "reactions": {
+      "source_dirs": ["bot/cogs/social (reactions subset)"],
+      "target_actions": 45,
+      "status": "PARTIAL",
+      "notes": "20 actions in 855 inventory"
+    },
+    "fun": {
+      "source_dirs": ["bot/cogs/fun", "bot/cogs/arcade_actions"],
+      "target_actions": 45,
+      "status": "PARTIAL",
+      "notes": "Fun cog loads; ratings fails (intelligence conflict); arcade_actions loads"
+    },
+    "games": {
+      "source_dirs": ["bot/cogs/minigames", "bot/cogs/uno"],
+      "target_actions": 45,
+      "status": "UNVERIFIED",
+      "notes": "Both load successfully"
+    },
+    "utility": {
+      "source_dirs": ["bot/cogs/utility"],
+      "target_actions": 45,
+      "status": "BLOCKED",
+      "notes": "Fails to load (CommandLimitReached)"
+    },
+    "automation": {
+      "source_dirs": ["bot/cogs/automation", "bot/services/workflow_engine.py"],
+      "target_actions": 35,
+      "status": "UNVERIFIED",
+      "notes": "Automation cog loads; WorkflowEngine initializes in setup_hook"
+    },
+    "events": {
+      "source_dirs": ["bot/cogs/giveaways", "bot/services/event_community.py"],
+      "target_actions": 20,
+      "status": "UNVERIFIED"
+    },
+    "forums": {
+      "source_dirs": [],
+      "target_actions": 15,
+      "status": "NOT_CLASSIFIED",
+      "notes": "No clear source directory identified"
+    },
+    "invites": {
+      "source_dirs": ["bot/cogs/welcome", "bot/database/repositories"],
+      "target_actions": 15,
+      "status": "UNVERIFIED",
+      "notes": "Welcome cog blocked; InviteRepository exists"
+    },
+    "starboard": {
+      "source_dirs": ["bot/cogs/starboard"],
+      "target_actions": 10,
+      "status": "UNVERIFIED",
+      "notes": "Loads successfully"
+    },
+    "custom_commands": {
+      "source_dirs": ["bot/services/custom_command_service.py", "bot/utils/custom_commands.py"],
+      "target_actions": 20,
+      "status": "UNVERIFIED",
+      "notes": "Service loads in setup_hook"
+    },
+    "temp_voice": {
+      "source_dirs": ["bot/cogs/voice", "bot/cogs/ownervc"],
+      "target_actions": 15,
+      "status": "UNVERIFIED",
+      "notes": "Both load successfully"
+    },
+    "anti_scam": {
+      "source_dirs": ["bot/cogs/security", "bot/services/threat_intelligence.py"],
+      "target_actions": 20,
+      "status": "UNVERIFIED",
+      "notes": "Part of security cog"
+    },
+    "vault": {
+      "source_dirs": ["bot/cogs/vault", "bot/services/vault_restorer.py", "bot/database/sqlite_manager.py"],
+      "target_actions": 15,
+      "status": "UNVERIFIED",
+      "notes": "Loads successfully; backup isolation gap confirmed"
+    },
+    "diagnostics": {
+      "source_dirs": ["bot/cogs/admin/developer.py", "bot/cogs/admin/ops.py", "bot/cogs/admin/intelligence.py"],
+      "target_actions": 20,
+      "status": "UNVERIFIED",
+      "notes": "Developer, ops, intelligence cogs load"
+    },
+    "owner": {
+      "source_dirs": ["bot/cogs/admin/owner_panel.py", "bot/cogs/ownervc"],
+      "target_actions": 35,
+      "status": "BLOCKED",
+      "notes": "Owner panel conflicts with modern_commands (owner command)"
+    }
+  },
+  "service_layer_inventory": {
+    "core_services_initialized_in_setup_hook": [
+      "MusicService",
+      "VoiceService",
+      "WelcomeService",
+      "CustomCommandService",
+      "SoulService (with GeminiProvider factory)",
+      "SecurityService (extension)",
+      "AutoModService (extension)",
+      "DMQueueService (extension)",
+      "LoggingService (extension)",
+      "MentionService (extension)",
+      "BotRoleService (extension)"
+    ],
+    "infrastructure_services": [
+      "EventBus",
+      "TaskRegistry",
+      "ModuleRegistry",
+      "FeatureFlagService",
+      "GlobalErrorHandler",
+      "EventHandler",
+      "WorkflowEngine"
+    ],
+    "database_repositories": 60,
+    "repository_list": [
+      "GuildRepository", "UserRepository", "VoiceRepository", "WelcomeRepository",
+      "MusicRepository", "PlaylistRepository", "CommandUsageRepository",
+      "ModerationRepository", "SecurityRepository", "AutomodRepository",
+      "InviteRepository", "LevelRepository", "TicketRepository", "VCRepository",
+      "ReactionRoleRepository", "ServerAdminRepository", "LoggingRepository",
+      "EconomyRepository", "ShopRepository", "MinigameRepository", "MimicRepository",
+      "MentionSettingsRepository", "CustomCommandRepository", "SoulRepository",
+      "JoingateRepository", "StarboardRepository", "AppealRepository",
+      "GiveawayRepository", "SocialRepository", "BoosterRepository",
+      "EmbedRepository", "StickyRepository", "OwnerDashboardAuditRepository",
+      "SuggestionRepository", "RoleSetupRepository", "CorePlatformRepository",
+      "WorkflowRepository"
+    ]
+  },
+  "configuration_system": {
+    "config_class": "BotConfig (dataclass, frozen)",
+    "env_loader": "load_dotenv(ROOT_DIR/.env) — automatic, no test-mode gate",
+    "validation": "ConfigurationError raised for missing DISCORD_TOKEN",
+    "defaults": "Extensive defaults for all non-secret settings",
+    "secret_masking": "BotConfig.safe_repr() redacts tokens, keys, secrets",
+    "critical_settings": {
+      "sync_commands_on_startup": {"default": true, "risk": "GLOBAL SYNC"},
+      "dev_guild_id": {"default": null, "purpose": "Guild-scoped sync target"},
+      "owner_ids": {"default": [], "purpose": "Universal bypass + owner commands"},
+      "dashboard_enabled": {"default": false},
+      "environment": {"default": "development"}
+    },
+    "test_mode_support": "NONE — No TEST_MODE, TEST_DISCORD_TOKEN, TEST_DATABASE_PATH, isolated backup/log paths"
+  },
+  "database_architecture": {
+    "active": "SQLite with WAL mode",
+    "manager": "SQLiteDatabaseManager",
+    "connection": "aiosqlite async",
+    "pragmas": ["journal_mode=WAL", "foreign_keys=ON", "busy_timeout=30000"],
+    "migrations": "ALTER TABLE with broad exception handling (RISK)",
+    "backup": "sqlite3_backup API; fixed BACKUPS_DIR (isolation gap)",
+    "legacy_mongodb": "Present in connection.py, base.py, config.py, models.py — not used at startup"
+  },
+  "test_evidence": {
+    "compile_check": "PASSED",
+    "sqlite_tests": "6/6 PASSED",
+    "command_restructuring_tests": "1/6 PASSED, 5 FAILED",
+    "full_suite": "NOT_RUN",
+    "live_discord_tests": "NOT_AUTHORIZED"
+  },
+  "unique_action_inventory_status": {
+    "source": "reports/KROVEX_855_COMMAND_MASTER_INVENTORY.json",
+    "categories_with_data": 4,
+    "categories_empty": 21,
+    "total_documented_actions": 127,
+    "total_target_actions": 855,
+    "breakdown": {
+      "automod": 31,
+      "community": 14,
+      "interactions": 25,
+      "reactions": 20,
+      "social": 14,
+      "moderation": 0,
+      "security": 0,
+      "logging": 0,
+      "welcome": 0,
+      "tickets": 0,
+      "roles": 0,
+      "soul": 0,
+      "music": 0,
+      "economy": 0,
+      "utility": 0,
+      "automation": 0,
+      "events": 0,
+      "forums": 0,
+      "invites": 0,
+      "starboard": 0,
+      "custom_commands": 0,
+      "temp_voice": 0,
+      "anti_scam": 0,
+      "vault": 0,
+      "diagnostics": 0,
+      "owner": 0,
+      "administration": 0
+    },
+    "verification_policy": {
+      "registration_is_not_functional_completion": true,
+      "mocked_tests_are_not_live_discord_evidence": true,
+      "no_action_is_marked_live_tested": true,
+      "no_855_unique_action_claim_is_made": true
+    }
+  }
+}

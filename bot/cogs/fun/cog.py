@@ -25,6 +25,8 @@ BRAND_COLOR = 0x2B2D31
 class Fun(commands.Cog, name="Fun & Entertainment"):
     """Mini-games, chance-based queries, PvP challenges, and entertainment tools."""
 
+    groq = app_commands.Group(name="groq", description="KROVEX Groq AI Commands")
+
     def __init__(self, bot: DeathBot) -> None:
         self.bot = bot
         self._groq_key_index = 0
@@ -385,7 +387,7 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
     async def ask_prefix(self, ctx: commands.Context, *, question: str) -> None:
         await self._execute_ask(UnifiedContext.from_prefix(ctx), question)
 
-    @app_commands.command(name="ask", description="Ask KROVEX AI (Groq)")
+    @groq.command(name="ask", description="Ask KROVEX Groq AI")
     @app_commands.describe(question="Your question")
     @app_commands.checks.cooldown(1, 10.0, key=lambda i: i.user.id)
     async def ask_slash(self, interaction: discord.Interaction, question: str) -> None:
@@ -407,7 +409,7 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
     async def summarize_prefix(self, ctx: commands.Context, *, text: str = "") -> None:
         await self._execute_summarize(UnifiedContext.from_prefix(ctx), text)
 
-    @app_commands.command(name="summarize", description="Summarize text with KROVEX AI")
+    @groq.command(name="summarize", description="Summarize text with KROVEX Groq AI")
     @app_commands.describe(text="Text to summarize")
     @app_commands.checks.cooldown(1, 10.0, key=lambda i: i.user.id)
     async def summarize_slash(self, interaction: discord.Interaction, text: str) -> None:
@@ -418,7 +420,7 @@ class Fun(commands.Cog, name="Fun & Entertainment"):
     async def rewrite_prefix(self, ctx: commands.Context, *, text: str = "") -> None:
         await self._execute_rewrite(UnifiedContext.from_prefix(ctx), text)
 
-    @app_commands.command(name="rewrite", description="Rewrite text clearly and professionally")
+    @groq.command(name="rewrite", description="Rewrite text clearly and professionally")
     @app_commands.describe(text="Text to rewrite")
     @app_commands.checks.cooldown(1, 10.0, key=lambda i: i.user.id)
     async def rewrite_slash(self, interaction: discord.Interaction, text: str) -> None:

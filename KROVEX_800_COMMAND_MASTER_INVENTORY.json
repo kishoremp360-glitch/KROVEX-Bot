@@ -1,0 +1,137 @@
+{
+  "report": "KROVEX 800+ Command Master Inventory",
+  "audit_phase": "Phase 0 - read-only",
+  "audit_date": "2026-12-18",
+  "repository": "kishorerai390/krovex",
+  "worktree": "F:\\Death Bot",
+  "branch": "fix/automod-functional-engine",
+  "commit": "627e557522ae668d80378c98a5d22578e3b9e509",
+  "worktree_changes_at_audit": {
+    "modified": [
+      {
+        "path": "AGENTS.md",
+        "status": "pre-existing user change; preserved"
+      }
+    ],
+    "staged": [],
+    "untracked_before_audit": []
+  },
+  "evidence_scope": {
+    "runtime_command_registration": "Measured by loading the current production load_cogs() implementation into a local bot object with a temporary SQLite database; no Discord login or gateway connection was made.",
+    "source_scope": "Command loader, command synchronization, configuration loading, SQLite manager, selected architecture and regression tests, existing audit documents.",
+    "limitations": "A per-command business-logic audit across every cog, interaction callback, dashboard route, and repository was not completed in this Phase 0 snapshot. Counts below describe registration, not functional completion."
+  },
+  "current_registration": {
+    "loaded_cog_extensions": [
+      "bot.cogs.automod.cog",
+      "bot.cogs.social.cog",
+      "bot.cogs.social.interactions",
+      "bot.cogs.social.profile_v2"
+    ],
+    "slash_root_groups": [
+      {
+        "name": "mentions",
+        "registered_children": 6
+      },
+      {
+        "name": "automod",
+        "registered_children": 25
+      },
+      {
+        "name": "social",
+        "registered_children": 14
+      },
+      {
+        "name": "interact",
+        "registered_children": 25
+      },
+      {
+        "name": "react",
+        "registered_children": 20
+      }
+    ],
+    "slash_root_item_count": 5,
+    "slash_registered_child_count": 90,
+    "prefix_top_level_command_count": 90,
+    "unique_action_count_after_slash_prefix_deduplication": null,
+    "unique_action_count_note": "Not computed. Prefix and slash interfaces may represent the same action, and aliases are not unique actions.",
+    "unique_800_action_target_verified": false
+  },
+  "findings": [
+    {
+      "id": "AUD-001",
+      "severity": "high",
+      "status": "confirmed",
+      "summary": "The current cog loader only admits modules under bot.cogs.social.* and bot.cogs.automod.*. Runtime measurement consequently loads four cogs and exposes only five slash root groups."
+    },
+    {
+      "id": "AUD-002",
+      "severity": "critical-safety",
+      "status": "confirmed",
+      "summary": "Startup command synchronization defaults to enabled and sync_app_commands() calls an unscoped global tree.sync(), even when DEV_GUILD_ID is set. The syncslash prefix command also invokes that function."
+    },
+    {
+      "id": "AUD-003",
+      "severity": "high",
+      "status": "confirmed",
+      "summary": "SQLiteDatabaseManager derives the database file from DATABASE_PATH but fixes backups_dir to the shared repository db/backups directory. A separate database path alone does not isolate test backups."
+    },
+    {
+      "id": "AUD-004",
+      "severity": "high",
+      "status": "confirmed",
+      "summary": "Configuration automatically loads the repository .env and has no TEST_MODE, test-only token, global-sync opt-in, or isolated backup/log path controls."
+    },
+    {
+      "id": "AUD-005",
+      "severity": "medium",
+      "status": "confirmed",
+      "summary": "Legacy MongoDB connection/configuration code remains alongside the active SQLite implementation. Current bot startup initializes SQLite; MongoDB code is not shown to be part of the active startup path."
+    },
+    {
+      "id": "AUD-006",
+      "severity": "high",
+      "status": "confirmed",
+      "summary": "Previously checked-in command inventories and QA reports refer to other branches/snapshots and contain command totals that do not match this worktree's measured runtime."
+    }
+  ],
+  "category_distribution": [
+    {"category": "Administration and server management", "source_paths": ["bot/cogs/admin", "bot/cogs/admin/setup_wizard.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Moderation", "source_paths": ["bot/cogs/moderation"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "AutoMod", "source_paths": ["bot/cogs/automod", "bot/cogs/automod_v2"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Security and Anti-Nuke", "source_paths": ["bot/cogs/security", "bot/services/security_service.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Logging and audit", "source_paths": ["bot/cogs/logging", "bot/services/logging_service.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Welcome and goodbye", "source_paths": ["bot/cogs/welcome", "bot/services/welcome_service.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Onboarding and verification", "source_paths": ["bot/cogs/security/joingate.py", "bot/cogs/admin/setup_wizard.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Tickets and support", "source_paths": ["bot/cogs/tickets"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Roles and permissions", "source_paths": ["bot/cogs/reactionroles", "bot/services/role_setup_service.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "SOUL AI", "source_paths": ["bot/cogs/soul", "bot/services/ai"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Music", "source_paths": ["bot/cogs/music", "bot/services/music"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Economy", "source_paths": ["bot/cogs/economy", "bot/cogs/shop"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Leveling", "source_paths": ["bot/cogs/leveling"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Community", "source_paths": ["bot/cogs/giveaways", "bot/cogs/booster", "bot/cogs/starboard", "bot/cogs/utility/suggestions.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Social features", "source_paths": ["bot/cogs/social", "bot/cogs/echo", "bot/cogs/mention_notify"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Fun", "source_paths": ["bot/cogs/fun"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Games", "source_paths": ["bot/cogs/minigames", "bot/cogs/uno"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Utility", "source_paths": ["bot/cogs/utility"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Information", "source_paths": ["bot/cogs/utility"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Automation", "source_paths": ["bot/cogs/automation", "bot/services/workflow_engine.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Scheduling", "source_paths": ["bot/cogs/automation", "bot/cogs/utility"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Events", "source_paths": ["bot/cogs/giveaways", "bot/services/event_community.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Forums and threads", "source_paths": [], "unique_action_count": null, "status": "NOT_CLASSIFIED"},
+    {"category": "Invite tracking", "source_paths": ["bot/cogs/welcome", "bot/database/repositories"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Starboard", "source_paths": ["bot/cogs/starboard"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Custom commands", "source_paths": ["bot/services/custom_command_service.py", "bot/utils/custom_commands.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Temporary voice channels", "source_paths": ["bot/cogs/voice", "bot/cogs/ownervc"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Anti-Scam", "source_paths": ["bot/cogs/security", "bot/services/threat_intelligence.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Vault and backup", "source_paths": ["bot/cogs/vault", "bot/services/vault_restorer.py", "bot/database/sqlite_manager.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Developer diagnostics", "source_paths": ["bot/cogs/admin/developer.py", "bot/cogs/admin/ops.py", "bot/cogs/admin/intelligence.py"], "unique_action_count": null, "status": "UNVERIFIED"},
+    {"category": "Bot Owner Command Center", "source_paths": ["bot/cogs/admin/owner_panel.py", "bot/cogs/ownervc"], "unique_action_count": null, "status": "UNVERIFIED"}
+  ],
+  "verification_policy": {
+    "registration_is_not_functional_completion": true,
+    "mocked_tests_are_not_live_discord_evidence": true,
+    "no_action_is_marked_live_tested": true,
+    "no_800_unique_action_claim_is_made": true
+  }
+}

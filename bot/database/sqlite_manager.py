@@ -1434,7 +1434,8 @@ class SQLiteDatabaseManager:
 
     def __init__(self, db_path: Optional[Path] = None) -> None:
         self.db_path = db_path or DEFAULT_DB_PATH
-        self.backups_dir = BACKUPS_DIR
+        # Derive backup directory from database path for test/prod isolation
+        self.backups_dir = self.db_path.parent / "backups"
         self.is_connected: bool = False
         self._connection: Optional[aiosqlite.Connection] = None
         self._backup_task: Optional[asyncio.Task] = None
@@ -1546,8 +1547,10 @@ class SQLiteDatabaseManager:
         for tbl, col, col_def in alter_stmts:
             try:
                 await self._connection.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {col_def};")
-            except Exception:
-                pass  # column already exists
+            except sqlite3.OperationalError as e:
+                if "duplicate column" not in str(e).lower():
+                    raise  # Re-raise genuine errors (permissions, syntax, etc.)
+                # Column already exists, skip silently
         await self._connection.commit()
 
         self.is_connected = True
