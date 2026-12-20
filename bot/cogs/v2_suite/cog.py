@@ -26,7 +26,20 @@ class V2SuiteCog(commands.Cog, name="v2_suite"):
         raw = getattr(getattr(self.bot, "config", None), "owner_ids", []) or []
         return user_id in raw or str(user_id) in {str(x) for x in raw}
 
+    @commands.command(name="perf_status")
+    async def perf_status(self, ctx: commands.Context) -> None:
+        if not self._is_owner(ctx.author.id):
+            await ctx.send("Owner-only command.")
+            return
+        await ctx.send("Performance status", ephemeral=True)
+
+    @commands.command(name="kb_lookup")
+    async def kb_lookup(self, ctx: commands.Context, *, query: str = "") -> None:
+        from bot.services.knowledge_base import KnowledgeBaseService
+        svc = getattr(self.bot, "_knowledge_base_service", None) or KnowledgeBaseService(Path("db/knowledge_base.sqlite"))
+        ans = svc.answer_question(query, is_bot_owner=self._is_owner(ctx.author.id))
+        await ctx.send(ans.get("answer", "No answer"), ephemeral=True)
+
 
 async def setup(bot: "DeathBot") -> None:
-    # Commands registered in DevPlatformCog
-    pass
+    await bot.add_cog(V2SuiteCog(bot))

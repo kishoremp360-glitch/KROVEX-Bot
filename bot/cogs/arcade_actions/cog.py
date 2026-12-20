@@ -50,6 +50,28 @@ class ArcadeActionsCog(commands.Cog, name="arcade_actions"):
         self.bot = bot
         self.engine = ActionEngineService(Path("db/action_engine.sqlite"))
         self._subgroups: dict[str, app_commands.Group] = {}
+        self._register_prefix_commands()
+
+    def _register_prefix_commands(self) -> None:
+        """Backward-compat: keep prefix commands registered (PR8 moved to /game subgroups)."""
+        for action_name, meta in ACTION_CATALOG.items():
+            async def _prefix_cb(self, ctx: commands.Context, _name=action_name, _meta=meta):
+                gid = str(ctx.guild.id) if ctx.guild else "dm"
+                try:
+                    sess = self.engine.create_session(gid, _name, ctx.author.id)
+                except ActionCooldownError as exc:
+                    await ctx.send(f"Cooldown: {exc}")
+                    return
+                embed = discord.Embed(
+                    title=f"Action: {_name}",
+                    description=f"{_meta['desc']}\nSession: {sess['session_id']}",
+                    color=discord.Color.purple(),
+                )
+                await ctx.send(embed=embed)
+            _prefix_cb.__name__ = f"prefix_{action_name}"
+            cmd = commands.command(name=action_name, help=meta.get("desc", action_name))(_prefix_cb)
+            cmd.cog = self
+            self.__cog_commands__ = self.__cog_commands__ + (cmd,)
 
     async def cog_load(self) -> None:
         """Register subgroups to the existing /game group from minigames cog."""

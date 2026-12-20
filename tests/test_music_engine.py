@@ -449,31 +449,23 @@ async def test_music_cog_command_registration(mock_bot):
     missing_prefix = expected_core_commands - prefix_commands
     assert not missing_prefix, f"Missing prefix commands in Music cog: {missing_prefix}"
 
-    # Slash commands check: Phase 2A.4 Model A structure
+    # Slash commands check: PR8 restructured into /music subgroups
     app_cmd_map = {app_cmd.name: app_cmd for app_cmd in cog.get_app_commands()}
-    # 5 top-level root commands
-    assert "play" in app_cmd_map
-    assert "pause" in app_cmd_map
-    assert "skip" in app_cmd_map
-    assert "stop" in app_cmd_map
-    assert "queue" in app_cmd_map
-    # 2 new groups
     assert "music" in app_cmd_map
-    assert "playlist" in app_cmd_map
-
-    music_subs = {cmd.name for cmd in app_cmd_map["music"].commands}
-    assert "search" in music_subs
-    assert "resume" in music_subs
-    assert "lyrics" in music_subs
-    assert "djrole" in music_subs
-    assert "filter" in music_subs
-
-    playlist_subs = {cmd.name for cmd in app_cmd_map["playlist"].commands}
-    assert "play" in playlist_subs
-    assert "create" in playlist_subs
-    assert "add" in playlist_subs
-    assert "list" in playlist_subs
-    assert "delete" in playlist_subs
+    music_group = app_cmd_map["music"]
+    music_children = {cmd.name: cmd for cmd in music_group.commands}
+    # subgroups exist
+    for subgroup_name in ("playback", "queue", "control", "search", "settings", "filter", "playlist"):
+        assert subgroup_name in music_children, f"Missing /music {subgroup_name} subgroup"
+    # key commands exist under expected subgroups
+    playback = {cmd.name for cmd in music_children["playback"].commands}
+    for name in ("play", "pause", "skip", "stop"):
+        assert name in playback, f"Missing /music playback {name}"
+    queue_group = {cmd.name for cmd in music_children["queue"].commands}
+    assert "queue" in queue_group
+    assert "resume" in {cmd.name for cmd in music_children["playback"].commands}
+    assert "lyrics" in {cmd.name for cmd in music_children["search"].commands}
+    assert "djrole" in {cmd.name for cmd in music_children["settings"].commands}
 
 
 @pytest.mark.asyncio

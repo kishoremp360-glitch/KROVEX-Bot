@@ -772,6 +772,22 @@ class MinigamesCog(commands.GroupCog, group_name="game"):
             await ctx.send_success("Tournament Closed", f"Closed tournament #{tournament_id}.")
             return
 
+        data = await svc.get_tournament_standings(ctx.guild.id, tournament_id)
+        if not data:
+            await ctx.send_error("Not Found", f"Tournament #{tournament_id} was not found.")
+            return
+        lines = [
+            f"#{i}. <@{s['user_id']}> ? **{s['points']} pts** ({s['correct_answers']} correct)"
+            for i, s in enumerate(data["standings"], start=1)
+        ] or ["No scores recorded yet."]
+        await ctx.reply(
+            embed=EmbedBuilder.base(
+                title=f"?? {data['title']} (#{data['id']} ? {data['status'].upper()})",
+                description="\n".join(lines),
+                color=0x8B5CF6,
+            )
+        )
+
 
 async def setup(bot: DeathBot) -> None:
     """Setup hook to register MinigamesCog."""
