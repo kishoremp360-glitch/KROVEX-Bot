@@ -506,21 +506,29 @@ class DeathBot(commands.AutoShardedBot):
         logger.info("Extension discovery complete: %d extension(s) loaded.", loaded_count)
 
     async def sync_app_commands(self) -> None:
-        """Sync slash command tree. Global sync requires explicit opt-in via ALLOW_GLOBAL_COMMAND_SYNC."""
+        """Sync slash command tree.
+
+        - Dev guild: copies the current global command tree to the dev guild and syncs it
+          (fast propagation for testing). Does NOT wipe commands by clearing before sync.
+        - Global: only when ALLOW_GLOBAL_COMMAND_SYNC=true (explicit opt-in).
+        """
         try:
-            if not self.config.dev_guild_id:
-                logger.warning("No dev_guild_id configured; skipping command sync (guild sync required).")
-                return
+            dev_guild_id = getattr(self.config, "dev_guild_id", None)
+            allow_global = bool(getattr(self.config, "allow_global_command_sync", False))
 
-            dev_guild = discord.Object(id=self.config.dev_guild_id)
-            self.tree.clear_commands(guild=dev_guild)
-            await self.tree.sync(guild=dev_guild)
-            logger.info("Synced slash commands to dev guild [%s]", self.config.dev_guild_id)
+            if dev_guild_id:
+                dev_guild = discord.Object(id=self.config.dev_guild_id)
+                # Copy global commands into the dev guild scope so guild sync contains
+                # the full current tree. Do NOT clear first (that would sync an empty set).
+                self.tree.copy_global_to(guild=dev_guild)
+                synced = await self.tree.sync(guild=dev_guild)
+                logger.info("Synced %d slash commands to dev guild [%s]", len(synced), dev_guild_id)
+            else:
+                logger.warning("No dev_guild_id configured; skipping dev-guild command sync.")
 
-            # Global sync only with explicit opt-in
-            if getattr(self.config, "allow_global_command_sync", False):
-                synced = await self.tree.sync()
-                logger.info("Synced %d global slash commands (ALLOW_GLOBAL_COMMAND_SYNC=true).", len(synced))
+            if allow_global:
+                synced_global = await self.tree.sync()
+                logger.info("Synced %d global slash commands (ALLOW_GLOBAL_COMMAND_SYNC=true).", len(synced_global))
             else:
                 logger.info("Global command sync skipped (ALLOW_GLOBAL_COMMAND_SYNC=false).")
         except Exception as err:
