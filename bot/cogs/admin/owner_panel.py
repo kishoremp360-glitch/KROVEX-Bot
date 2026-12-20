@@ -895,6 +895,8 @@ class OwnerDashboardView(discord.ui.View):
 class OwnerDashboardCog(commands.Cog, name="Owner Dashboard"):
     """Server Sovereign Control Panel and VC Staff Directory management."""
 
+    owner = app_commands.Group(name="owner", description="KROVEX Owner Controls")
+
     def __init__(self, bot: "DeathBot") -> None:
         self.bot = bot
 
@@ -1104,7 +1106,7 @@ class OwnerDashboardCog(commands.Cog, name="Owner Dashboard"):
     async def ownerpanel_prefix(self, ctx: commands.Context, channel: Optional[discord.VoiceChannel] = None) -> None:
         await self._execute_ownerpanel(ctx, channel=channel)
 
-    @app_commands.command(name="ownerpanel", description="Open the interactive KROVEX Owner Moderation Dashboard.")
+    @owner.command(name="panel", description="Open the interactive KROVEX Owner Moderation Dashboard.")
     @app_commands.describe(channel="Voice channel to control (defaults to your current or active voice channel)")
     @app_commands.guild_only()
     async def ownerpanel_slash(
@@ -1119,11 +1121,31 @@ class OwnerDashboardCog(commands.Cog, name="Owner Dashboard"):
                 logger.debug("Failed to defer /ownerpanel: %s", defer_err)
         await self._execute_ownerpanel(interaction, channel=channel)
 
+    @owner.command(name="vcpanel", description="Open the interactive KROVEX Owner VC Panel.")
+    @app_commands.describe(channel="Voice channel to control (defaults to your current or active voice channel)")
+    @app_commands.guild_only()
+    async def vcpanel_slash(
+        self,
+        interaction: discord.Interaction,
+        channel: Optional[discord.VoiceChannel] = None,
+    ) -> None:
+        if not interaction.response.is_done():
+            try:
+                await interaction.response.defer(ephemeral=True)
+            except Exception as defer_err:
+                logger.debug("Failed to defer /owner vcpanel: %s", defer_err)
+        await self._execute_owner_vcpanel(interaction, channel=channel)
+
+    @commands.command(name="vcpanel", aliases=["vcp"], help="Open the interactive KROVEX Owner VC Panel.")
+    @commands.guild_only()
+    async def vcpanel_prefix(self, ctx: commands.Context, channel: Optional[discord.VoiceChannel] = None) -> None:
+        await self._execute_owner_vcpanel(ctx, channel=channel)
+
     @commands.command(name="governance", aliases=["gov", "servergovernance"], help="Open the KROVEX Server Security Governance & Diagnostics Panel.")
     async def governance_prefix(self, ctx: commands.Context) -> None:
         await self._execute_governance(ctx)
 
-    @app_commands.command(name="governance", description="Open the KROVEX Server Security Governance & Diagnostics Panel.")
+    @owner.command(name="governance", description="Open the KROVEX Server Security Governance & Diagnostics Panel.")
     @app_commands.guild_only()
     async def governance_slash(self, interaction: discord.Interaction) -> None:
         if not interaction.response.is_done():
@@ -1132,6 +1154,80 @@ class OwnerDashboardCog(commands.Cog, name="Owner Dashboard"):
             except Exception as defer_err:
                 logger.debug("Failed to defer /governance: %s", defer_err)
         await self._execute_governance(interaction)
+
+    async def _execute_owner_vcpanel(
+        self,
+        ctx_or_interaction,
+        channel: Optional[discord.VoiceChannel] = None,
+    ) -> None:
+        """Launch the Owner VC Panel for server/bot owners."""
+        if isinstance(ctx_or_interaction, discord.Interaction):
+            if not ctx_or_interaction.response.is_done():
+                await ctx_or_interaction.response.defer(ephemeral=False)
+
+        user = ctx_or_interaction.user if isinstance(ctx_or_interaction, discord.Interaction) else ctx_or_interaction.author
+        guild = ctx_or_interaction.guild
+
+        if not guild:
+            return
+
+        is_owner = user.id == guild.owner_id
+        is_bot_owner = (
+            user.id in self.bot.config.owner_ids
+            or str(user.id) in [str(x) for x in self.bot.config.owner_ids]
+            or (self.bot.owner_ids and (user.id in self.bot.owner_ids or str(user.id) in [str(x) for x in self.bot.owner_ids]))
+        )
+        if not is_bot_owner and hasattr(self.bot, "is_bot_owner") and callable(self.bot.is_bot_owner):
+            try:
+                res = self.bot.is_bot_owner(user)
+                if asyncio.iscoroutine(res):
+                    is_bot_owner = await res
+                elif isinstance(res, bool):
+                    is_bot_owner = res
+            except Exception:
+                pass
+
+        if not (is_owner or is_bot_owner):
+            msg = f"{KrovexEmoji.CROSS} **Access Denied:** Only the Discord Server Owner or configured Bot Owner may access the Owner VC Panel."
+            if isinstance(ctx_or_interaction, discord.Interaction):
+                if ctx_or_interaction.response.is_done():
+                    await ctx_or_interaction.followup.send(msg, ephemeral=True)
+                else:
+                    await ctx_or_interaction.response.send_message(msg, ephemeral=True)
+            else:
+                await ctx_or_interaction.send(msg)
+            return
+
+        # Voice channel resolution
+        if channel is None:
+            if isinstance(user, discord.Member) and user.voice and isinstance(user.voice.channel, discord.VoiceChannel):
+                channel = user.voice.channel
+            elif guild.voice_channels:
+                active_vcs = [vc for vc in guild.voice_channels if len(getattr(vc, "members", [])) > 0]
+                channel = active_vcs[0] if active_vcs else guild.voice_channels[0]
+            else:
+                msg = f"{KrovexEmoji.CROSS} **No Voice Channels:** This server does not have any voice channels to control. Please create a voice channel first."
+                if isinstance(ctx_or_interaction, discord.Interaction):
+                    if ctx_or_interaction.response.is_done():
+                        await ctx_or_interaction.followup.send(msg, ephemeral=True)
+                    else:
+                        await ctx_or_interaction.response.send_message(msg, ephemeral=True)
+                else:
+                    await ctx_or_interaction.send(msg)
+                return
+
+        from bot.cogs.ownervc.dashboard import OwnerVCControlView, build_owner_vc_embed
+        view = OwnerVCControlView(self.bot, channel)
+        ban_count = await view._get_ban_count()
+        embed = build_owner_vc_embed(channel, ban_count=ban_count, guild=guild)
+
+        if isinstance(ctx_or_interaction, discord.Interaction):
+            if ctx_or_interaction.response.is_done():
+                await ctx_or_interaction.followup.send(embed=embed, view=view, ephemeral=True)
+            else:
+                await ctx_or_interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        else:
+            await ctx_or_interaction.send(embed=embed, view=view)
 
     @commands.command(name="syncslash", aliases=["sync"], help="Owner-only: Synchronize Discord application slash commands.")
     async def syncslash_prefix(self, ctx: commands.Context) -> None:

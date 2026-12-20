@@ -489,9 +489,11 @@ class DeathBot(commands.AutoShardedBot):
             # Compute module dot path relative to project root
             relative_parts = py_file.relative_to(cogs_dir.parent).with_suffix("").parts
             module_name = f"bot.{'.'.join(relative_parts)}"
-            # AutoMod V2 is intentionally not loaded: it conflicts with the real AutoMod
+            # AutoMod V2 is intentionally not loaded: conflicts with the real AutoMod
             # command/enforcement system backed by automod_settings/rules/violations.
-            if not (module_name.startswith("bot.cogs.social.") or module_name.startswith("bot.cogs.automod.")):
+            # modern_commands excluded: conflicts with owner_panel (owner command group)
+            if (module_name.startswith("bot.cogs.automod_v2.") 
+                or module_name.startswith("bot.cogs.admin.modern_commands")):
                 continue
 
             try:
@@ -504,16 +506,23 @@ class DeathBot(commands.AutoShardedBot):
         logger.info("Extension discovery complete: %d extension(s) loaded.", loaded_count)
 
     async def sync_app_commands(self) -> None:
-        """Sync slash command tree globally and ensure dev guild has no duplicate overrides."""
+        """Sync slash command tree. Global sync requires explicit opt-in via ALLOW_GLOBAL_COMMAND_SYNC."""
         try:
-            if self.config.dev_guild_id:
-                dev_guild = discord.Object(id=self.config.dev_guild_id)
-                self.tree.clear_commands(guild=dev_guild)
-                await self.tree.sync(guild=dev_guild)
-                logger.info("Cleared guild-scoped command overrides for dev guild [%s]", self.config.dev_guild_id)
+            if not self.config.dev_guild_id:
+                logger.warning("No dev_guild_id configured; skipping command sync (guild sync required).")
+                return
 
-            synced = await self.tree.sync()
-            logger.info("Synced %d global slash commands.", len(synced))
+            dev_guild = discord.Object(id=self.config.dev_guild_id)
+            self.tree.clear_commands(guild=dev_guild)
+            await self.tree.sync(guild=dev_guild)
+            logger.info("Synced slash commands to dev guild [%s]", self.config.dev_guild_id)
+
+            # Global sync only with explicit opt-in
+            if getattr(self.config, "allow_global_command_sync", False):
+                synced = await self.tree.sync()
+                logger.info("Synced %d global slash commands (ALLOW_GLOBAL_COMMAND_SYNC=true).", len(synced))
+            else:
+                logger.info("Global command sync skipped (ALLOW_GLOBAL_COMMAND_SYNC=false).")
         except Exception as err:
             logger.error("Failed to sync slash commands: %s", err)
 

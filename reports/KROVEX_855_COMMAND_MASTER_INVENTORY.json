@@ -1,0 +1,313 @@
+{
+  "metadata": {
+    "project": "KROVEX",
+    "target_actions": 855,
+    "categories": 25,
+    "generated_at": "2026-12-19T12:01:00+05:30",
+    "version": "1.0.0"
+  },
+  "categories": [
+    {
+      "id": "administration",
+      "name": "Administration & Server Setup",
+      "target": 45,
+      "actions": []
+    },
+    {
+      "id": "moderation",
+      "name": "Moderation",
+      "target": 65,
+      "actions": []
+    },
+    {
+      "id": "automod",
+      "name": "AutoMod",
+      "target": 45,
+      "actions": [
+        {"action_id": "KRV-AUTOMOD-001", "command_name": "automod", "category": "automod", "description": "Show full AutoMod status embed", "slash_interface": "/automod automod", "prefix_interface": "!automod", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-002", "command_name": "automodenable", "category": "automod", "description": "Enable AutoMod for this server", "slash_interface": "/automod settings enable", "prefix_interface": "!automodenable", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-003", "command_name": "automoddisable", "category": "automod", "description": "Disable AutoMod for this server", "slash_interface": "/automod settings disable", "prefix_interface": "!automoddisable", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-004", "command_name": "automodreset", "category": "automod", "description": "Reset AutoMod settings to defaults", "slash_interface": "/automod settings reset", "prefix_interface": "!automodreset", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-005", "command_name": "automodconfig", "category": "automod", "description": "Show live AutoMod configuration", "slash_interface": "/automod config", "prefix_interface": "!automodconfig", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-006", "command_name": "automodstats", "category": "automod", "description": "Show AutoMod violation statistics", "slash_interface": "/automod settings stats", "prefix_interface": "!automodstats", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-007", "command_name": "automodtest", "category": "automod", "description": "Safely test sample text against AutoMod rules", "slash_interface": "/automod settings test", "prefix_interface": "!automodtest", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-008", "command_name": "automodrules", "category": "automod", "description": "List all custom AutoMod rules", "slash_interface": "/automod automodrules", "prefix_interface": "!automodrules", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-009", "command_name": "automodruleadd", "category": "automod", "description": "Add a custom AutoMod rule", "slash_interface": "/automod automodruleadd", "prefix_interface": "!automodruleadd", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-010", "command_name": "automodruleremove", "category": "automod", "description": "Remove a custom AutoMod rule by ID", "slash_interface": "/automod automodruleremove", "prefix_interface": "!automodruleremove", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-011", "command_name": "automodruleedit", "category": "automod", "description": "Edit a custom AutoMod rule field", "slash_interface": "/automod automodruleedit", "prefix_interface": "!automodruleedit", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-012", "command_name": "automodexempt", "category": "automod", "description": "Add/remove role or channel from AutoMod exemptions", "slash_interface": "/automod settings exempt", "prefix_interface": "!automodexempt", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-013", "command_name": "automodlogs", "category": "automod", "description": "Show last N AutoMod violations", "slash_interface": "/automod settings incidents", "prefix_interface": "!automodlogs", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-014", "command_name": "filterbadwords", "category": "automod", "description": "Toggle bad word filter", "slash_interface": "/automod settings words", "prefix_interface": "!filterbadwords", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-015", "command_name": "filterinvites", "category": "automod", "description": "Toggle Discord invite link blocking", "slash_interface": "/automod settings links", "prefix_interface": "!filterinvites", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-016", "command_name": "filterlinks", "category": "automod", "description": "Toggle external link blocking", "slash_interface": "/automod settings links", "prefix_interface": "!filterlinks", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-017", "command_name": "filtercaps", "category": "automod", "description": "Toggle caps lock filter", "slash_interface": "/automod settings caps", "prefix_interface": "!filtercaps", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-018", "command_name": "filteremoji", "category": "automod", "description": "Toggle emoji spam filter", "slash_interface": "/automod settings emoji", "prefix_interface": "!filteremoji", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-019", "command_name": "filtermentions", "category": "automod", "description": "Toggle mass mention filter", "slash_interface": "/automod settings mentions", "prefix_interface": "!filtermentions", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-020", "command_name": "filterflood", "category": "automod", "description": "Toggle message flood filter", "slash_interface": "/automod settings flood", "prefix_interface": "!filterflood", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-021", "command_name": "filterzalgo", "category": "automod", "description": "Toggle zalgo glitch text blocking", "slash_interface": "/automod settings zalgo", "prefix_interface": "!filterzalgo", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-022", "command_name": "invitewhitelist", "category": "automod", "description": "Manage allowed Discord invite codes", "slash_interface": "/automod settings whitelist", "prefix_interface": "!invitewhitelist", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-023", "command_name": "badwordsadd", "category": "automod", "description": "Add a word/phrase to the bad words filter", "slash_interface": "/automod settings words add", "prefix_interface": "!badwordsadd", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-024", "command_name": "badwordsremove", "category": "automod", "description": "Remove a word/phrase from the bad words filter", "slash_interface": "/automod settings words remove", "prefix_interface": "!badwordsremove", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-025", "command_name": "badwordslist", "category": "automod", "description": "Show all filtered words/phrases", "slash_interface": "/automod settings words list", "prefix_interface": "!badwordslist", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-026", "command_name": "capslimit", "category": "automod", "description": "Set caps filter percentage threshold (50-100%)", "slash_interface": "/automod settings limit caps", "prefix_interface": "!capslimit", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-027", "command_name": "emojilimit", "category": "automod", "description": "Set emoji limit per message (1-50)", "slash_interface": "/automod settings limit emoji", "prefix_interface": "!emojilimit", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-028", "command_name": "mentionlimit", "category": "automod", "description": "Set max mentions per message", "slash_interface": "/automod settings limit mentions", "prefix_interface": "!mentionlimit", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-029", "command_name": "floodlimit", "category": "automod", "description": "Set flood threshold: max N messages in X seconds", "slash_interface": "/automod settings limit flood", "prefix_interface": "!floodlimit", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-030", "command_name": "domainallowlist", "category": "automod", "description": "Manage per-guild phishing domain allowlist", "slash_interface": "/automod settings domain", "prefix_interface": "!domainallowlist", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-AUTOMOD-031", "command_name": "automodsync", "category": "automod", "description": "Sync KROVEX bad-words rules to Discord's native AutoMod", "slash_interface": "N/A", "prefix_interface": "!automodsync", "implementation_status": "implemented", "test_status": "verified"}
+      ]
+    },
+    {
+      "id": "security",
+      "name": "Security & Anti-Nuke",
+      "target": 55,
+      "actions": []
+    },
+    {
+      "id": "logging",
+      "name": "Logging & Audit",
+      "target": 30,
+      "actions": []
+    },
+    {
+      "id": "welcome",
+      "name": "Welcome & Onboarding",
+      "target": 35,
+      "actions": []
+    },
+    {
+      "id": "tickets",
+      "name": "Tickets & Support",
+      "target": 40,
+      "actions": []
+    },
+    {
+      "id": "roles",
+      "name": "Roles & Permissions",
+      "target": 40,
+      "actions": []
+    },
+    {
+      "id": "soul",
+      "name": "SOUL AI",
+      "target": 55,
+      "actions": []
+    },
+    {
+      "id": "music",
+      "name": "Music",
+      "target": 45,
+      "actions": []
+    },
+    {
+      "id": "economy",
+      "name": "Economy & Leveling",
+      "target": 45,
+      "actions": []
+    },
+    {
+      "id": "community",
+      "name": "Community & Social",
+      "target": 45,
+      "actions": [
+        {"action_id": "KRV-SOCIAL-001", "command_name": "profile", "category": "community", "description": "View your or another member's profile card, stats, and marriage", "slash_interface": "/social profile", "prefix_interface": "!profile", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-002", "command_name": "bio", "category": "community", "description": "Customize your personal profile bio", "slash_interface": "/social bio", "prefix_interface": "!bio", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-003", "command_name": "rep", "category": "community", "description": "Give +1 reputation point to another member (24h cooldown)", "slash_interface": "/social rep", "prefix_interface": "!rep", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-004", "command_name": "marry", "category": "community", "description": "Propose marriage to a server member", "slash_interface": "/social marry", "prefix_interface": "!marry", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-005", "command_name": "divorce", "category": "community", "description": "Divorce your current marriage partner", "slash_interface": "/social divorce", "prefix_interface": "!divorce", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-006", "command_name": "leaderboard", "category": "community", "description": "View server leaderboards for levels, coins, and reputation", "slash_interface": "/social leaderboard", "prefix_interface": "!sociallb", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-007", "command_name": "missions", "category": "community", "description": "View daily and weekly community missions", "slash_interface": "/social missions", "prefix_interface": "N/A", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-008", "command_name": "claim", "category": "community", "description": "Claim rewards for a daily or weekly mission", "slash_interface": "/social claim", "prefix_interface": "N/A", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-009", "command_name": "badges", "category": "community", "description": "View earned community achievement badges", "slash_interface": "/social badges", "prefix_interface": "N/A", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-010", "command_name": "awardbadge", "category": "community", "description": "Award a community badge to a member (Admin only)", "slash_interface": "/social awardbadge", "prefix_interface": "N/A", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-011", "command_name": "poll", "category": "community", "description": "Create a persisted community poll", "slash_interface": "/social poll", "prefix_interface": "N/A", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-012", "command_name": "vote", "category": "community", "description": "Vote in a community poll", "slash_interface": "/social vote", "prefix_interface": "N/A", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-013", "command_name": "watchlist", "category": "community", "description": "Manage your personal anime watchlist", "slash_interface": "/social watchlist", "prefix_interface": "N/A", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-SOCIAL-014", "command_name": "animerec", "category": "community", "description": "Get curated anime recommendations by genre", "slash_interface": "/social animerec", "prefix_interface": "N/A", "implementation_status": "implemented", "test_status": "verified"}
+      ]
+    },
+    {
+      "id": "interactions",
+      "name": "Fun & Games - Interactions",
+      "target": 45,
+      "actions": [
+        {"action_id": "KRV-INTERACT-001", "command_name": "ship", "category": "interactions", "description": "Calculate romance compatibility between two members", "slash_interface": "/interact ship", "prefix_interface": "!ship", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-002", "command_name": "couple", "category": "interactions", "description": "Randomly matchmake a lucky couple from the server", "slash_interface": "/interact couple", "prefix_interface": "!couple", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-003", "command_name": "mydog", "category": "interactions", "description": "Fetch a cute random dog picture and fun dog fact", "slash_interface": "/interact mydog", "prefix_interface": "!mydog", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-004", "command_name": "boy", "category": "interactions", "description": "Fetch a stylish anime boy image", "slash_interface": "/interact boy", "prefix_interface": "!boy", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-005", "command_name": "anime", "category": "interactions", "description": "Search for anime details, rating, and episodes on AniList", "slash_interface": "/interact anime", "prefix_interface": "!anime", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-006", "command_name": "roast", "category": "interactions", "description": "Deliver a witty, PG-13, harmless comedy roast", "slash_interface": "/interact roast", "prefix_interface": "!roast", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-007", "command_name": "hug", "category": "interactions", "description": "Give someone a warm, loving hug", "slash_interface": "/interact hug", "prefix_interface": "!hug", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-008", "command_name": "kiss", "category": "interactions", "description": "Give someone an affectionate kiss", "slash_interface": "/interact kiss", "prefix_interface": "!kiss", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-009", "command_name": "cuddle", "category": "interactions", "description": "Snuggle close and cuddle someone", "slash_interface": "/interact cuddle", "prefix_interface": "!cuddle", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-010", "command_name": "pat", "category": "interactions", "description": "Gently pat someone on the head", "slash_interface": "/interact pat", "prefix_interface": "!pat", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-011", "command_name": "slap", "category": "interactions", "description": "Playfully slap someone with an anime GIF", "slash_interface": "/interact slap", "prefix_interface": "!slap", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-012", "command_name": "punch", "category": "interactions", "description": "Punch someone with anime power", "slash_interface": "/interact punch", "prefix_interface": "!punch", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-013", "command_name": "bite", "category": "interactions", "description": "Playfully bite someone", "slash_interface": "/interact bite", "prefix_interface": "!bite", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-014", "command_name": "boop", "category": "interactions", "description": "Boop someone on the nose", "slash_interface": "/interact boop", "prefix_interface": "!boop", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-015", "command_name": "bonk", "category": "interactions", "description": "Playfully bonk someone with an anime mallet", "slash_interface": "/interact bonk", "prefix_interface": "!bonk", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-016", "command_name": "bully", "category": "interactions", "description": "Tease and bully someone playfully", "slash_interface": "/interact bully", "prefix_interface": "!bully", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-017", "command_name": "greet", "category": "interactions", "description": "Warmly greet someone", "slash_interface": "/interact greet", "prefix_interface": "!greet", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-018", "command_name": "handholding", "category": "interactions", "description": "Hold hands with someone wholesomely", "slash_interface": "/interact handholding", "prefix_interface": "!handholding", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-019", "command_name": "knockout", "category": "interactions", "description": "Dramatic anime battle knockout", "slash_interface": "/interact knockout", "prefix_interface": "!kill", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-020", "command_name": "lick", "category": "interactions", "description": "Playfully lick someone", "slash_interface": "/interact lick", "prefix_interface": "!lick", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-021", "command_name": "nom", "category": "interactions", "description": "Nibble on someone playfully", "slash_interface": "/interact nom", "prefix_interface": "!nom", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-022", "command_name": "poke", "category": "interactions", "description": "Poke someone repeatedly", "slash_interface": "/interact poke", "prefix_interface": "!poke", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-023", "command_name": "highfive", "category": "interactions", "description": "Give someone an energetic high-five", "slash_interface": "/interact highfive", "prefix_interface": "!highfive", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-024", "command_name": "tickle", "category": "interactions", "description": "Tickle someone relentlessly", "slash_interface": "/interact tickle", "prefix_interface": "!tickle", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-INTERACT-025", "command_name": "stare", "category": "interactions", "description": "Stare intensely at someone", "slash_interface": "/interact stare", "prefix_interface": "!stare", "implementation_status": "implemented", "test_status": "verified"}
+      ]
+    },
+    {
+      "id": "reactions",
+      "name": "Fun & Games - Reactions",
+      "target": 45,
+      "actions": [
+        {"action_id": "KRV-REACT-001", "command_name": "blush", "category": "reactions", "description": "Blush bright red", "slash_interface": "/react blush", "prefix_interface": "!blush", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-002", "command_name": "cry", "category": "reactions", "description": "Express sadness and tears", "slash_interface": "/react cry", "prefix_interface": "!cry", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-003", "command_name": "dance", "category": "reactions", "description": "Dance energetically", "slash_interface": "/react dance", "prefix_interface": "!dance", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-004", "command_name": "deredere", "category": "reactions", "description": "Express sweet loving affection", "slash_interface": "/react deredere", "prefix_interface": "!deredere", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-005", "command_name": "grin", "category": "reactions", "description": "Mischievous anime grin", "slash_interface": "/react grin", "prefix_interface": "!grin", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-006", "command_name": "happy", "category": "reactions", "description": "Express pure joy and happiness", "slash_interface": "/react happy", "prefix_interface": "!happy", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-007", "command_name": "pout", "category": "reactions", "description": "Sulking anime pout", "slash_interface": "/react pout", "prefix_interface": "!pout", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-008", "command_name": "sleepy", "category": "reactions", "description": "Yawn sleepily", "slash_interface": "/react sleepy", "prefix_interface": "!sleepy", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-009", "command_name": "smile", "category": "reactions", "description": "Warm, radiant smile", "slash_interface": "/react smile", "prefix_interface": "!smile", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-010", "command_name": "smug", "category": "reactions", "description": "Delightfully smug expression", "slash_interface": "/react smug", "prefix_interface": "!smug", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-011", "command_name": "scoff", "category": "reactions", "description": "Dismissive scoff", "slash_interface": "/react scoff", "prefix_interface": "!scoff", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-012", "command_name": "teehee", "category": "reactions", "description": "Cute giggle: Teehee~!", "slash_interface": "/react teehee", "prefix_interface": "!teehee", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-013", "command_name": "thinking", "category": "reactions", "description": "Deep contemplative thought", "slash_interface": "/react thinking", "prefix_interface": "!thinking", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-014", "command_name": "thumbs", "category": "reactions", "description": "Encouraging thumbs up", "slash_interface": "/react thumbs", "prefix_interface": "!thumbs", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-015", "command_name": "triggered", "category": "reactions", "description": "Dramatic anime triggered shake", "slash_interface": "/react triggered", "prefix_interface": "!triggered", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-016", "command_name": "wag", "category": "reactions", "description": "Happy tail wagging", "slash_interface": "/react wag", "prefix_interface": "!wag", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-017", "command_name": "wave", "category": "reactions", "description": "Friendly wave greeting", "slash_interface": "/react wave", "prefix_interface": "!wave", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-018", "command_name": "cheer", "category": "reactions", "description": "Cheer excitedly for someone", "slash_interface": "/react cheer", "prefix_interface": "!cheer", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-019", "command_name": "outburst", "category": "reactions", "description": "Express an angry cartoon outburst (harmless comedy)", "slash_interface": "/react outburst", "prefix_interface": "!fuck", "implementation_status": "implemented", "test_status": "verified"},
+        {"action_id": "KRV-REACT-020", "command_name": "fluster", "category": "reactions", "description": "Express an anime embarrassment fluster reaction", "slash_interface": "/react fluster", "prefix_interface": "!lewd", "implementation_status": "implemented", "test_status": "verified"}
+      ]
+    },
+    {
+      "id": "moderation",
+      "name": "Moderation",
+      "target": 65,
+      "actions": []
+    },
+    {
+      "id": "economy",
+      "name": "Economy & Leveling",
+      "target": 45,
+      "actions": []
+    },
+    {
+      "id": "music",
+      "name": "Music",
+      "target": 45,
+      "actions": []
+    },
+    {
+      "id": "utility",
+      "name": "Utility & Information",
+      "target": 45,
+      "actions": []
+    },
+    {
+      "id": "automation",
+      "name": "Automation & Scheduling",
+      "target": 35,
+      "actions": []
+    },
+    {
+      "id": "events",
+      "name": "Events",
+      "target": 20,
+      "actions": []
+    },
+    {
+      "id": "forums",
+      "name": "Forums & Threads",
+      "target": 15,
+      "actions": []
+    },
+    {
+      "id": "invites",
+      "name": "Invite Tracking",
+      "target": 15,
+      "actions": []
+    },
+    {
+      "id": "starboard",
+      "name": "Starboard",
+      "target": 10,
+      "actions": []
+    },
+    {
+      "id": "custom_commands",
+      "name": "Custom Commands",
+      "target": 20,
+      "actions": []
+    },
+    {
+      "id": "temp_voice",
+      "name": "Temporary Voice",
+      "target": 15,
+      "actions": []
+    },
+    {
+      "id": "anti_scam",
+      "name": "Anti-Scam",
+      "target": 20,
+      "actions": []
+    },
+    {
+      "id": "vault",
+      "name": "Vault & Backup",
+      "target": 15,
+      "actions": []
+    },
+    {
+      "id": "diagnostics",
+      "name": "Developer Diagnostics",
+      "target": 20,
+      "actions": []
+    },
+    {
+      "id": "owner",
+      "name": "Owner Command Center",
+      "target": 35,
+      "actions": []
+    }
+  ],
+  "summary": {
+    "total_target": 855,
+    "implemented": 127,
+    "planned": 728,
+    "by_category": {
+      "automod": {"target": 45, "implemented": 31},
+      "community": {"target": 45, "implemented": 14},
+      "interactions": {"target": 45, "implemented": 25},
+      "reactions": {"target": 45, "implemented": 20},
+      "social": {"target": 45, "implemented": 14},
+      "moderation": {"target": 65, "implemented": 0},
+      "security": {"target": 55, "implemented": 0},
+      "logging": {"target": 30, "implemented": 0},
+      "welcome": {"target": 35, "implemented": 0},
+      "tickets": {"target": 40, "implemented": 0},
+      "roles": {"target": 40, "implemented": 0},
+      "soul": {"target": 55, "implemented": 0},
+      "music": {"target": 45, "implemented": 0},
+      "economy": {"target": 45, "implemented": 0},
+      "utility": {"target": 45, "implemented": 0},
+      "automation": {"target": 35, "implemented": 0},
+      "events": {"target": 20, "implemented": 0},
+      "forums": {"target": 15, "implemented": 0},
+      "invites": {"target": 15, "implemented": 0},
+      "starboard": {"target": 10, "implemented": 0},
+      "custom_commands": {"target": 20, "implemented": 0},
+      "temp_voice": {"target": 15, "implemented": 0},
+      "anti_scam": {"target": 20, "implemented": 0},
+      "vault": {"target": 15, "implemented": 0},
+      "diagnostics": {"target": 20, "implemented": 0},
+      "owner": {"target": 35, "implemented": 0},
+      "administration": {"target": 45, "implemented": 0}
+    }
+  }
+}

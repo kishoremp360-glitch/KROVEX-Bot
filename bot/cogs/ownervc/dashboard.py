@@ -2455,30 +2455,7 @@ class VCDashboard(commands.Cog):
         else:
             await ctx_or_interaction.send(embed=embed, view=view)
 
-    @commands.command(
-        name="vcpanel",
-        aliases=["ownervcpanel", "vcp"],
-        help="Open the interactive KROVEX Owner VCPANEL (Server Owner / Bot Owner only).",
-    )
-    async def vcpanel_prefix(
-        self,
-        ctx: commands.Context,
-        channel: Optional[discord.VoiceChannel] = None,
-    ) -> None:
-        await self._execute_owner_vcpanel(ctx, channel)
-
-    @app_commands.command(
-        name="vcpanel",
-        description="Open the interactive KROVEX Owner & Staff Moderation Dashboard.",
-    )
-    @app_commands.describe(channel="Voice channel to control (defaults to your current or active voice channel)")
-    @app_commands.guild_only()
-    async def vcpanel_slash(
-        self,
-        interaction: discord.Interaction,
-        channel: Optional[discord.VoiceChannel] = None,
-    ) -> None:
-        await self._execute_owner_vcpanel(interaction, channel)
+    # vcpanel commands moved to OwnerDashboardCog in admin/owner_panel.py
 
     async def _execute_voice_centre(
         self,

@@ -680,6 +680,7 @@ def test_p3_tc10_automod_pipeline_and_escalation(tmp_path: Path, mock_guild, moc
 
             # 1. Bad words trigger
             msg_bad = MagicMock(spec=discord.Message)
+            msg_bad.id = 101
             msg_bad.guild = mock_guild
             msg_bad.channel = channel
             msg_bad.author = author
@@ -701,6 +702,7 @@ def test_p3_tc10_automod_pipeline_and_escalation(tmp_path: Path, mock_guild, moc
 
             # 2. Custom Regex Rule Trigger
             msg_regex = MagicMock(spec=discord.Message)
+            msg_regex.id = 102
             msg_regex.guild = mock_guild
             msg_regex.channel = channel
             msg_regex.author = author
@@ -714,6 +716,7 @@ def test_p3_tc10_automod_pipeline_and_escalation(tmp_path: Path, mock_guild, moc
 
             # 3. Invite Filter Trigger
             msg_invite = MagicMock(spec=discord.Message)
+            msg_invite.id = 103
             msg_invite.guild = mock_guild
             msg_invite.channel = channel
             msg_invite.author = author
@@ -727,6 +730,7 @@ def test_p3_tc10_automod_pipeline_and_escalation(tmp_path: Path, mock_guild, moc
 
             # 4. Link Filter Trigger
             msg_link = MagicMock(spec=discord.Message)
+            msg_link.id = 104
             msg_link.guild = mock_guild
             msg_link.channel = channel
             msg_link.author = author
@@ -742,6 +746,7 @@ def test_p3_tc10_automod_pipeline_and_escalation(tmp_path: Path, mock_guild, moc
             # Next violation should hit the 5+ escalation ladder -> 1-hour timeout (3600s).
             author.timeout.reset_mock()
             msg_escalate = MagicMock(spec=discord.Message)
+            msg_escalate.id = 105
             msg_escalate.guild = mock_guild
             msg_escalate.channel = channel
             msg_escalate.author = author

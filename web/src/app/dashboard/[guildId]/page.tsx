@@ -343,9 +343,9 @@ export default function GuildSecurityDashboardPage() {
                         }
                       }} className={`w-full rounded-xl border px-4 py-3 text-left transition cursor-pointer disabled:opacity-60 ${toneClasses(active, opt.tone)}`}>
                         <div className="flex items-center justify-between gap-3">
-                          <span className="text-sm font-semibold">Level {opt.lvl} — {opt.label}</span>
+                           <span className="text-sm font-semibold">Level {opt.lvl} — {opt.label}</span>
                           {active && <span className="text-[10px] font-bold uppercase tracking-wider">Selected</span>}
-                        </div>
+                       </div>
                         <p className={`mt-1 text-[11px] leading-4 ${active ? "opacity-80" : "text-[#64748B]"}`}>{opt.desc}</p>
                       </button>
                     );

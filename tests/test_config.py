@@ -85,3 +85,32 @@ def test_config_secret_masking(monkeypatch):
     assert safe["spotify_client_secret"] == "***REDACTED***"
     assert "super_secret_spotify_secret_123" not in repr_str
 
+
+def test_config_parses_multiple_provider_api_keys_without_exposing_them(monkeypatch):
+    for name in list(os.environ):
+        if name.startswith(("GEMINI_API_KEY_", "GROQ_API_KEY_")) or name in {
+            "GEMINI_API_KEYS",
+            "GROQ_API_KEYS",
+        }:
+            monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("DISCORD_TOKEN", "valid_token")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-primary")
+    monkeypatch.setenv("GEMINI_API_KEY_3", "gemini-third")
+    monkeypatch.setenv("GEMINI_API_KEY_2", "gemini-second")
+    monkeypatch.setenv("GEMINI_API_KEYS", "gemini-second, gemini-fourth")
+    monkeypatch.setenv("GROQ_API_KEY", "groq-primary")
+    monkeypatch.setenv("GROQ_API_KEY_2", "")
+
+    config = BotConfig.from_env(validate=True)
+
+    assert config.gemini_api_keys == [
+        "gemini-primary",
+        "gemini-second",
+        "gemini-fourth",
+        "gemini-third",
+    ]
+    assert config.gemini_api_key == "gemini-primary"
+    assert config.groq_api_keys == ["groq-primary"]
+    assert config.safe_repr()["gemini_api_key_count"] == 4
+    assert "gemini-primary" not in repr(config)
+

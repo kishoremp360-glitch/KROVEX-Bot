@@ -385,36 +385,8 @@ class ServerAdmin(commands.GroupCog, group_name="admin", group_description="Serv
     async def roleremove_slash(self, interaction: discord.Interaction, member: discord.Member, role: discord.Role) -> None:
         await self._execute_roleremove(UnifiedContext.from_interaction(interaction), member, role)
 
-    # ── 17. nick ────────────────────────────────────────────────────────────
-
-    async def _execute_nick(self, ctx: UnifiedContext, member: discord.Member, nickname: Optional[str] = None) -> None:
-        if not ctx.guild or not isinstance(ctx.author, discord.Member):
-            return
-        if ctx.author.id != ctx.guild.owner_id and ctx.author.top_role <= member.top_role:
-            await ctx.send_error("Hierarchy Error", "Cannot manage nickname of a member with equal/higher role.")
-            return
-        if ctx.guild.me.top_role <= member.top_role:
-            await ctx.send_error("Hierarchy Error", "Bot role is not high enough to manage this member's nickname.")
-            return
-        try:
-            await member.edit(nick=nickname, reason=f"Nickname edited by {ctx.author}")
-            if nickname:
-                await ctx.send_success("Nickname Updated", f"Changed {member.mention}'s nickname to **{nickname}**.")
-            else:
-                await ctx.send_success("Nickname Reset", f"Reset {member.mention}'s nickname.")
-        except Exception as e:
-            await ctx.send_error("Operation Failed", str(e))
-
-    @commands.command(name="nick", aliases=["setnick", "nickname"], help="Change or reset a member's server nickname.")
-    @commands.has_permissions(manage_nicknames=True)
-    async def nick_prefix(self, ctx: commands.Context, member: discord.Member, *, nickname: Optional[str] = None) -> None:
-        await self._execute_nick(UnifiedContext.from_prefix(ctx), member, nickname)
-
-    @app_commands.command(name="nick", description="Change or reset a member's server nickname.")
-    @app_commands.describe(member="Target member", nickname="New nickname (leave empty to reset)")
-    @app_commands.default_permissions(manage_nicknames=True)
-    async def nick_slash(self, interaction: discord.Interaction, member: discord.Member, nickname: Optional[str] = None) -> None:
-        await self._execute_nick(UnifiedContext.from_interaction(interaction), member, nickname)
+    # Nick management moved to Moderation cog to avoid command conflict.
+    # Use !nick / /nick from Moderation module.
 
     # ── 18. setserververification ───────────────────────────────────────────
 

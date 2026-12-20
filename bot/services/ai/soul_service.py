@@ -313,7 +313,7 @@ class SoulService:
 
         # Step 3: Provider readiness check
         if not self.provider.is_configured:
-            return None, "AI provider is not configured. Please add GEMINI_API_KEY to environment."
+            return None, "The selected AI provider has no configured API key. Check its provider key variables in the environment."
 
         # Step 4: Atomic Check-and-Reserve Cooldown under user lock
         user_lock = await self._get_user_lock(guild_id, user_id)

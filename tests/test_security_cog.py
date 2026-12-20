@@ -561,9 +561,13 @@ async def test_homoglyph_phishing_and_automod_duplicate_attachment(mock_bot):
     mock_bot.db.execute = AsyncMock()
     am = AutoModService(mock_bot)
 
+    message_id = 100
+
     def _msg(text: str, filename: str | None = None):
+        nonlocal message_id
         m = MagicMock(spec=discord.Message)
-        m.id = 100
+        m.id = message_id
+        message_id += 1
         m.content = text
         m.guild = MagicMock(id=1111, owner_id=9999)
         m.channel = MagicMock(spec=discord.TextChannel, id=222)

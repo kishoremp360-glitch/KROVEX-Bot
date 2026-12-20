@@ -142,8 +142,49 @@ class DevPlatformCog(commands.GroupCog, group_name="dev", group_description="Bui
             )
         )
 
+    @app_commands.command(name="perf", description="View live KROVEX performance metrics (Owner only).")
+    async def dev_perf(self, interaction: discord.Interaction) -> None:
+        from pathlib import Path
+        from bot.services.performance_monitor import PerformanceMonitorService
+        
+        await interaction.response.defer(ephemeral=True)
+        user_id = interaction.user.id
+        raw = getattr(getattr(self.bot, "config", None), "owner_ids", []) or []
+        is_owner = user_id in raw or str(user_id) in {str(x) for x in raw}
+        
+        if not is_owner:
+            await interaction.followup.send("❌ Owner-only command.", ephemeral=True)
+            return
+        
+        svc = getattr(self.bot, "_performance_monitor_service", None) or PerformanceMonitorService(Path("db/performance_monitor.sqlite"))
+        ov = svc.get_system_overview(gateway_latency_ms=round(float(getattr(self.bot, "latency", 0.0)) * 1000, 2))
+        embed = discord.Embed(title="⚡ KROVEX Performance Overview", color=discord.Color.purple())
+        embed.add_field(name="Uptime", value=f"{ov['uptime_seconds']}s", inline=True)
+        embed.add_field(name="Gateway", value=f"{ov['gateway_latency_ms']} ms", inline=True)
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
-class OwnerModuleCog(commands.GroupCog, group_name="owner", group_description="Bot owner allowlisted module lifecycle controls"):
+    @app_commands.command(name="kb", description="Search KROVEX Knowledge Base documentation.")
+    @app_commands.describe(query="Search query")
+    async def dev_kb(self, interaction: discord.Interaction, query: str) -> None:
+        from pathlib import Path
+        from bot.services.knowledge_base import KnowledgeBaseService
+        
+        await interaction.response.defer(ephemeral=True)
+        if not query.strip():
+            await interaction.followup.send("❌ Please provide a search query.", ephemeral=True)
+            return
+        
+        user_id = interaction.user.id
+        raw = getattr(getattr(self.bot, "config", None), "owner_ids", []) or []
+        is_owner = user_id in raw or str(user_id) in {str(x) for x in raw}
+        
+        svc = getattr(self.bot, "_knowledge_base_service", None) or KnowledgeBaseService(Path("db/knowledge_base.sqlite"))
+        ans = svc.answer_question(query, is_bot_owner=is_owner)
+        embed = discord.Embed(title="📚 KROVEX Knowledge Base", description=ans["answer"], color=discord.Color.teal())
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+
+class OwnerModuleCog(commands.GroupCog, group_name="krovex", group_description="Bot owner allowlisted module lifecycle controls"):
     """Owner-only controls for enabling/disabling allowlisted modules."""
 
     def __init__(self, bot: "DeathBot") -> None:

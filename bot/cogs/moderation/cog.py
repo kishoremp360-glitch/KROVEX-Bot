@@ -26,6 +26,14 @@ BRAND_COLOR = 0x2B2D31
 class Moderation(commands.Cog, name="Moderation"):
     """Server moderation, sanctions, case logging, and channel governance."""
 
+    mod = app_commands.Group(name="mod", description="KROVEX Moderation & Sanctions")
+    sanctions = app_commands.Group(name="sanctions", description="Member sanctions & removals", parent=mod)
+    warnings = app_commands.Group(name="warnings", description="Warning system", parent=mod)
+    messages = app_commands.Group(name="messages", description="Message management", parent=mod)
+    channels = app_commands.Group(name="channels", description="Channel governance", parent=mod)
+    cases = app_commands.Group(name="cases", description="Moderation case management", parent=mod)
+    bulk = app_commands.Group(name="bulk", description="Bulk moderation actions (Admin only)", parent=mod)
+
     def __init__(self, bot: DeathBot) -> None:
         self.bot = bot
         self._tempban_task: Optional[asyncio.Task] = None
@@ -197,7 +205,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def ban_prefix(self, ctx: commands.Context, member: discord.Member, *, reason: str = "No reason provided") -> None:
         await self._execute_ban(UnifiedContext.from_prefix(ctx), member, reason)
 
-    @app_commands.command(name="ban", description="Ban a member from the server.")
+    @sanctions.command(name="ban", description="Ban a member from the server.")
     @app_commands.describe(member="The member to ban", reason="Reason for the ban", delete_days="Days of messages to delete (0-7)")
     @app_commands.default_permissions(ban_members=True)
     async def ban_slash(self, interaction: discord.Interaction, member: discord.Member, reason: str = "No reason provided", delete_days: int = 0) -> None:
@@ -253,7 +261,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def unban_prefix(self, ctx: commands.Context, user_id: str, *, reason: str = "No reason provided") -> None:
         await self._execute_unban(UnifiedContext.from_prefix(ctx), user_id, reason)
 
-    @app_commands.command(name="unban", description="Unban a user by User ID.")
+    @sanctions.command(name="unban", description="Unban a user by User ID.")
     @app_commands.describe(user_id="The Discord User ID to unban", reason="Reason for unbanning")
     @app_commands.default_permissions(ban_members=True)
     async def unban_slash(self, interaction: discord.Interaction, user_id: str, reason: str = "No reason provided") -> None:
@@ -312,7 +320,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def kick_prefix(self, ctx: commands.Context, member: discord.Member, *, reason: str = "No reason provided") -> None:
         await self._execute_kick(UnifiedContext.from_prefix(ctx), member, reason)
 
-    @app_commands.command(name="kick", description="Kick a member from the server.")
+    @sanctions.command(name="kick", description="Kick a member from the server.")
     @app_commands.describe(member="The member to kick", reason="Reason for the kick")
     @app_commands.default_permissions(kick_members=True)
     async def kick_slash(self, interaction: discord.Interaction, member: discord.Member, reason: str = "No reason provided") -> None:
@@ -378,7 +386,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def timeout_prefix(self, ctx: commands.Context, member: discord.Member, minutes: int = 10, *, reason: str = "No reason provided") -> None:
         await self._execute_timeout(UnifiedContext.from_prefix(ctx), member, minutes, reason)
 
-    @app_commands.command(name="timeout", description="Place a member in timeout for minutes.")
+    @sanctions.command(name="timeout", description="Place a member in timeout for minutes.")
     @app_commands.describe(member="Target member", minutes="Duration in minutes (1 to 40,320)", reason="Reason for timeout")
     @app_commands.default_permissions(moderate_members=True)
     async def timeout_slash(self, interaction: discord.Interaction, member: discord.Member, minutes: int = 10, reason: str = "No reason provided") -> None:
@@ -428,7 +436,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def untimeout_prefix(self, ctx: commands.Context, member: discord.Member, *, reason: str = "No reason provided") -> None:
         await self._execute_untimeout(UnifiedContext.from_prefix(ctx), member, reason)
 
-    @app_commands.command(name="untimeout", description="Remove timeout from a member.")
+    @sanctions.command(name="untimeout", description="Remove timeout from a member.")
     @app_commands.describe(member="Target member", reason="Reason for removing timeout")
     @app_commands.default_permissions(moderate_members=True)
     async def untimeout_slash(self, interaction: discord.Interaction, member: discord.Member, reason: str = "No reason provided") -> None:
@@ -480,7 +488,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def warn_prefix(self, ctx: commands.Context, member: discord.Member, *, reason: str = "No reason provided") -> None:
         await self._execute_warn(UnifiedContext.from_prefix(ctx), member, reason)
 
-    @app_commands.command(name="warn", description="Issue a formal warning to a member.")
+    @warnings.command(name="warn", description="Issue a formal warning to a member.")
     @app_commands.describe(member="Member to warn", reason="Reason for the warning")
     @app_commands.default_permissions(manage_messages=True)
     async def warn_slash(self, interaction: discord.Interaction, member: discord.Member, reason: str = "No reason provided") -> None:
@@ -528,7 +536,7 @@ class Moderation(commands.Cog, name="Moderation"):
         if target:
             await self._execute_warnings(UnifiedContext.from_prefix(ctx), target)
 
-    @app_commands.command(name="warnings", description="View a member's warning history.")
+    @warnings.command(name="warnings", description="View a member's warning history.")
     @app_commands.describe(member="Target member to inspect")
     @app_commands.default_permissions(manage_messages=True)
     async def warnings_slash(self, interaction: discord.Interaction, member: Optional[discord.Member] = None) -> None:
@@ -562,7 +570,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def clearwarns_prefix(self, ctx: commands.Context, member: discord.Member) -> None:
         await self._execute_clearwarns(UnifiedContext.from_prefix(ctx), member)
 
-    @app_commands.command(name="clearwarns", description="Clear all warnings for a member.")
+    @warnings.command(name="clearwarns", description="Clear all warnings for a member.")
     @app_commands.describe(member="Member whose warnings to clear")
     @app_commands.default_permissions(manage_guild=True)
     async def clearwarns_slash(self, interaction: discord.Interaction, member: discord.Member) -> None:
@@ -609,7 +617,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def purge_prefix(self, ctx: commands.Context, amount: int = 10) -> None:
         await self._execute_purge(UnifiedContext.from_prefix(ctx), amount)
 
-    @app_commands.command(name="purge", description="Bulk delete messages in the channel (1-100).")
+    @messages.command(name="purge", description="Bulk delete messages in the channel (1-100).")
     @app_commands.describe(amount="Number of messages to delete (1-100)")
     @app_commands.default_permissions(manage_messages=True)
     async def purge_slash(self, interaction: discord.Interaction, amount: int = 10) -> None:
@@ -650,7 +658,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def lock_prefix(self, ctx: commands.Context, channel: Optional[discord.TextChannel] = None) -> None:
         await self._execute_lock(UnifiedContext.from_prefix(ctx), channel)
 
-    @app_commands.command(name="lock", description="Lock text channel from member messages.")
+    @channels.command(name="lock", description="Lock text channel from member messages.")
     @app_commands.describe(channel="Target channel to lock")
     @app_commands.default_permissions(manage_channels=True)
     async def lock_slash(self, interaction: discord.Interaction, channel: Optional[discord.TextChannel] = None) -> None:
@@ -687,7 +695,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def unlock_prefix(self, ctx: commands.Context, channel: Optional[discord.TextChannel] = None) -> None:
         await self._execute_unlock(UnifiedContext.from_prefix(ctx), channel)
 
-    @app_commands.command(name="unlock", description="Unlock a previously locked text channel.")
+    @channels.command(name="unlock", description="Unlock a previously locked text channel.")
     @app_commands.describe(channel="Target channel to unlock")
     @app_commands.default_permissions(manage_channels=True)
     async def unlock_slash(self, interaction: discord.Interaction, channel: Optional[discord.TextChannel] = None) -> None:
@@ -727,7 +735,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def slowmode_prefix(self, ctx: commands.Context, seconds: int) -> None:
         await self._execute_slowmode(UnifiedContext.from_prefix(ctx), seconds)
 
-    @app_commands.command(name="slowmode", description="Set text channel slowmode in seconds.")
+    @messages.command(name="slowmode", description="Set text channel slowmode in seconds.")
     @app_commands.describe(seconds="Slowmode duration in seconds (0 to 21,600)")
     @app_commands.default_permissions(manage_channels=True)
     async def slowmode_slash(self, interaction: discord.Interaction, seconds: int) -> None:
@@ -771,7 +779,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def softban_prefix(self, ctx: commands.Context, member: discord.Member, *, reason: str = "No reason provided") -> None:
         await self._execute_softban(UnifiedContext.from_prefix(ctx), member, reason)
 
-    @app_commands.command(name="softban", description="Ban and unban a member to purge their recent messages.")
+    @sanctions.command(name="softban", description="Ban and unban a member to purge their recent messages.")
     @app_commands.describe(member="Member to softban", reason="Reason for softban", delete_days="Days of messages to delete (1-7)")
     @app_commands.default_permissions(ban_members=True)
     async def softban_slash(
@@ -807,7 +815,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def case_prefix(self, ctx: commands.Context, case_id: int) -> None:
         await self._execute_case(UnifiedContext.from_prefix(ctx), case_id)
 
-    @app_commands.command(name="case", description="Inspect a moderation case by ID.")
+    @cases.command(name="case", description="Inspect a moderation case by ID.")
     @app_commands.describe(case_id="Moderation case ID")
     @app_commands.default_permissions(manage_messages=True)
     async def case_slash(self, interaction: discord.Interaction, case_id: int) -> None:
@@ -838,7 +846,7 @@ class Moderation(commands.Cog, name="Moderation"):
     async def modhistory_prefix(self, ctx: commands.Context, member: discord.Member) -> None:
         await self._execute_modhistory(UnifiedContext.from_prefix(ctx), member)
 
-    @app_commands.command(name="modhistory", description="View recent moderation cases for a member.")
+    @cases.command(name="modhistory", description="View recent moderation cases for a member.")
     @app_commands.describe(member="Target member")
     @app_commands.default_permissions(manage_messages=True)
     async def modhistory_slash(self, interaction: discord.Interaction, member: discord.Member) -> None:
@@ -861,19 +869,6 @@ class Moderation(commands.Cog, name="Moderation"):
             description=summary,
         )
         await ctx.reply(embed=embed)
-
-    @commands.command(name="modstats", help="View moderation action statistics for a moderator.")
-    @commands.has_permissions(manage_messages=True)
-    async def modstats_prefix(self, ctx: commands.Context, moderator: Optional[discord.Member] = None) -> None:
-        await self._execute_modstats(UnifiedContext.from_prefix(ctx), moderator)
-
-    @app_commands.command(name="modstats", description="View moderation action statistics for a moderator.")
-    @app_commands.describe(moderator="Moderator to inspect (defaults to you)")
-    @app_commands.default_permissions(manage_messages=True)
-    async def modstats_slash(
-        self, interaction: discord.Interaction, moderator: Optional[discord.Member] = None
-    ) -> None:
-        await self._execute_modstats(UnifiedContext.from_interaction(interaction), moderator)
 
     # ─── TEMPBAN ────────────────────────────────────────────────────────────
 
@@ -914,13 +909,465 @@ class Moderation(commands.Cog, name="Moderation"):
     ) -> None:
         await self._execute_tempban(UnifiedContext.from_prefix(ctx), member, minutes, reason)
 
-    @app_commands.command(name="tempban", description="Temporarily ban a member for a duration in minutes.")
+    @sanctions.command(name="tempban", description="Temporarily ban a member for a duration in minutes.")
     @app_commands.describe(member="Member to tempban", minutes="Duration in minutes (1-43200)", reason="Reason")
     @app_commands.default_permissions(ban_members=True)
     async def tempban_slash(
         self, interaction: discord.Interaction, member: discord.Member, minutes: int, reason: str = "No reason provided"
     ) -> None:
         await self._execute_tempban(UnifiedContext.from_interaction(interaction), member, minutes, reason)
+
+
+# ════════════════════════════════════════════════════════════════════════════
+#  8. MEMBER NOTES
+# ═══════════════════════════════════════════════════════════════════════════
+
+    async def _execute_note(self, ctx: UnifiedContext, target: discord.Member, note: str) -> None:
+        """Add a private moderation note to a member's record."""
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+
+        author = ctx.author if isinstance(ctx.author, discord.Member) else None
+        if not author or (not author.guild_permissions.manage_messages and author.id != ctx.guild.owner_id):
+            await ctx.send_error("Access Denied", "You need the **Manage Messages** permission.")
+            return
+
+        if not self.bot.moderation_repo:
+            await ctx.send_error("Unavailable", "Moderation database service is offline.")
+            return
+
+        try:
+            # Store note in moderation_logs with action="NOTE"
+            case_id = await self.bot.moderation_repo.add_case(ModerationLog(
+                guild_id=ctx.guild.id,
+                case_id=0,
+                user_id=target.id,
+                moderator_id=author.id,
+                action="NOTE",
+                reason=note,
+            ))
+            self._dispatch_audit(ctx.guild, "note", "Moderation Note Added", f"Member: {target.mention}\nNote: {note}", author, target, 0x3B82F6)
+            await ctx.send_success(
+                f"{KrovexEmoji.INFO} Note Added",
+                f"Private note added for **{target}**.\n• **Note ID:** `#{case_id}`\n• **Content:** {note}",
+            )
+        except Exception as e:
+            await ctx.send_error("Note Failed", str(e))
+
+    @commands.command(name="note", help="Add a private moderation note to a member.")
+    @commands.has_permissions(manage_messages=True)
+    async def note_prefix(self, ctx: commands.Context, member: discord.Member, *, note: str) -> None:
+        await self._execute_note(UnifiedContext.from_prefix(ctx), member, note)
+
+    @cases.command(name="note", description="Add a private moderation note to a member.")
+    @app_commands.describe(member="Target member", note="Note content")
+    @app_commands.default_permissions(manage_messages=True)
+    async def note_slash(self, interaction: discord.Interaction, member: discord.Member, note: str) -> None:
+        await self._execute_note(UnifiedContext.from_interaction(interaction), member, note)
+
+    async def _execute_notes(self, ctx: UnifiedContext, target: discord.Member) -> None:
+        """View all moderation notes for a member."""
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+
+        if not self.bot.moderation_repo:
+            await ctx.send_error("Unavailable", "Moderation database service is offline.")
+            return
+
+        # Fetch notes from moderation_logs where action="NOTE"
+        rows = await self.bot.db.fetchall(
+            "SELECT case_id, moderator_id, reason, created_at FROM moderation_logs WHERE guild_id = ? AND user_id = ? AND action = 'NOTE' ORDER BY case_id DESC",
+            (ctx.guild.id, target.id),
+        )
+        if not rows:
+            await ctx.send_info("No Notes", f"{target.mention} has no moderation notes.")
+            return
+
+        lines = []
+        for r in rows[:20]:
+            mod = ctx.guild.get_member(r["moderator_id"])
+            mod_name = mod.display_name if mod else f"ID {r['moderator_id']}"
+            lines.append(f"• **Note #{r['case_id']}** by {mod_name}: *{r['reason']}* ({r['created_at'][:10]})")
+
+        embed = EmbedBuilder.info(
+            title=f"📝 Moderation Notes • {target} [{len(rows)}]",
+            description="\n".join(lines),
+        )
+        await ctx.reply(embed=embed)
+
+    @commands.command(name="notes", help="View all moderation notes for a member.")
+    @commands.has_permissions(manage_messages=True)
+    async def notes_prefix(self, ctx: commands.Context, member: discord.Member) -> None:
+        await self._execute_notes(UnifiedContext.from_prefix(ctx), member)
+
+    @cases.command(name="notes", description="View all moderation notes for a member.")
+    @app_commands.describe(member="Target member")
+    @app_commands.default_permissions(manage_messages=True)
+    async def notes_slash(self, interaction: discord.Interaction, member: discord.Member) -> None:
+        await self._execute_notes(UnifiedContext.from_interaction(interaction), member)
+
+    # ═══════════════════════════════════════════════════════════════════════════
+    #  9. CASE EDITING & CLOSURE
+    # ══════════════════════════════════════════════════════════════════════════
+
+    async def _execute_case_edit(self, ctx: UnifiedContext, case_id: int, reason: Optional[str] = None, status: Optional[str] = None) -> None:
+        """Edit an existing moderation case (reason, status)."""
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+
+        author = ctx.author if isinstance(ctx.author, discord.Member) else None
+        if not author or (not author.guild_permissions.manage_messages and author.id != ctx.guild.owner_id):
+            await ctx.send_error("Access Denied", "You need the **Manage Messages** permission.")
+            return
+
+        if not self.bot.moderation_repo:
+            await ctx.send_error("Unavailable", "Moderation database service is offline.")
+            return
+
+        # Fetch existing case
+        row = await self.bot.db.fetchone(
+            "SELECT * FROM moderation_logs WHERE guild_id = ? AND case_id = ?",
+            (ctx.guild.id, case_id),
+        )
+        if not row:
+            await ctx.send_error("Case Not Found", f"No moderation case `#{case_id}` found in this server.")
+            return
+
+        updates = []
+        params = []
+        if reason is not None:
+            updates.append("reason = ?")
+            params.append(reason)
+        if status is not None:
+            valid_statuses = ["active", "resolved", "reversed", "appealed"]
+            if status not in valid_statuses:
+                await ctx.send_error("Invalid Status", f"Status must be one of: {', '.join(valid_statuses)}")
+                return
+            updates.append("status = ?")
+            params.append(status)
+            if status in ("resolved", "reversed"):
+                updates.append("active = 0")
+
+        if not updates:
+            await ctx.send_error("No Changes", "Provide at least one field to update (reason or status).")
+            return
+
+        params.extend([ctx.guild.id, case_id])
+        await self.bot.db.execute(
+            f"UPDATE moderation_logs SET {', '.join(updates)} WHERE guild_id = ? AND case_id = ?",
+            tuple(params),
+        )
+
+        self._dispatch_audit(ctx.guild, "case_edit", "Moderation Case Updated", f"Case: #{case_id}\nUpdated by: {author.mention}", author, None, 0xF59E0B)
+        await ctx.send_success(
+            f"{KrovexEmoji.SUCCESS} Case Updated",
+            f"Moderation case `#{case_id}` has been updated.",
+        )
+
+    @commands.command(name="caseedit", help="Edit a moderation case (reason, status).")
+    @commands.has_permissions(manage_messages=True)
+    async def caseedit_prefix(self, ctx: commands.Context, case_id: int, *, reason: Optional[str] = None, status: Optional[str] = None) -> None:
+        await self._execute_case_edit(UnifiedContext.from_prefix(ctx), case_id, reason, status)
+
+    @cases.command(name="caseedit", description="Edit a moderation case (reason, status).")
+    @app_commands.describe(case_id="Case ID", reason="New reason", status="New status (active, resolved, reversed, appealed)")
+    @app_commands.default_permissions(manage_messages=True)
+    async def caseedit_slash(self, interaction: discord.Interaction, case_id: int, reason: Optional[str] = None, status: Optional[str] = None) -> None:
+        await self._execute_case_edit(UnifiedContext.from_interaction(interaction), case_id, reason, status)
+
+    async def _execute_case_close(self, ctx: UnifiedContext, case_id: int, resolution: str) -> None:
+        """Close a moderation case with a resolution note."""
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+
+        author = ctx.author if isinstance(ctx.author, discord.Member) else None
+        if not author or (not author.guild_permissions.manage_messages and author.id != ctx.guild.owner_id):
+            await ctx.send_error("Access Denied", "You need the **Manage Messages** permission.")
+            return
+
+        if not self.bot.moderation_repo:
+            await ctx.send_error("Unavailable", "Moderation database service is offline.")
+            return
+
+        row = await self.bot.db.fetchone(
+            "SELECT * FROM moderation_logs WHERE guild_id = ? AND case_id = ?",
+            (ctx.guild.id, case_id),
+        )
+        if not row:
+            await ctx.send_error("Case Not Found", f"No moderation case `#{case_id}` found in this server.")
+            return
+
+        if row.get("status") == "resolved":
+            await ctx.send_error("Already Closed", f"Case `#{case_id}` is already resolved.")
+            return
+
+        await self.bot.db.execute(
+            "UPDATE moderation_logs SET status = 'resolved', active = 0, reversal_reason = ?, reversed_by = ? WHERE guild_id = ? AND case_id = ?",
+            (resolution, author.id, ctx.guild.id, case_id),
+        )
+
+        self._dispatch_audit(ctx.guild, "case_close", "Moderation Case Closed", f"Case: #{case_id}\nResolution: {resolution}", author, None, 0x22C55E)
+        await ctx.send_success(
+            f"{KrovexEmoji.SUCCESS} Case Closed",
+            f"Moderation case `#{case_id}` has been closed.\n• **Resolution:** {resolution}",
+        )
+
+    @commands.command(name="caseclose", help="Close a moderation case with a resolution.")
+    @commands.has_permissions(manage_messages=True)
+    async def caseclose_prefix(self, ctx: commands.Context, case_id: int, *, resolution: str) -> None:
+        await self._execute_case_close(UnifiedContext.from_prefix(ctx), case_id, resolution)
+
+    @cases.command(name="caseclose", description="Close a moderation case with a resolution.")
+    @app_commands.describe(case_id="Case ID", resolution="Resolution note")
+    @app_commands.default_permissions(manage_messages=True)
+    async def caseclose_slash(self, interaction: discord.Interaction, case_id: int, resolution: str) -> None:
+        await self._execute_case_close(UnifiedContext.from_interaction(interaction), case_id, resolution)
+
+    # ═══════════════════════════════════════════════════════════════════════════
+    #  10. BULK MODERATION
+    # ═══════════════════════════════════════════════════════════════════════════
+
+    async def _execute_bulk_action(self, ctx: UnifiedContext, action: str, targets: str, reason: str, minutes: int = 10) -> None:
+        """Execute bulk moderation action on multiple members."""
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+
+        author = ctx.author if isinstance(ctx.author, discord.Member) else None
+        if not author or (author.id != ctx.guild.owner_id and not author.guild_permissions.administrator):
+            await ctx.send_error("Access Denied", "Bulk moderation requires **Administrator** permission.")
+            return
+
+        bot_member = ctx.guild.me
+        required_perm = {
+            "ban": "ban_members",
+            "kick": "kick_members",
+            "timeout": "moderate_members",
+        }.get(action)
+        if required_perm and not getattr(bot_member.guild_permissions, required_perm, False):
+            perm_label = required_perm.replace("_", " ").title()
+            await ctx.send_error("Missing Permission", f"I need the **{perm_label}** permission.")
+            return
+
+        # Parse targets (user IDs or mentions)
+        target_ids = []
+        for part in targets.split():
+            clean = part.strip("<@!>")
+            if clean.isdigit():
+                target_ids.append(int(clean))
+
+        if not target_ids:
+            await ctx.send_error("No Targets", "Provide valid user IDs or mentions.")
+            return
+
+        if len(target_ids) > 50:
+            await ctx.send_error("Too Many Targets", "Maximum 50 targets per bulk action.")
+            return
+
+        await ctx.defer()
+
+        success_count = 0
+        fail_count = 0
+        failed = []
+
+        for target_id in target_ids:
+            target = ctx.guild.get_member(target_id)
+            if not target:
+                try:
+                    target = await ctx.guild.fetch_member(target_id)
+                except discord.NotFound:
+                    fail_count += 1
+                    failed.append(f"<@{target_id}> (not in server)")
+                    continue
+
+            # Check hierarchy
+            err = self._check_hierarchy(author, bot_member, target)
+            if err:
+                fail_count += 1
+                failed.append(f"{target.mention} ({err})")
+                continue
+
+            try:
+                if action == "ban":
+                    await ctx.guild.ban(target, reason=f"Bulk ban by {author}: {reason}")
+                elif action == "kick":
+                    await target.kick(reason=f"Bulk kick by {author}: {reason}")
+                elif action == "timeout":
+                    bounded_minutes = max(1, min(int(minutes), 40320))
+                    until = datetime.now(timezone.utc) + timedelta(minutes=bounded_minutes)
+                    await target.timeout(until, reason=f"Bulk timeout by {author}: {reason}")
+                elif action == "warn":
+                    if self.bot.moderation_repo:
+                        await self.bot.moderation_repo.add_warning(ctx.guild.id, target.id, author.id, reason)
+                else:
+                    fail_count += 1
+                    failed.append(f"{target.mention} (unknown action)")
+                    continue
+
+                success_count += 1
+                self._dispatch_audit(ctx.guild, f"bulk_{action}", f"Bulk {action.title()}", f"Target: {target.mention}\nReason: {reason}", author, target, 0xEF4444)
+
+                if self.bot.moderation_repo:
+                    await self.bot.moderation_repo.add_case(ModerationLog(
+                        guild_id=ctx.guild.id,
+                        case_id=0,
+                        user_id=target.id,
+                        moderator_id=author.id,
+                        action=action.upper(),
+                        reason=f"[BULK] {reason}",
+                    ))
+            except Exception as e:
+                fail_count += 1
+                failed.append(f"{target.mention} ({type(e).__name__})")
+
+        # Build result embed
+        embed = EmbedBuilder.base(
+            title=f"{KrovexEmoji.MODERATION} Bulk {action.title()} Complete",
+            description=f"**Action:** {action.title()}\n**Reason:** {reason}\n**Successful:** {success_count}\n**Failed:** {fail_count}",
+            color=0x22C55E if fail_count == 0 else 0xF59E0B,
+        )
+        if failed:
+            embed.add_field(name="Failed Targets", value="\n".join(failed[:10]), inline=False)
+        await ctx.reply(embed=embed)
+
+    @commands.command(name="bulkban", help="Ban multiple members at once (Admin only).")
+    @commands.has_permissions(administrator=True)
+    async def bulkban_prefix(self, ctx: commands.Context, targets: str, *, reason: str = "Bulk moderation") -> None:
+        await self._execute_bulk_action(UnifiedContext.from_prefix(ctx), "ban", targets, reason)
+
+    @bulk.command(name="bulkban", description="Ban multiple members at once (Admin only).")
+    @app_commands.describe(targets="Space-separated user IDs or mentions", reason="Reason for bulk ban")
+    @app_commands.default_permissions(administrator=True)
+    async def bulkban_slash(self, interaction: discord.Interaction, targets: str, reason: str = "Bulk moderation") -> None:
+        await self._execute_bulk_action(UnifiedContext.from_interaction(interaction), "ban", targets, reason)
+
+    @commands.command(name="bulkkick", help="Kick multiple members at once (Admin only).")
+    @commands.has_permissions(administrator=True)
+    async def bulkkick_prefix(self, ctx: commands.Context, targets: str, *, reason: str = "Bulk moderation") -> None:
+        await self._execute_bulk_action(UnifiedContext.from_prefix(ctx), "kick", targets, reason)
+
+    @bulk.command(name="bulkkick", description="Kick multiple members at once (Admin only).")
+    @app_commands.describe(targets="Space-separated user IDs or mentions", reason="Reason for bulk kick")
+    @app_commands.default_permissions(administrator=True)
+    async def bulkkick_slash(self, interaction: discord.Interaction, targets: str, reason: str = "Bulk moderation") -> None:
+        await self._execute_bulk_action(UnifiedContext.from_interaction(interaction), "kick", targets, reason)
+
+    @commands.command(name="bulktimeout", help="Timeout multiple members at once (Admin only).")
+    @commands.has_permissions(administrator=True)
+    async def bulktimeout_prefix(self, ctx: commands.Context, targets: str, minutes: int = 10, *, reason: str = "Bulk moderation") -> None:
+        await self._execute_bulk_action(UnifiedContext.from_prefix(ctx), "timeout", targets, reason, minutes=minutes)
+
+    @bulk.command(name="bulktimeout", description="Timeout multiple members at once (Admin only).")
+    @app_commands.describe(targets="Space-separated user IDs or mentions", minutes="Duration in minutes", reason="Reason for bulk timeout")
+    @app_commands.default_permissions(administrator=True)
+    async def bulktimeout_slash(self, interaction: discord.Interaction, targets: str, minutes: int = 10, reason: str = "Bulk moderation") -> None:
+        await self._execute_bulk_action(UnifiedContext.from_interaction(interaction), "timeout", targets, reason, minutes=minutes)
+
+    @commands.command(name="bulkwarn", help="Warn multiple members at once (Admin only).")
+    @commands.has_permissions(administrator=True)
+    async def bulkwarn_prefix(self, ctx: commands.Context, targets: str, *, reason: str = "Bulk moderation") -> None:
+        await self._execute_bulk_action(UnifiedContext.from_prefix(ctx), "warn", targets, reason)
+
+    @bulk.command(name="bulkwarn", description="Warn multiple members at once (Admin only).")
+    @app_commands.describe(targets="Space-separated user IDs or mentions", reason="Reason for bulk warn")
+    @app_commands.default_permissions(administrator=True)
+    async def bulkwarn_slash(self, interaction: discord.Interaction, targets: str, reason: str = "Bulk moderation") -> None:
+        await self._execute_bulk_action(UnifiedContext.from_interaction(interaction), "warn", targets, reason)
+
+    # ════════════════════════════════════════════════════════════════════════════
+    #  11. NICKNAME MANAGEMENT
+    # ═══════════════════════════════════════════════════════════════════════════
+
+    async def _execute_nick(self, ctx: UnifiedContext, target: discord.Member, nickname: Optional[str] = None) -> None:
+        """Set or reset a member's nickname."""
+        if not ctx.guild:
+            await ctx.send_error("Server Only", "This command can only be used in a server.")
+            return
+
+        author = ctx.author if isinstance(ctx.author, discord.Member) else None
+        if not author or (not author.guild_permissions.manage_nicknames and author.id != ctx.guild.owner_id):
+            await ctx.send_error("Access Denied", "You need the **Manage Nicknames** permission.")
+            return
+
+        bot_member = ctx.guild.me
+        if not bot_member.guild_permissions.manage_nicknames:
+            await ctx.send_error("Missing Permission", "I need the **Manage Nicknames** permission.")
+            return
+
+        err = self._check_hierarchy(author, bot_member, target)
+        if err:
+            await ctx.send_error("Hierarchy Error", err)
+            return
+
+        try:
+            old_nick = target.nick
+            await target.edit(nick=nickname, reason=f"Nickname changed by {author}")
+            action = "reset" if nickname is None else "changed"
+            embed = EmbedBuilder.success(
+                title=f"{KrovexEmoji.SUCCESS} Nickname {action.title()}",
+                description=f"**{target}**'s nickname has been {action}.\n"
+                            f"• **Old:** {old_nick or '*(none)*'}\n"
+                            f"• **New:** {nickname or '*(reset)*'}\n"
+                            f"• **Moderator:** {author.mention}",
+            )
+            await ctx.reply(embed=embed)
+        except Exception as e:
+            await ctx.send_error("Nickname Change Failed", str(e))
+
+    @commands.command(name="nick", aliases=["nickname"], help="Set or reset a member's nickname.")
+    @commands.has_permissions(manage_nicknames=True)
+    async def nick_prefix(self, ctx: commands.Context, member: discord.Member, *, nickname: Optional[str] = None) -> None:
+        await self._execute_nick(UnifiedContext.from_prefix(ctx), member, nickname)
+
+    @mod.command(name="nick", description="Set or reset a member's nickname.")
+    @app_commands.describe(member="Target member", nickname="New nickname (leave empty to reset)")
+    @app_commands.default_permissions(manage_nicknames=True)
+    async def nick_slash(self, interaction: discord.Interaction, member: discord.Member, nickname: Optional[str] = None) -> None:
+        await self._execute_nick(UnifiedContext.from_interaction(interaction), member, nickname)
+
+    # ═══════════════════════════════════════════════════════════════════════════
+    #  12. ENHANCED MODERATOR STATISTICS
+    # ═══════════════════════════════════════════════════════════════════════════
+
+    async def _execute_modstats_detailed(self, ctx: UnifiedContext, moderator: Optional[discord.Member] = None, days: int = 30) -> None:
+        """View detailed moderator statistics with time range."""
+        if not ctx.guild or not getattr(self.bot, "db", None):
+            return
+
+        mod = moderator or ctx.author
+        since = datetime.now(timezone.utc) - timedelta(days=days)
+
+        rows = await self.bot.db.fetchall(
+            "SELECT action, COUNT(*) as cnt FROM moderation_logs WHERE guild_id = ? AND moderator_id = ? AND created_at >= ? GROUP BY action",
+            (ctx.guild.id, mod.id, since.isoformat()),
+        )
+        if not rows:
+            await ctx.send_info("Moderator Stats", f"{mod.mention} has 0 logged moderation actions in the last {days} days.")
+            return
+
+        summary = "\n".join(f"• **{r['action']}:** `{r['cnt']}`" for r in rows)
+        total = sum(r['cnt'] for r in rows)
+
+        embed = EmbedBuilder.info(
+            title=f"{KrovexEmoji.MODERATION} Moderator Statistics • {mod} (Last {days}d)",
+            description=f"**Total Actions:** `{total}`\n\n{summary}",
+        )
+        await ctx.reply(embed=embed)
+
+    @commands.command(name="modstats", help="View moderation action statistics for a moderator.")
+    @commands.has_permissions(manage_messages=True)
+    async def modstats_prefix(self, ctx: commands.Context, moderator: Optional[discord.Member] = None, days: int = 30) -> None:
+        await self._execute_modstats_detailed(UnifiedContext.from_prefix(ctx), moderator, days)
+
+    @cases.command(name="modstats", description="View moderation action statistics for a moderator.")
+    @app_commands.describe(moderator="Moderator to inspect (defaults to you)", days="Time range in days (default 30)")
+    @app_commands.default_permissions(manage_messages=True)
+    async def modstats_slash(self, interaction: discord.Interaction, moderator: Optional[discord.Member] = None, days: int = 30) -> None:
+        await self._execute_modstats_detailed(UnifiedContext.from_interaction(interaction), moderator, days)
 
 
 async def setup(bot: DeathBot) -> None:

@@ -36,11 +36,13 @@ BRAND_COLOR = 0x2B2D31
 class MinigamesCog(commands.GroupCog, group_name="game"):
     """Interactive Discord multiplayer minigames, single-player puzzles, and stats tracking."""
 
+    minigames = app_commands.Group(name="minigames", description="Interactive minigames & puzzles")
+
     def __init__(self, bot: DeathBot) -> None:
+        self.bot = bot
         self.bot = bot
         self._active_number_guesses: Dict[int, int] = {}  # channel_id -> target_number
         self._active_word_guesses: Dict[int, str] = {}    # channel_id -> target_word
-        super().__init__()
 
     # =========================================================
     # CORE SHARED BUSINESS LOGIC
@@ -519,92 +521,92 @@ class MinigamesCog(commands.GroupCog, group_name="game"):
     # SLASH COMMAND GROUP: /game <subcommand> (16 subcommands)
     # =========================================================
 
-    @app_commands.command(name="coinflip", description="Flip a coin with optional currency bet.")
+    @minigames.command(name="coinflip", description="Flip a coin with optional currency bet.")
     @app_commands.describe(bet="Optional bet amount")
     async def slash_coinflip(self, interaction: discord.Interaction, bet: int = 0) -> None:
         await self._execute_coinflip(UnifiedContext.from_interaction(interaction), bet)
 
-    @app_commands.command(name="dice", description="Roll against the bot with optional currency bet.")
+    @minigames.command(name="dice", description="Roll against the bot with optional currency bet.")
     @app_commands.describe(bet="Optional bet amount")
     async def slash_dice(self, interaction: discord.Interaction, bet: int = 0) -> None:
         await self._execute_dice(UnifiedContext.from_interaction(interaction), bet)
 
-    @app_commands.command(name="rps", description="Play Rock Paper Scissors against another player (or solo) with optional bet.")
+    @minigames.command(name="rps", description="Play Rock Paper Scissors against another player (or solo) with optional bet.")
     @app_commands.describe(opponent="Optional member to challenge", bet="Optional bet amount")
     async def slash_rps(self, interaction: discord.Interaction, opponent: Optional[discord.Member] = None, bet: int = 0) -> None:
         await self._execute_rps(UnifiedContext.from_interaction(interaction), opponent, bet)
 
-    @app_commands.command(name="roulette", description="Challenge another player to a game of Russian Roulette.")
+    @minigames.command(name="roulette", description="Challenge another player to a game of Russian Roulette.")
     @app_commands.describe(opponent="Member to challenge", bet="Optional currency wager")
     async def slash_roulette(self, interaction: discord.Interaction, opponent: discord.Member, bet: int = 0) -> None:
         await self._execute_roulette(UnifiedContext.from_interaction(interaction), opponent, bet)
 
-    @app_commands.command(name="diceduel", description="Challenge another player to a 2d6 dice showdown.")
+    @minigames.command(name="diceduel", description="Challenge another player to a 2d6 dice showdown.")
     @app_commands.describe(opponent="Member to challenge", bet="Optional currency wager")
     async def slash_diceduel(self, interaction: discord.Interaction, opponent: discord.Member, bet: int = 0) -> None:
         await self._execute_diceduel(UnifiedContext.from_interaction(interaction), opponent, bet)
 
-    @app_commands.command(name="tictactoe", description="Challenge another member to a 3x3 Tic-Tac-Toe match.")
+    @minigames.command(name="tictactoe", description="Challenge another member to a 3x3 Tic-Tac-Toe match.")
     @app_commands.describe(opponent="Member to challenge")
     async def slash_tictactoe(self, interaction: discord.Interaction, opponent: discord.Member) -> None:
         await self._execute_tictactoe(UnifiedContext.from_interaction(interaction), opponent)
 
-    @app_commands.command(name="connectfour", description="Challenge another member to Connect Four.")
+    @minigames.command(name="connectfour", description="Challenge another member to Connect Four.")
     @app_commands.describe(opponent="Member to challenge")
     async def slash_connectfour(self, interaction: discord.Interaction, opponent: discord.Member) -> None:
         await self._execute_connectfour(UnifiedContext.from_interaction(interaction), opponent)
 
-    @app_commands.command(name="blackjack", description="Play a game of Blackjack (21) with optional currency bet.")
+    @minigames.command(name="blackjack", description="Play a game of Blackjack (21) with optional currency bet.")
     @app_commands.describe(bet="Bet amount")
     async def slash_blackjack(self, interaction: discord.Interaction, bet: int = 0) -> None:
         await self._execute_blackjack(UnifiedContext.from_interaction(interaction), bet)
 
-    @app_commands.command(name="higherlower", description="Guess if the next card/number is Higher or Lower.")
+    @minigames.command(name="higherlower", description="Guess if the next card/number is Higher or Lower.")
     async def slash_higherlower(self, interaction: discord.Interaction) -> None:
         await self._execute_higherlower(UnifiedContext.from_interaction(interaction))
 
-    @app_commands.command(name="guessnumber", description="Guess the secret number between 1 and 100.")
+    @minigames.command(name="guessnumber", description="Guess the secret number between 1 and 100.")
     @app_commands.describe(guess="Your guess (leave blank to start a new game)")
     async def slash_guessnumber(self, interaction: discord.Interaction, guess: Optional[int] = None) -> None:
         await self._execute_guessnumber(UnifiedContext.from_interaction(interaction), guess)
 
-    @app_commands.command(name="wordguess", description="Wordle-style word guessing challenge.")
+    @minigames.command(name="wordguess", description="Wordle-style word guessing challenge.")
     @app_commands.describe(guess="Your word guess (leave blank to start new game)")
     async def slash_wordguess(self, interaction: discord.Interaction, guess: Optional[str] = None) -> None:
         await self._execute_wordguess(UnifiedContext.from_interaction(interaction), guess)
 
-    @app_commands.command(name="trivia", description="Answer multiple choice trivia questions.")
+    @minigames.command(name="trivia", description="Answer multiple choice trivia questions.")
     async def slash_trivia(self, interaction: discord.Interaction) -> None:
         await self._execute_trivia(UnifiedContext.from_interaction(interaction))
 
-    @app_commands.command(name="daily", description="View server daily minigame challenge.")
+    @minigames.command(name="daily", description="View server daily minigame challenge.")
     async def slash_daily(self, interaction: discord.Interaction) -> None:
         await self._execute_daily(UnifiedContext.from_interaction(interaction))
 
-    @app_commands.command(name="stats", description="View your or another member's minigame stats.")
+    @minigames.command(name="stats", description="View your or another member's minigame stats.")
     @app_commands.describe(member="Member to inspect")
     async def slash_stats(self, interaction: discord.Interaction, member: Optional[discord.Member] = None) -> None:
         await self._execute_stats(UnifiedContext.from_interaction(interaction), member)
 
-    @app_commands.command(name="leaderboard", description="View top winning minigame champions.")
+    @minigames.command(name="leaderboard", description="View top winning minigame champions.")
     async def slash_leaderboard(self, interaction: discord.Interaction) -> None:
         await self._execute_leaderboard(UnifiedContext.from_interaction(interaction))
 
-    @app_commands.command(name="toggle", description="Enable or disable minigames.")
+    @minigames.command(name="toggle", description="Enable or disable minigames.")
     async def slash_toggle(self, interaction: discord.Interaction) -> None:
         await self._execute_toggle(UnifiedContext.from_interaction(interaction))
 
-    @app_commands.command(name="cooldown", description="Configure cooldown between minigame plays.")
+    @minigames.command(name="cooldown", description="Configure cooldown between minigame plays.")
     @app_commands.describe(seconds="Cooldown in seconds")
     async def slash_cooldown(self, interaction: discord.Interaction, seconds: int) -> None:
         await self._execute_cooldown(UnifiedContext.from_interaction(interaction), seconds)
 
-    @app_commands.command(name="config", description="Configure betting limits.")
+    @minigames.command(name="config", description="Configure betting limits.")
     @app_commands.describe(min_bet="Minimum bet", max_bet="Maximum bet")
     async def slash_config(self, interaction: discord.Interaction, min_bet: int, max_bet: int) -> None:
         await self._execute_config(UnifiedContext.from_interaction(interaction), min_bet, max_bet)
 
-    @app_commands.command(name="8ball", description="Ask the magic 8-ball a question.")
+    @minigames.command(name="8ball", description="Ask the magic 8-ball a question.")
     @app_commands.describe(question="The question to ask the 8-ball")
     async def slash_8ball(self, interaction: discord.Interaction, question: str) -> None:
         fun_cog = self.bot.cogs.get("Fun & Entertainment")
@@ -612,108 +614,6 @@ class MinigamesCog(commands.GroupCog, group_name="game"):
             await fun_cog._execute_eightball(UnifiedContext.from_interaction(interaction), question)
         else:
             await interaction.response.send_message("8ball subsystem offline.", ephemeral=True)
-
-    @app_commands.command(name="coinflip", description="Flip a two-sided coin.")
-    async def slash_coinflip(self, interaction: discord.Interaction) -> None:
-        fun_cog = self.bot.cogs.get("Fun & Entertainment")
-        if fun_cog and hasattr(fun_cog, "_execute_coinflip"):
-            await fun_cog._execute_coinflip(UnifiedContext.from_interaction(interaction))
-        else:
-            await interaction.response.send_message("Coinflip subsystem offline.", ephemeral=True)
-
-    @app_commands.command(name="roll", description="Roll one or multiple dice with specified sides (e.g., 2d6).")
-    @app_commands.describe(dice="Dice format NdS (default: 1d6)")
-    async def slash_roll(self, interaction: discord.Interaction, dice: str = "1d6") -> None:
-        fun_cog = self.bot.cogs.get("Fun & Entertainment")
-        if fun_cog and hasattr(fun_cog, "_execute_roll"):
-            await fun_cog._execute_roll(UnifiedContext.from_interaction(interaction), dice)
-        else:
-            await interaction.response.send_message("Roll subsystem offline.", ephemeral=True)
-
-    @app_commands.command(name="tournament", description="Create or view trivia tournaments.")
-    @app_commands.describe(
-        action="create, score, standings, or close",
-        title="Tournament title (for create)",
-        tournament_id="Tournament ID (for score/standings/close)",
-        member="Winner to award points (for score)",
-        points="Points to award (for score, default 10)",
-    )
-    @app_commands.choices(
-        action=[
-            app_commands.Choice(name="create", value="create"),
-            app_commands.Choice(name="score", value="score"),
-            app_commands.Choice(name="standings", value="standings"),
-            app_commands.Choice(name="close", value="close"),
-        ]
-    )
-    async def slash_tournament(
-        self,
-        interaction: discord.Interaction,
-        action: str = "standings",
-        title: Optional[str] = None,
-        tournament_id: Optional[int] = None,
-        member: Optional[discord.Member] = None,
-        points: int = 10,
-    ) -> None:
-        ctx = UnifiedContext.from_interaction(interaction)
-        await ctx.defer(ephemeral=False)
-        if not ctx.guild:
-            return
-        db = getattr(self.bot, "db_manager", None)
-        if not db:
-            await ctx.send_error("Unavailable", "Database is unavailable.")
-            return
-        svc = EntertainmentService(db)
-        if action in ("create", "score", "close"):
-            if not isinstance(ctx.author, discord.Member) or not (
-                ctx.author.guild_permissions.manage_messages or ctx.author.guild_permissions.administrator
-            ):
-                await ctx.send_error("Permission Denied", "Moderator permissions are required to manage tournaments.")
-                return
-
-        if action == "create":
-            if not title:
-                await ctx.send_error("Missing Title", "Provide a `title` for the tournament.")
-                return
-            tid = await svc.create_tournament(ctx.guild.id, ctx.author.id, title)
-            await ctx.send_success("Tournament Created", f"Started **{title}** (`#{tid}`).")
-            return
-
-        if not tournament_id:
-            await ctx.send_error("Missing ID", "Provide `tournament_id`.")
-            return
-
-        if action == "score":
-            target = member or ctx.author
-            ok = await svc.record_tournament_score(ctx.guild.id, tournament_id, target.id, points_delta=max(1, min(points, 100)))
-            if not ok:
-                await ctx.send_error("Score Failed", "Tournament not found or already closed.")
-                return
-            await ctx.send_success("Points Recorded", f"Awarded `+{max(1, min(points, 100))}` pts to {target.mention} in `#{tournament_id}`.")
-            return
-
-        if action == "close":
-            if not await svc.close_tournament(ctx.guild.id, tournament_id):
-                await ctx.send_error("Close Failed", "Tournament not found or already closed.")
-                return
-            await ctx.send_success("Tournament Closed", f"Closed tournament `#{tournament_id}`.")
-            return
-
-        data = await svc.get_tournament_standings(ctx.guild.id, tournament_id)
-        if not data:
-            await ctx.send_error("Not Found", f"Tournament `#{tournament_id}` was not found.")
-            return
-        lines = [
-            f"`#{i}.` <@{s['user_id']}> — **{s['points']} pts** ({s['correct_answers']} correct)"
-            for i, s in enumerate(data["standings"], start=1)
-        ] or ["No scores recorded yet."]
-        await ctx.reply(
-            embed=EmbedBuilder.base(
-                title=f"🏆 {data['title']} (#{data['id']} • {data['status'].upper()})",
-                description="\n".join(lines),
-                color=0x8B5CF6,
-            )
-        )
 
     # =========================================================
     # PREFIX COMMANDS (16 commands)
@@ -812,6 +712,81 @@ class MinigamesCog(commands.GroupCog, group_name="game"):
     @commands.has_permissions(administrator=True)
     async def prefix_gameconfig(self, ctx: commands.Context, min_bet: int, max_bet: int) -> None:
         await self._execute_config(UnifiedContext.from_prefix(ctx), min_bet, max_bet)
+
+    @app_commands.command(name="tournament", description="Create/manage a game tournament leaderboard.")
+    @app_commands.choices(
+        action=[
+            app_commands.Choice(name="create", value="create"),
+            app_commands.Choice(name="score", value="score"),
+            app_commands.Choice(name="standings", value="standings"),
+            app_commands.Choice(name="close", value="close"),
+        ]
+    )
+    async def slash_tournament(
+        self,
+        interaction: discord.Interaction,
+        action: str = "standings",
+        title: Optional[str] = None,
+        tournament_id: Optional[int] = None,
+        member: Optional[discord.Member] = None,
+        points: int = 10,
+    ) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=False)
+        if not ctx.guild:
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        # EntertainmentService already imported at module level
+        svc = EntertainmentService(db)
+        if action in ("create", "score", "close"):
+            if not isinstance(ctx.author, discord.Member) or not (
+                ctx.author.guild_permissions.manage_messages or ctx.author.guild_permissions.administrator
+            ):
+                await ctx.send_error("Permission Denied", "Moderator permissions are required to manage tournaments.")
+                return
+        if action == "create":
+            if not title:
+                await ctx.send_error("Missing Title", "Provide a 	itle for the tournament.")
+                return
+            tid = await svc.create_tournament(ctx.guild.id, ctx.author.id, title)
+            await ctx.send_success("Tournament Created", f"Started **{title}** (#{tid}).")
+            return
+        if not tournament_id:
+            await ctx.send_error("Missing ID", "Provide 	ournament_id.")
+            return
+        if action == "score":
+            target = member or ctx.author
+            ok = await svc.record_tournament_score(ctx.guild.id, tournament_id, target.id, points_delta=max(1, min(points, 100)))
+            if not ok:
+                await ctx.send_error("Score Failed", "Tournament not found or already closed.")
+                return
+            await ctx.send_success("Points Recorded", f"Awarded +{max(1, min(points, 100))} pts to {target.mention} in #{tournament_id}.")
+            return
+        if action == "close":
+            if not await svc.close_tournament(ctx.guild.id, tournament_id):
+                await ctx.send_error("Close Failed", "Tournament not found or already closed.")
+                return
+            await ctx.send_success("Tournament Closed", f"Closed tournament #{tournament_id}.")
+            return
+
+        data = await svc.get_tournament_standings(ctx.guild.id, tournament_id)
+        if not data:
+            await ctx.send_error("Not Found", f"Tournament #{tournament_id} was not found.")
+            return
+        lines = [
+            f"#{i}. <@{s['user_id']}> ? **{s['points']} pts** ({s['correct_answers']} correct)"
+            for i, s in enumerate(data["standings"], start=1)
+        ] or ["No scores recorded yet."]
+        await ctx.reply(
+            embed=EmbedBuilder.base(
+                title=f"?? {data['title']} (#{data['id']} ? {data['status'].upper()})",
+                description="\n".join(lines),
+                color=0x8B5CF6,
+            )
+        )
 
 
 async def setup(bot: DeathBot) -> None:

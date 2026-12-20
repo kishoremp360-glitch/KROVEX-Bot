@@ -55,7 +55,7 @@ class Utility(commands.Cog, name="Utility"):
     async def ping_prefix(self, ctx: commands.Context) -> None:
         await self._execute_ping(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="ping", description="Check bot gateway and REST API response latency.")
+    @util.command(name="ping", description="Check bot gateway and REST API response latency.")
     async def ping_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_ping(UnifiedContext.from_interaction(interaction))
 
@@ -222,7 +222,7 @@ class Utility(commands.Cog, name="Utility"):
     async def serverinfo_prefix(self, ctx: commands.Context) -> None:
         await self._execute_serverinfo(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="serverinfo", description="Display detailed server statistics and guild specifications.")
+    @util.command(name="serverinfo", description="Display detailed server statistics and guild specifications.")
     async def serverinfo_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_serverinfo(UnifiedContext.from_interaction(interaction))
 
@@ -260,7 +260,7 @@ class Utility(commands.Cog, name="Utility"):
     async def userinfo_prefix(self, ctx: commands.Context, member: Optional[discord.Member] = None) -> None:
         await self._execute_userinfo(UnifiedContext.from_prefix(ctx), member)
 
-    @app_commands.command(name="userinfo", description="Display profile information, roles, and dates for a user.")
+    @util.command(name="userinfo", description="Display profile information, roles, and dates for a user.")
     @app_commands.describe(user="The user to lookup (defaults to yourself)")
     async def userinfo_slash(self, interaction: discord.Interaction, user: Optional[discord.Member] = None) -> None:
         await self._execute_userinfo(UnifiedContext.from_interaction(interaction), user)
@@ -285,7 +285,7 @@ class Utility(commands.Cog, name="Utility"):
     async def avatar_prefix(self, ctx: commands.Context, member: Optional[Union[discord.Member, discord.User]] = None) -> None:
         await self._execute_avatar(UnifiedContext.from_prefix(ctx), member)
 
-    @app_commands.command(name="avatar", description="View and download a user's avatar.")
+    @util.command(name="avatar", description="View and download a user's avatar.")
     @app_commands.describe(user="The user whose avatar you want to view")
     async def avatar_slash(self, interaction: discord.Interaction, user: Optional[discord.Member] = None) -> None:
         await self._execute_avatar(UnifiedContext.from_interaction(interaction), user)

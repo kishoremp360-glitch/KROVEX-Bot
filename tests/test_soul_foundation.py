@@ -40,6 +40,8 @@ from bot.database.repositories.soul_repo import SoulRepository
 from bot.database.sqlite_manager import SQLiteDatabaseManager
 from bot.services.ai.base_provider import AIResponse, BaseAIProvider
 from bot.services.ai.gemini_provider import GeminiProvider
+from bot.services.ai.key_rotation import RoundRobinKeyProvider
+from bot.services.ai.provider_factory import create_soul_provider
 from bot.services.ai.personality import (
     get_system_prompt,
     sanitize_ai_output,
@@ -94,6 +96,47 @@ def test_provider_interface_implementation():
     assert isinstance(provider, BaseAIProvider)
     assert provider.is_configured is True
     assert provider.model == "gemini-3.5-flash-lite"
+
+
+def test_round_robin_key_provider_uses_next_key_for_each_request():
+    async def _test():
+        first = MagicMock(spec=BaseAIProvider)
+        first.is_configured = True
+        first.generate_response = AsyncMock(return_value=AIResponse(content="first", model="test"))
+        first.close = AsyncMock()
+        second = MagicMock(spec=BaseAIProvider)
+        second.is_configured = True
+        second.generate_response = AsyncMock(return_value=AIResponse(content="second", model="test"))
+        second.close = AsyncMock()
+        provider = RoundRobinKeyProvider([first, second])
+
+        replies = [
+            await provider.generate_response([{"role": "user", "content": "hi"}], "system")
+            for _ in range(3)
+        ]
+
+        assert [reply.content for reply in replies] == ["first", "second", "first"]
+        assert first.generate_response.await_count == 2
+        assert second.generate_response.await_count == 1
+        await provider.close()
+        first.close.assert_awaited_once()
+        second.close.assert_awaited_once()
+
+    run_async(_test())
+
+
+def test_provider_factory_builds_round_robin_pool_for_configured_keys():
+    config = MagicMock()
+    config.soul_provider = "gemini"
+    config.gemini_api_keys = ["first-key", "second-key"]
+    config.gemini_api_key = "first-key"
+    config.soul_model = "gemini-test"
+
+    provider = create_soul_provider(config)
+
+    assert isinstance(provider, RoundRobinKeyProvider)
+    assert [item.api_key for item in provider.providers] == ["first-key", "second-key"]
+    assert [item.model for item in provider.providers] == ["gemini-test", "gemini-test"]
 
 
 def test_missing_api_key_handling():

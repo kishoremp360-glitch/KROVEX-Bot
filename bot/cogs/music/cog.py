@@ -46,7 +46,12 @@ class Music(commands.Cog, name="Music System"):
 
     music = app_commands.Group(name="music", description="KROVEX Music System controls")
     filter = app_commands.Group(name="filter", description="Audio DSP equalizer filters", parent=music)
-    playlist = app_commands.Group(name="playlist", description="KROVEX Playlist management")
+    playlist = app_commands.Group(name="playlist", description="KROVEX Playlist management", parent=music)
+    playback = app_commands.Group(name="playback", description="Playback controls", parent=music)
+    queue = app_commands.Group(name="queue", description="Queue management", parent=music)
+    control = app_commands.Group(name="control", description="Voice connection & playback control", parent=music)
+    search = app_commands.Group(name="search", description="Search & discover music", parent=music)
+    settings = app_commands.Group(name="settings", description="Music system settings", parent=music)
 
     def __init__(self, bot: DeathBot) -> None:
         self.bot = bot
@@ -428,16 +433,16 @@ class Music(commands.Cog, name="Music System"):
     async def play_prefix(self, ctx: commands.Context, *, query: str) -> None:
         await self._execute_play(UnifiedContext.from_prefix(ctx), query)
 
-    @app_commands.command(name="play", description="Play a song or playlist in your voice channel.")
+    @playback.command(name="play", description="Play a song or playlist in your voice channel.")
     @app_commands.describe(query="Song title, artist, or URL to play")
     async def play_slash(self, interaction: discord.Interaction, query: str) -> None:
         ctx = UnifiedContext.from_interaction(interaction)
         try:
             await self._execute_play(ctx, query)
         except Exception as exc:
-            logger.error("Unhandled error in /play: %s", exc, exc_info=True)
+            logger.error("Unhandled error in /music play: %s", exc, exc_info=True)
             try:
-                await ctx.send_error("Playback Failed", f"An unexpected error occurred while executing `/play`: `{exc}`")
+                await ctx.send_error("Playback Failed", f"An unexpected error occurred while executing `/music play`: `{exc}`")
             except Exception:
                 pass
 
@@ -506,7 +511,7 @@ class Music(commands.Cog, name="Music System"):
     async def search_prefix(self, ctx: commands.Context, *, query: str) -> None:
         await self._execute_search(UnifiedContext.from_prefix(ctx), query)
 
-    @music.command(name="search", description="Search for songs and pick interactively.")
+    @search.command(name="search", description="Search for songs and pick interactively.")
     @app_commands.describe(query="Keywords to search for")
     async def search_slash(self, interaction: discord.Interaction, query: str) -> None:
         await self._execute_search(UnifiedContext.from_interaction(interaction), query)
@@ -545,7 +550,7 @@ class Music(commands.Cog, name="Music System"):
     async def pause_prefix(self, ctx: commands.Context) -> None:
         await self._execute_pause(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="pause", description="Pause current audio playback.")
+    @playback.command(name="pause", description="Pause current audio playback.")
     async def pause_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_pause(UnifiedContext.from_interaction(interaction))
 
@@ -572,7 +577,7 @@ class Music(commands.Cog, name="Music System"):
     async def resume_prefix(self, ctx: commands.Context) -> None:
         await self._execute_resume(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="resume", description="Resume paused audio playback.")
+    @playback.command(name="resume", description="Resume paused audio playback.")
     async def resume_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_resume(UnifiedContext.from_interaction(interaction))
 
@@ -622,7 +627,7 @@ class Music(commands.Cog, name="Music System"):
     async def skip_prefix(self, ctx: commands.Context) -> None:
         await self._execute_skip(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="skip", description="Skip the current track.")
+    @playback.command(name="skip", description="Skip the current track.")
     async def skip_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_skip(UnifiedContext.from_interaction(interaction))
 
@@ -639,7 +644,7 @@ class Music(commands.Cog, name="Music System"):
     async def forceskip_prefix(self, ctx: commands.Context) -> None:
         await self._execute_forceskip(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="forceskip", description="Instantly skip without voting (DJ only).")
+    @playback.command(name="forceskip", description="Instantly skip without voting (DJ only).")
     async def forceskip_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_forceskip(UnifiedContext.from_interaction(interaction))
 
@@ -661,7 +666,7 @@ class Music(commands.Cog, name="Music System"):
     async def previous_prefix(self, ctx: commands.Context) -> None:
         await self._execute_previous(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="previous", description="Play the previous song from history.")
+    @playback.command(name="previous", description="Play the previous song from history.")
     async def previous_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_previous(UnifiedContext.from_interaction(interaction))
 
@@ -682,7 +687,7 @@ class Music(commands.Cog, name="Music System"):
     async def stop_prefix(self, ctx: commands.Context) -> None:
         await self._execute_stop(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="stop", description="Stop playback and clear the queue.")
+    @playback.command(name="stop", description="Stop playback and clear the queue.")
     async def stop_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_stop(UnifiedContext.from_interaction(interaction))
 
@@ -703,7 +708,7 @@ class Music(commands.Cog, name="Music System"):
     async def disconnect_prefix(self, ctx: commands.Context) -> None:
         await self._execute_disconnect(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="disconnect", description="Disconnect bot from the voice channel.")
+    @control.command(name="disconnect", description="Disconnect bot from the voice channel.")
     async def disconnect_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_disconnect(UnifiedContext.from_interaction(interaction))
 
@@ -718,7 +723,7 @@ class Music(commands.Cog, name="Music System"):
     async def join_prefix(self, ctx: commands.Context) -> None:
         await self._execute_join(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="join", description="Connect bot to your voice channel.")
+    @control.command(name="join", description="Connect bot to your voice channel.")
     async def join_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_join(UnifiedContext.from_interaction(interaction))
 
@@ -742,7 +747,7 @@ class Music(commands.Cog, name="Music System"):
     async def nowplaying_prefix(self, ctx: commands.Context) -> None:
         await self._execute_nowplaying(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="nowplaying", description="Show the currently playing track.")
+    @control.command(name="nowplaying", description="Show the currently playing track.")
     async def nowplaying_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_nowplaying(UnifiedContext.from_interaction(interaction))
 
@@ -768,7 +773,7 @@ class Music(commands.Cog, name="Music System"):
     async def volume_prefix(self, ctx: commands.Context, volume: Optional[int] = None) -> None:
         await self._execute_volume(UnifiedContext.from_prefix(ctx), volume)
 
-    @music.command(name="volume", description="View or adjust playback volume.")
+    @control.command(name="volume", description="View or adjust playback volume.")
     @app_commands.describe(volume="Volume level between 1 and 150")
     async def volume_slash(self, interaction: discord.Interaction, volume: Optional[app_commands.Range[int, 1, 150]] = None) -> None:
         await self._execute_volume(UnifiedContext.from_interaction(interaction), volume)
@@ -793,7 +798,7 @@ class Music(commands.Cog, name="Music System"):
     async def queue_prefix(self, ctx: commands.Context) -> None:
         await self._execute_queue(UnifiedContext.from_prefix(ctx))
 
-    @app_commands.command(name="queue", description="View current music playback queue.")
+    @queue.command(name="queue", description="View current music playback queue.")
     async def queue_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_queue(UnifiedContext.from_interaction(interaction))
 
@@ -813,7 +818,7 @@ class Music(commands.Cog, name="Music System"):
     async def clear_prefix(self, ctx: commands.Context) -> None:
         await self._execute_clear(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="clear", description="Clear all songs from the queue.")
+    @queue.command(name="clear", description="Clear all songs from the queue.")
     async def clear_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_clear(UnifiedContext.from_interaction(interaction))
 
@@ -836,7 +841,7 @@ class Music(commands.Cog, name="Music System"):
     async def remove_prefix(self, ctx: commands.Context, position: int) -> None:
         await self._execute_remove(UnifiedContext.from_prefix(ctx), position)
 
-    @music.command(name="remove", description="Remove a track from the queue by position.")
+    @queue.command(name="remove", description="Remove a track from the queue by position.")
     @app_commands.describe(position="Queue position number (1-based)")
     async def remove_slash(self, interaction: discord.Interaction, position: int) -> None:
         await self._execute_remove(UnifiedContext.from_interaction(interaction), position)
@@ -861,7 +866,7 @@ class Music(commands.Cog, name="Music System"):
     async def shuffle_prefix(self, ctx: commands.Context) -> None:
         await self._execute_shuffle(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="shuffle", description="Randomly shuffle songs in the queue.")
+    @queue.command(name="shuffle", description="Randomly shuffle songs in the queue.")
     async def shuffle_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_shuffle(UnifiedContext.from_interaction(interaction))
 
@@ -899,7 +904,7 @@ class Music(commands.Cog, name="Music System"):
     async def loop_prefix(self, ctx: commands.Context, mode: Optional[str] = None) -> None:
         await self._execute_loop(UnifiedContext.from_prefix(ctx), mode)
 
-    @music.command(name="loop", description="Change playback looping mode.")
+    @queue.command(name="loop", description="Change playback looping mode.")
     @app_commands.choices(mode=[
         app_commands.Choice(name="Off", value="off"),
         app_commands.Choice(name="Current Track", value="track"),
@@ -928,7 +933,7 @@ class Music(commands.Cog, name="Music System"):
     async def skipto_prefix(self, ctx: commands.Context, position: int) -> None:
         await self._execute_skipto(UnifiedContext.from_prefix(ctx), position)
 
-    @music.command(name="skipto", description="Skip directly to a song in the queue.")
+    @queue.command(name="skipto", description="Skip directly to a song in the queue.")
     @app_commands.describe(position="Position number to jump to")
     async def skipto_slash(self, interaction: discord.Interaction, position: int) -> None:
         await self._execute_skipto(UnifiedContext.from_interaction(interaction), position)
@@ -953,7 +958,7 @@ class Music(commands.Cog, name="Music System"):
     async def autoplay_prefix(self, ctx: commands.Context) -> None:
         await self._execute_autoplay(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="autoplay", description="Toggle smart music autoplay recommendations.")
+    @control.command(name="autoplay", description="Toggle smart music autoplay recommendations.")
     async def autoplay_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_autoplay(UnifiedContext.from_interaction(interaction))
 
@@ -978,7 +983,7 @@ class Music(commands.Cog, name="Music System"):
     async def twenty_four_seven_prefix(self, ctx: commands.Context) -> None:
         await self._execute_247(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="247", description="Toggle 24/7 voice connection mode.")
+    @control.command(name="247", description="Toggle 24/7 voice connection mode.")
     async def twenty_four_seven_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_247(UnifiedContext.from_interaction(interaction))
 
@@ -1089,7 +1094,7 @@ class Music(commands.Cog, name="Music System"):
     async def lyrics_prefix(self, ctx: commands.Context, *, query: Optional[str] = None) -> None:
         await self._execute_lyrics(UnifiedContext.from_prefix(ctx), query)
 
-    @music.command(name="lyrics", description="Fetch real lyrics for a song.")
+    @search.command(name="lyrics", description="Fetch real lyrics for a song.")
     @app_commands.describe(query="Song title or artist (defaults to current playing track)")
     async def lyrics_slash(self, interaction: discord.Interaction, query: Optional[str] = None) -> None:
         await self._execute_lyrics(UnifiedContext.from_interaction(interaction), query)
@@ -1374,7 +1379,7 @@ class Music(commands.Cog, name="Music System"):
     async def djrole_prefix(self, ctx: commands.Context, role: Optional[discord.Role] = None) -> None:
         await self._execute_djrole(UnifiedContext.from_prefix(ctx), role)
 
-    @music.command(name="djrole", description="View or set the server DJ role.")
+    @settings.command(name="djrole", description="View or set the server DJ role.")
     @app_commands.describe(role="Role to designate as DJ (omit to inspect)")
     async def djrole_slash(self, interaction: discord.Interaction, role: Optional[discord.Role] = None) -> None:
         await self._execute_djrole(UnifiedContext.from_interaction(interaction), role)
@@ -1402,7 +1407,7 @@ class Music(commands.Cog, name="Music System"):
     async def voteskipsettings_prefix(self, ctx: commands.Context, ratio: Optional[float] = None) -> None:
         await self._execute_voteskip_settings(UnifiedContext.from_prefix(ctx), ratio)
 
-    @music.command(name="voteskipsettings", description="View or set vote skip threshold ratio.")
+    @settings.command(name="voteskipsettings", description="View or set vote skip threshold ratio.")
     @app_commands.describe(ratio="Fraction between 0.1 and 1.0 (e.g. 0.5 for 50%)")
     async def voteskipsettings_slash(self, interaction: discord.Interaction, ratio: Optional[app_commands.Range[float, 0.1, 1.0]] = None) -> None:
         await self._execute_voteskip_settings(UnifiedContext.from_interaction(interaction), ratio)
@@ -1483,7 +1488,7 @@ class Music(commands.Cog, name="Music System"):
     async def musicstatus_prefix(self, ctx: commands.Context) -> None:
         await self._execute_musicstatus(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="musicstatus", description="Display music engine status and audio subsystem diagnostics.")
+    @settings.command(name="musicstatus", description="Display music engine status and audio subsystem diagnostics.")
     async def musicstatus_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_musicstatus(UnifiedContext.from_interaction(interaction))
 
@@ -1517,7 +1522,7 @@ class Music(commands.Cog, name="Music System"):
     async def lavalink_prefix(self, ctx: commands.Context, reconnect: bool = False) -> None:
         await self._execute_lavalink(UnifiedContext.from_prefix(ctx), reconnect=reconnect)
 
-    @music.command(name="lavalink", description="Check or reconnect Lavalink v4 audio node.")
+    @settings.command(name="lavalink", description="Check or reconnect Lavalink v4 audio node.")
     @app_commands.describe(reconnect="Attempt to reconnect to configured/public Lavalink v4 nodes")
     async def lavalink_slash(self, interaction: discord.Interaction, reconnect: bool = False) -> None:
         await self._execute_lavalink(UnifiedContext.from_interaction(interaction), reconnect=reconnect)
@@ -1603,7 +1608,7 @@ class Music(commands.Cog, name="Music System"):
     async def radio_prefix(self, ctx: commands.Context, *, query: Optional[str] = None) -> None:
         await self._execute_radio(UnifiedContext.from_prefix(ctx), query=query)
 
-    @music.command(name="radio", description="Browse and stream live internet radio stations.")
+    @search.command(name="radio", description="Browse and stream live internet radio stations.")
     @app_commands.describe(query="Optional station name or genre filter (e.g. lofi, pop, tamil)")
     async def radio_slash(self, interaction: discord.Interaction, query: Optional[str] = None) -> None:
         await self._execute_radio(UnifiedContext.from_interaction(interaction), query=query)
@@ -1641,7 +1646,7 @@ class Music(commands.Cog, name="Music System"):
     async def musicsettings_prefix(self, ctx: commands.Context) -> None:
         await self._execute_musicsettings(UnifiedContext.from_prefix(ctx))
 
-    @music.command(name="musicsettings", description="View server music configuration settings.")
+    @settings.command(name="musicsettings", description="View server music configuration settings.")
     async def musicsettings_slash(self, interaction: discord.Interaction) -> None:
         await self._execute_musicsettings(UnifiedContext.from_interaction(interaction))
 

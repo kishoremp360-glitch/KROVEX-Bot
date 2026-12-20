@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from bot.services.automod_mentions import count_mention_occurrences
+
 DEFAULT_RULES: dict[str, dict[str, Any]] = {
     "anti_spam": {"enabled": True, "threshold": 5, "action": "timeout"},
     "anti_links": {"enabled": False, "threshold": 1, "action": "delete"},
@@ -26,6 +28,11 @@ class AutoModV2Service:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
+
+    @staticmethod
+    def count_mentions(message: str | None) -> int:
+        """Count user, role, and mass-mention tokens in raw Discord message text."""
+        return count_mention_occurrences(message)
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
@@ -139,7 +146,10 @@ class AutoModV2Service:
             triggered.append({"rule": "anti_invites", "action": rules["anti_invites"]["action"]})
         if rules["anti_links"]["enabled"] and ("http://" in message.lower() or "https://" in message.lower()):
             triggered.append({"rule": "anti_links", "action": rules["anti_links"]["action"]})
-        if rules["anti_mentions"]["enabled"] and message.count("<@") >= rules["anti_mentions"]["threshold"]:
+        if (
+            rules["anti_mentions"]["enabled"]
+            and self.count_mentions(message) > int(rules["anti_mentions"]["threshold"])
+        ):
             triggered.append({"rule": "anti_mentions", "action": rules["anti_mentions"]["action"]})
         return triggered
 
