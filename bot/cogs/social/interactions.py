@@ -648,7 +648,33 @@ _register_react_slash_subcommands()
 async def setup(bot: DeathBot) -> None:
     """Setup hook to register cog and slash command groups."""
     cog = AnimeSocial(bot)
+
+    # Avoid fatal duplicate prefix-command registration when another extension
+    # (e.g. arcade_actions) already owns a shared action name like bonk/highfive.
+    # Keep the existing owner for those names; still load this cog's remaining
+    # commands and the /interact + /react slash groups.
+    conflicting = []
+    for command in list(cog.__cog_commands__):
+        names = [command.name, *getattr(command, "aliases", [])]
+        if any(bot.get_command(name) is not None for name in names):
+            conflicting.append(command)
+    for command in conflicting:
+        cog.__cog_commands__ = tuple(c for c in cog.__cog_commands__ if c is not command)
+        logger.warning(
+            "Skipping duplicate prefix command '%s' from Anime & Social Interactions (already registered).",
+            command.qualified_name,
+        )
+
     await bot.add_cog(cog)
-    bot.tree.add_command(interact_group)
-    bot.tree.add_command(react_group)
+
+    for group in (interact_group, react_group):
+        try:
+            existing = bot.tree.get_command(group.name)
+        except Exception:
+            existing = None
+        if existing is None:
+            bot.tree.add_command(group)
+        else:
+            logger.warning("Skipping already-registered app command group '%s'.", group.name)
+
     logger.info("Loaded Anime & Social Interactions module with 49 commands.")
