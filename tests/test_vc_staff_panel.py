@@ -611,7 +611,8 @@ async def test_owner_panel_ephemeral_slash_and_admin_denied(mock_bot):
     assert "ownerdashboard" in cog.ownerpanel_prefix.aliases
     assert "owner" in cog.ownerpanel_prefix.aliases
     assert "op" in cog.ownerpanel_prefix.aliases
-    assert cog.ownerpanel_slash.name == "ownerpanel"
+    # PR8: slash command moved under /owner group as 'panel'
+    assert cog.ownerpanel_slash.name == "panel"
     assert cog.syncslash_prefix.name == "syncslash"
     assert "sync" in cog.syncslash_prefix.aliases
 

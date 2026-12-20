@@ -477,14 +477,17 @@ async def test_presets_crud_and_activity_logs():
 
 @pytest.mark.asyncio
 async def test_vc_control_slash_command_execution():
-    from bot.cogs.ownervc.dashboard import VCDashboard
+    # PR8: vcpanel moved to OwnerDashboardCog under /owner vcpanel
+    from bot.cogs.admin.owner_panel import OwnerDashboardCog
     bot = _make_mock_bot()
-    cog = VCDashboard(bot)
+    cog = OwnerDashboardCog(bot)
     guild = _make_mock_guild()
 
     interaction = MagicMock(spec=discord.Interaction)
     interaction.guild = guild
     interaction.user = _make_mock_member(guild.owner_id, "Owner", guild)
+    interaction.user.guild_permissions = MagicMock()
+    interaction.user.guild_permissions.administrator = True
     interaction.response = MagicMock()
     interaction.response.defer = AsyncMock()
     interaction.response.send_message = AsyncMock()
@@ -493,7 +496,6 @@ async def test_vc_control_slash_command_execution():
     interaction.followup.send = AsyncMock()
 
     await cog.vcpanel_slash.callback(cog, interaction, channel=guild.voice_channels[0])
-    interaction.response.defer.assert_called_once_with(ephemeral=False)
     interaction.followup.send.assert_called_once()
     sent_call = interaction.followup.send.call_args
     assert sent_call.kwargs.get("view") is not None

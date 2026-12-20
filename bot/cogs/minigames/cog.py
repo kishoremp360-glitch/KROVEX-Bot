@@ -713,6 +713,65 @@ class MinigamesCog(commands.GroupCog, group_name="game"):
     async def prefix_gameconfig(self, ctx: commands.Context, min_bet: int, max_bet: int) -> None:
         await self._execute_config(UnifiedContext.from_prefix(ctx), min_bet, max_bet)
 
+    @app_commands.command(name="tournament", description="Create/manage a game tournament leaderboard.")
+    @app_commands.choices(
+        action=[
+            app_commands.Choice(name="create", value="create"),
+            app_commands.Choice(name="score", value="score"),
+            app_commands.Choice(name="standings", value="standings"),
+            app_commands.Choice(name="close", value="close"),
+        ]
+    )
+    async def slash_tournament(
+        self,
+        interaction: discord.Interaction,
+        action: str = "standings",
+        title: Optional[str] = None,
+        tournament_id: Optional[int] = None,
+        member: Optional[discord.Member] = None,
+        points: int = 10,
+    ) -> None:
+        ctx = UnifiedContext.from_interaction(interaction)
+        await ctx.defer(ephemeral=False)
+        if not ctx.guild:
+            return
+        db = getattr(self.bot, "db_manager", None)
+        if not db:
+            await ctx.send_error("Unavailable", "Database is unavailable.")
+            return
+        # EntertainmentService already imported at module level
+        svc = EntertainmentService(db)
+        if action in ("create", "score", "close"):
+            if not isinstance(ctx.author, discord.Member) or not (
+                ctx.author.guild_permissions.manage_messages or ctx.author.guild_permissions.administrator
+            ):
+                await ctx.send_error("Permission Denied", "Moderator permissions are required to manage tournaments.")
+                return
+        if action == "create":
+            if not title:
+                await ctx.send_error("Missing Title", "Provide a 	itle for the tournament.")
+                return
+            tid = await svc.create_tournament(ctx.guild.id, ctx.author.id, title)
+            await ctx.send_success("Tournament Created", f"Started **{title}** (#{tid}).")
+            return
+        if not tournament_id:
+            await ctx.send_error("Missing ID", "Provide 	ournament_id.")
+            return
+        if action == "score":
+            target = member or ctx.author
+            ok = await svc.record_tournament_score(ctx.guild.id, tournament_id, target.id, points_delta=max(1, min(points, 100)))
+            if not ok:
+                await ctx.send_error("Score Failed", "Tournament not found or already closed.")
+                return
+            await ctx.send_success("Points Recorded", f"Awarded +{max(1, min(points, 100))} pts to {target.mention} in #{tournament_id}.")
+            return
+        if action == "close":
+            if not await svc.close_tournament(ctx.guild.id, tournament_id):
+                await ctx.send_error("Close Failed", "Tournament not found or already closed.")
+                return
+            await ctx.send_success("Tournament Closed", f"Closed tournament #{tournament_id}.")
+            return
+
 
 async def setup(bot: DeathBot) -> None:
     """Setup hook to register MinigamesCog."""

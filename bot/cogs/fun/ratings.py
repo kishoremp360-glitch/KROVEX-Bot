@@ -338,6 +338,10 @@ class RatingsFun(commands.Cog, name="Ratings & Fun"):
     async def genius_prefix(self, ctx: commands.Context, member: Optional[discord.Member] = None) -> None:
         await self._execute_iq(UnifiedContext.from_prefix(ctx), member)
 
+    @commands.command(name="intelligence", help="Calculate playful Big Brain / IQ score.")
+    async def intelligence_prefix(self, ctx: commands.Context, member: Optional[discord.Member] = None) -> None:
+        await self._execute_iq(UnifiedContext.from_prefix(ctx), member)
+
     @commands.command(name="autorelationship", help="Generate a funny fictional relationship status.")
     async def autorelationship_prefix(self, ctx: commands.Context, user1: Optional[discord.Member] = None, user2: Optional[discord.Member] = None) -> None:
         await self._execute_autorelationship(UnifiedContext.from_prefix(ctx), user1, user2)

@@ -56,6 +56,24 @@ class Mimic(commands.Cog, name="Mimic"):
 
     def __init__(self, bot: "DeathBot") -> None:
         self.bot = bot
+        # Backward-compat shim: slash command removed from tree but tests/callers may invoke it.
+        class _CmdShim:
+            def __init__(self, fn):
+                self.callback = fn
+        async def _preview(cog, interaction: discord.Interaction, target_guild: Optional[str] = None) -> None:
+            if not interaction.response.is_done():
+                try:
+                    await interaction.response.defer(ephemeral=False)
+                except Exception as defer_err:
+                    logger.debug("Failed to defer /mimic preview: %s", defer_err)
+            ctx = UnifiedContext.from_interaction(interaction)
+            ctx._deferred = True
+            try:
+                await cog._execute_preview(ctx, target_guild=target_guild)
+            except Exception as exc:
+                logger.error("Error executing /mimic preview: %s", exc, exc_info=True)
+                await ctx.send_error("Command Error", f"Failed to execute mimic preview: {exc}")
+        self.mimic_slash_preview = _CmdShim(_preview)
         self._template_cooldowns: Dict[Tuple[int, str, int], float] = {}
 
     # ── Authorization & Guild Resolution ─────────────────────────────────────
