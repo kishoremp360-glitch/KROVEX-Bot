@@ -1131,7 +1131,7 @@ class Moderation(commands.Cog, name="Moderation"):
     #  10. BULK MODERATION
     # ═══════════════════════════════════════════════════════════════════════════
 
-    async def _execute_bulk_action(self, ctx: UnifiedContext, action: str, targets: str, reason: str) -> None:
+    async def _execute_bulk_action(self, ctx: UnifiedContext, action: str, targets: str, reason: str, minutes: int = 10) -> None:
         """Execute bulk moderation action on multiple members."""
         if not ctx.guild:
             await ctx.send_error("Server Only", "This command can only be used in a server.")
@@ -1143,8 +1143,14 @@ class Moderation(commands.Cog, name="Moderation"):
             return
 
         bot_member = ctx.guild.me
-        if action in ("ban", "kick", "timeout") and not getattr(bot_member.guild_permissions, f"{action}_members", False):
-            await ctx.send_error("Missing Permission", f"I need the **{action.title()} Members** permission.")
+        required_perm = {
+            "ban": "ban_members",
+            "kick": "kick_members",
+            "timeout": "moderate_members",
+        }.get(action)
+        if required_perm and not getattr(bot_member.guild_permissions, required_perm, False):
+            perm_label = required_perm.replace("_", " ").title()
+            await ctx.send_error("Missing Permission", f"I need the **{perm_label}** permission.")
             return
 
         # Parse targets (user IDs or mentions)
@@ -1191,7 +1197,8 @@ class Moderation(commands.Cog, name="Moderation"):
                 elif action == "kick":
                     await target.kick(reason=f"Bulk kick by {author}: {reason}")
                 elif action == "timeout":
-                    until = datetime.now(timezone.utc) + timedelta(minutes=10)
+                    bounded_minutes = max(1, min(int(minutes), 40320))
+                    until = datetime.now(timezone.utc) + timedelta(minutes=bounded_minutes)
                     await target.timeout(until, reason=f"Bulk timeout by {author}: {reason}")
                 elif action == "warn":
                     if self.bot.moderation_repo:
@@ -1252,13 +1259,13 @@ class Moderation(commands.Cog, name="Moderation"):
     @commands.command(name="bulktimeout", help="Timeout multiple members at once (Admin only).")
     @commands.has_permissions(administrator=True)
     async def bulktimeout_prefix(self, ctx: commands.Context, targets: str, minutes: int = 10, *, reason: str = "Bulk moderation") -> None:
-        await self._execute_bulk_action(UnifiedContext.from_prefix(ctx), "timeout", targets, reason)
+        await self._execute_bulk_action(UnifiedContext.from_prefix(ctx), "timeout", targets, reason, minutes=minutes)
 
     @bulk.command(name="bulktimeout", description="Timeout multiple members at once (Admin only).")
     @app_commands.describe(targets="Space-separated user IDs or mentions", minutes="Duration in minutes", reason="Reason for bulk timeout")
     @app_commands.default_permissions(administrator=True)
     async def bulktimeout_slash(self, interaction: discord.Interaction, targets: str, minutes: int = 10, reason: str = "Bulk moderation") -> None:
-        await self._execute_bulk_action(UnifiedContext.from_interaction(interaction), "timeout", targets, reason)
+        await self._execute_bulk_action(UnifiedContext.from_interaction(interaction), "timeout", targets, reason, minutes=minutes)
 
     @commands.command(name="bulkwarn", help="Warn multiple members at once (Admin only).")
     @commands.has_permissions(administrator=True)
