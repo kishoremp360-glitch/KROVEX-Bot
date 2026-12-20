@@ -505,34 +505,68 @@ class DeathBot(commands.AutoShardedBot):
 
         logger.info("Extension discovery complete: %d extension(s) loaded.", loaded_count)
 
-    async def sync_app_commands(self) -> None:
+    async def sync_app_commands(self) -> dict[str, Any]:
         """Sync slash command tree.
 
         - Dev guild: copies the current global command tree to the dev guild and syncs it
           (fast propagation for testing). Does NOT wipe commands by clearing before sync.
         - Global: only when ALLOW_GLOBAL_COMMAND_SYNC=true (explicit opt-in).
+
+        Returns a structured result describing what was attempted/synced/skipped.
         """
+        result: dict[str, Any] = {
+            "dev_guild_sync_attempted": False,
+            "dev_guild_id": None,
+            "dev_guild_sync_success": False,
+            "dev_guild_commands_synced": 0,
+            "global_sync_attempted": False,
+            "global_sync_success": False,
+            "global_commands_synced": 0,
+            "global_sync_skipped": False,
+            "dev_guild_sync_skipped": False,
+            "skipped_reason": None,
+            "errors": [],
+        }
         try:
             dev_guild_id = getattr(self.config, "dev_guild_id", None)
             allow_global = bool(getattr(self.config, "allow_global_command_sync", False))
+            result["dev_guild_id"] = dev_guild_id
+            result["global_sync_skipped"] = not allow_global
 
             if dev_guild_id:
+                result["dev_guild_sync_attempted"] = True
                 dev_guild = discord.Object(id=self.config.dev_guild_id)
                 # Copy global commands into the dev guild scope so guild sync contains
                 # the full current tree. Do NOT clear first (that would sync an empty set).
                 self.tree.copy_global_to(guild=dev_guild)
                 synced = await self.tree.sync(guild=dev_guild)
+                result["dev_guild_sync_success"] = True
+                result["dev_guild_commands_synced"] = len(synced)
                 logger.info("Synced %d slash commands to dev guild [%s]", len(synced), dev_guild_id)
             else:
+                result["dev_guild_sync_skipped"] = True
+                result["skipped_reason"] = "DEV_GUILD_ID is not configured"
                 logger.warning("No dev_guild_id configured; skipping dev-guild command sync.")
 
             if allow_global:
+                result["global_sync_attempted"] = True
                 synced_global = await self.tree.sync()
+                result["global_sync_success"] = True
+                result["global_commands_synced"] = len(synced_global)
                 logger.info("Synced %d global slash commands (ALLOW_GLOBAL_COMMAND_SYNC=true).", len(synced_global))
             else:
                 logger.info("Global command sync skipped (ALLOW_GLOBAL_COMMAND_SYNC=false).")
+
+            return result
         except Exception as err:
             logger.error("Failed to sync slash commands: %s", err)
+            result["errors"].append(str(err))
+            # Mark the in-flight scope as failed.
+            if result["dev_guild_sync_attempted"] and not result["dev_guild_sync_success"]:
+                pass
+            if result["global_sync_attempted"] and not result["global_sync_success"]:
+                pass
+            return result
 
     async def is_bot_owner(self, user: Union[discord.User, discord.Member, int]) -> bool:
         """Verify whether a user or member is a recognized Bot Owner across all resolution paths."""
