@@ -31,6 +31,9 @@ class DevPlatformCog(commands.GroupCog, group_name="dev", group_description="Bui
     async def dev_modules(self, interaction: discord.Interaction) -> None:
         ctx = UnifiedContext.from_interaction(interaction)
         await ctx.defer(ephemeral=True)
+        if not is_bot_owner(ctx.author.id):
+            await ctx.send_error("Owner Only", "Only the KROVEX bot owner can use developer diagnostics.")
+            return
         registry = getattr(self.bot, "module_registry", None)
         if not registry:
             await ctx.send_error("Unavailable", "Module registry is unavailable.")
@@ -52,6 +55,9 @@ class DevPlatformCog(commands.GroupCog, group_name="dev", group_description="Bui
     async def dev_module_info(self, interaction: discord.Interaction, name: str) -> None:
         ctx = UnifiedContext.from_interaction(interaction)
         await ctx.defer(ephemeral=True)
+        if not is_bot_owner(ctx.author.id):
+            await ctx.send_error("Owner Only", "Only the KROVEX bot owner can use developer diagnostics.")
+            return
         registry = getattr(self.bot, "module_registry", None)
         mod = registry.get(name.strip().lower()) if registry else None
         if not mod:
@@ -76,6 +82,9 @@ class DevPlatformCog(commands.GroupCog, group_name="dev", group_description="Bui
     async def dev_module_health(self, interaction: discord.Interaction) -> None:
         ctx = UnifiedContext.from_interaction(interaction)
         await ctx.defer(ephemeral=True)
+        if not is_bot_owner(ctx.author.id):
+            await ctx.send_error("Owner Only", "Only the KROVEX bot owner can use developer diagnostics.")
+            return
         registry = getattr(self.bot, "module_registry", None)
         issues = []
         total = 0
@@ -106,6 +115,9 @@ class DevPlatformCog(commands.GroupCog, group_name="dev", group_description="Bui
     async def dev_integrations(self, interaction: discord.Interaction) -> None:
         ctx = UnifiedContext.from_interaction(interaction)
         await ctx.defer(ephemeral=True)
+        if not is_bot_owner(ctx.author.id):
+            await ctx.send_error("Owner Only", "Only the KROVEX bot owner can use developer diagnostics.")
+            return
         db = getattr(self.bot, "db_manager", None)
         db_ok = bool(db and getattr(db, "is_connected", False))
         soul_ok = getattr(self.bot, "soul_provider", None) is not None
@@ -128,6 +140,9 @@ class DevPlatformCog(commands.GroupCog, group_name="dev", group_description="Bui
     async def dev_api_status(self, interaction: discord.Interaction) -> None:
         ctx = UnifiedContext.from_interaction(interaction)
         await ctx.defer(ephemeral=True)
+        if not is_bot_owner(ctx.author.id):
+            await ctx.send_error("Owner Only", "Only the KROVEX bot owner can use developer diagnostics.")
+            return
         latency_ms = round(float(getattr(self.bot, "latency", 0.0) or 0.0) * 1000, 1)
         guilds = len(getattr(self.bot, "guilds", []) or [])
         await ctx.reply(
