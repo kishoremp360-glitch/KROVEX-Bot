@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 272,
-  "passed": 193,
+  "completed": 311,
+  "passed": 226,
   "failed": 0,
-  "warnings": 22,
+  "warnings": 28,
   "not_verified": 0,
-  "not_started": 825,
-  "last_completed_command_id": "slash:/modmail view",
+  "not_started": 786,
+  "last_completed_command_id": "slash:/music search search",
   "batches": [
     {
       "batch": 1,
@@ -328,6 +328,52 @@
         "(57 group nodes marked NOT_APPLICABLE)"
       ],
       "note": "Resolved modmail list/view; audited dev/krovex commands; added owner gate to 5 dev diagnostics. Marked group nodes NOT_APPLICABLE. Full audit NOT complete."
+    },
+    {
+      "batch": 13,
+      "count": 39,
+      "command_ids": [
+        "slash:/music filter bass",
+        "slash:/music filter nightcore",
+        "slash:/music filter vaporwave",
+        "slash:/music filter 8d",
+        "slash:/music filter clear",
+        "slash:/music playlist create",
+        "slash:/music playlist add",
+        "slash:/music playlist play",
+        "slash:/music playlist list",
+        "slash:/music playlist delete",
+        "slash:/music playback play",
+        "slash:/music playback pause",
+        "slash:/music playback resume",
+        "slash:/music playback skip",
+        "slash:/music playback forceskip",
+        "slash:/music playback previous",
+        "slash:/music playback stop",
+        "slash:/music queue queue",
+        "slash:/music queue clear",
+        "slash:/music queue remove",
+        "slash:/music queue shuffle",
+        "slash:/music queue loop",
+        "slash:/music queue skipto",
+        "slash:/music control disconnect",
+        "slash:/music control join",
+        "slash:/music control nowplaying",
+        "slash:/music control volume",
+        "slash:/music control autoplay",
+        "slash:/music control 247",
+        "slash:/music search search",
+        "slash:/admin roleremove",
+        "slash:/admin rulesremove",
+        "slash:/memory clear",
+        "slash:/knowledge delete",
+        "slash:/workflow delete",
+        "slash:/memory search",
+        "slash:/memory view",
+        "slash:/knowledge search",
+        "slash:/knowledge add"
+      ],
+      "note": "Sequential music commands audited (30) + 9 privileged/destructive candidates manually inspected. No code fixes required."
     }
   ],
   "items": [
@@ -428,12 +474,18 @@
       "name": "roleremove",
       "source_file": "bot\\cogs\\admin\\cog.py",
       "source_line": 382,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/cog.py:366-386"
+      ],
+      "findings": [
+        "manage_roles permission + default_permissions present; hierarchy/assignment checks; no confirmation (normal mod action, low risk)."
+      ],
+      "severity": "low",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 manual static inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/admin setserververification",
@@ -470,12 +522,18 @@
       "name": "rulesremove",
       "source_file": "bot\\cogs\\admin\\cog.py",
       "source_line": 465,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/cog.py:450-469"
+      ],
+      "findings": [
+        "administrator permission + default_permissions present; guild-scoped; no confirmation for single-rule deletion."
+      ],
+      "severity": "low",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 manual static inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/admin ruleslist",
@@ -850,12 +908,18 @@
       "name": "search",
       "source_file": "bot\\cogs\\admin\\memory.py",
       "source_line": 27,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/memory.py:26-36"
+      ],
+      "findings": [
+        "Guild-scoped; user-scoped query; ephemeral response."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 manual static inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/memory view",
@@ -864,12 +928,18 @@
       "name": "view",
       "source_file": "bot\\cogs\\admin\\memory.py",
       "source_line": 38,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/memory.py:38-47"
+      ],
+      "findings": [
+        "Guild-scoped; user-scoped; ephemeral."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 manual static inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/memory clear",
@@ -878,12 +948,18 @@
       "name": "clear",
       "source_file": "bot\\cogs\\admin\\memory.py",
       "source_line": 49,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/memory.py:49-54"
+      ],
+      "findings": [
+        "Self-service only (clears invoking user memories in guild); no confirmation; scoped by guild+user."
+      ],
+      "severity": "low",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 manual static inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/knowledge",
@@ -912,12 +988,18 @@
       "name": "search",
       "source_file": "bot\\cogs\\admin\\memory.py",
       "source_line": 61,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/memory.py:61-70"
+      ],
+      "findings": [
+        "Guild-scoped; ephemeral."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 manual static inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/knowledge add",
@@ -926,12 +1008,18 @@
       "name": "add",
       "source_file": "bot\\cogs\\admin\\memory.py",
       "source_line": 72,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/memory.py:72-78"
+      ],
+      "findings": [
+        "manage_guild permission; guild-scoped; ephemeral."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 manual static inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/knowledge delete",
@@ -940,12 +1028,18 @@
       "name": "delete",
       "source_file": "bot\\cogs\\admin\\memory.py",
       "source_line": 80,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/memory.py:80-86"
+      ],
+      "findings": [
+        "manage_guild permission check present; guild-scoped; no confirmation; idempotent delete message."
+      ],
+      "severity": "low",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 manual static inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/ops",
@@ -1474,12 +1568,18 @@
       "name": "delete",
       "source_file": "bot\\cogs\\automation\\workflow.py",
       "source_line": 359,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/automation/workflow.py:359-372"
+      ],
+      "findings": [
+        "manage_guild default_permissions + runtime _can_manage_workflows; guild-scoped; no confirmation."
+      ],
+      "severity": "low",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 manual static inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/automod",
@@ -6161,12 +6261,18 @@
       "name": "bass",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1015,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:994-1017"
+      ],
+      "findings": [
+        "Guild/voice control via can_control; defer; applies filter via backend; no destructive effect."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music filter nightcore",
@@ -6175,12 +6281,18 @@
       "name": "nightcore",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1023,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:994-1025"
+      ],
+      "findings": [
+        "Same filter path; permission-checked."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music filter vaporwave",
@@ -6189,12 +6301,18 @@
       "name": "vaporwave",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1031,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:994-1033"
+      ],
+      "findings": [
+        "Same filter path; permission-checked."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music filter 8d",
@@ -6203,12 +6321,18 @@
       "name": "8d",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1039,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:994-1041"
+      ],
+      "findings": [
+        "Same filter path; permission-checked."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music filter clear",
@@ -6217,12 +6341,18 @@
       "name": "clear",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1047,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:994-1049"
+      ],
+      "findings": [
+        "Same filter path; resets to OFF."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playlist",
@@ -6251,12 +6381,18 @@
       "name": "create",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1127,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1106-1130"
+      ],
+      "findings": [
+        "Guild/user scoped playlist create; DB unavailable handled; duplicate handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playlist add",
@@ -6265,12 +6401,18 @@
       "name": "add",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1183,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1132-1186"
+      ],
+      "findings": [
+        "Guild/user scoped; resolves track/query with error handling; DB unavailable handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playlist play",
@@ -6279,12 +6421,18 @@
       "name": "play",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1238,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1188-1241"
+      ],
+      "findings": [
+        "Defers; requires voice (_ensure_voice); guild/user scoped playlist fetch; enqueues resolved tracks with per-track error skip."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playlist list",
@@ -6293,12 +6441,18 @@
       "name": "list",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1273,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1243-1275"
+      ],
+      "findings": [
+        "Guild/user scoped list; DB unavailable handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playlist delete",
@@ -6307,12 +6461,18 @@
       "name": "delete",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1297,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1277-1300"
+      ],
+      "findings": [
+        "Guild/user scoped delete (own playlist only); DB unavailable handled; no confirmation prompt (low-risk own-data destructive)."
+      ],
+      "severity": "low",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playback",
@@ -6341,12 +6501,18 @@
       "name": "play",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 436,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:220-447,145-214"
+      ],
+      "findings": [
+        "Defers; validates query; guild/voice checks; bot perms/connect/move checks; handles provider errors/timeouts."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playback pause",
@@ -6355,12 +6521,18 @@
       "name": "pause",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 553,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:523-555"
+      ],
+      "findings": [
+        "can_control permission check; handles lavalink/local; error when not playing."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playback resume",
@@ -6369,12 +6541,18 @@
       "name": "resume",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 580,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:557-582"
+      ],
+      "findings": [
+        "can_control permission check; handles lavalink/local paused states."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playback skip",
@@ -6383,12 +6561,18 @@
       "name": "skip",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 630,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:588-632"
+      ],
+      "findings": [
+        "Vote-skip path when lacking control permission; DJ/admin can force; audit dispatch."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playback forceskip",
@@ -6397,12 +6581,18 @@
       "name": "forceskip",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 647,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:634-649"
+      ],
+      "findings": [
+        "Explicit can_control check before force skip."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playback previous",
@@ -6411,12 +6601,18 @@
       "name": "previous",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 669,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:651-671"
+      ],
+      "findings": [
+        "can_control permission check; handles no-history case."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music playback stop",
@@ -6425,12 +6621,18 @@
       "name": "stop",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 690,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:673-692"
+      ],
+      "findings": [
+        "can_control permission check; clears queue/stops backend; releases backend."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music queue",
@@ -6459,12 +6661,18 @@
       "name": "queue",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 801,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:785-803"
+      ],
+      "findings": [
+        "Read-only queue view; empty-state handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music queue clear",
@@ -6473,12 +6681,18 @@
       "name": "clear",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 821,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:805-823"
+      ],
+      "findings": [
+        "can_control permission check; returns cleared count."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music queue remove",
@@ -6487,12 +6701,18 @@
       "name": "remove",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 844,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:825-847"
+      ],
+      "findings": [
+        "can_control permission check; validates position/range."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music queue shuffle",
@@ -6501,12 +6721,18 @@
       "name": "shuffle",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 869,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:849-871"
+      ],
+      "findings": [
+        "can_control permission check; min-size guard."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music queue loop",
@@ -6515,12 +6741,18 @@
       "name": "loop",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 907,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:873-914"
+      ],
+      "findings": [
+        "can_control permission check; mode choices/validation."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music queue skipto",
@@ -6529,12 +6761,18 @@
       "name": "skipto",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 936,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:916-939"
+      ],
+      "findings": [
+        "can_control permission check; range validation."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music control",
@@ -6563,12 +6801,18 @@
       "name": "disconnect",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 711,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:694-713"
+      ],
+      "findings": [
+        "can_control permission check; disconnects backend and releases state."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music control join",
@@ -6577,12 +6821,18 @@
       "name": "join",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 726,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:715-728"
+      ],
+      "findings": [
+        "Defers; uses _ensure_voice (guild/voice/perms/move checks)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music control nowplaying",
@@ -6591,12 +6841,18 @@
       "name": "nowplaying",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 750,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:734-752"
+      ],
+      "findings": [
+        "Read-only now playing embed; no-track handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music control volume",
@@ -6605,12 +6861,18 @@
       "name": "volume",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 776,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:754-779"
+      ],
+      "findings": [
+        "can_control required to change; view-only when no arg; slash range 1-150."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music control autoplay",
@@ -6619,12 +6881,18 @@
       "name": "autoplay",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 961,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:945-963"
+      ],
+      "findings": [
+        "can_control permission check; toggles state."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music control 247",
@@ -6633,12 +6901,18 @@
       "name": "247",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 986,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:965-988"
+      ],
+      "findings": [
+        "can_control permission check; persists setting when repo available."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music search",
@@ -6667,12 +6941,18 @@
       "name": "search",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 514,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:453-517"
+      ],
+      "findings": [
+        "Defers; validates query; requires voice; interactive selection scoped to user_id; resolves/search errors handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 13 static source inspection; no live Discord/runtime verification.",
+      "batch_number": 13
     },
     {
       "command_id": "slash:/music search lyrics",
@@ -17342,5 +17622,5 @@
     }
   ],
   "not_applicable": 57,
-  "notes": "Groups marked NOT_APPLICABLE globally (non-executable containers). Dev/krovex commands audited out-of-sequence due to risk priority. Sequential next unreviewed executable command after modmail view is /music filter bass (music groups excluded). Full 1097 individual deep audit NOT complete."
+  "notes": "Groups marked NOT_APPLICABLE globally. Dev/krovex audited out-of-sequence. Sequential audit continued through music search commands; full audit NOT complete."
 }
