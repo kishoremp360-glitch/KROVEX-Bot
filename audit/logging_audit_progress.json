@@ -1,0 +1,231 @@
+{
+  "generated_at": "2026-03-13",
+  "scope": "Primary logging system (bot/services/logging_service.py) + targeted repo search; not live-verified",
+  "starting_commit": "5fa5f69",
+  "branch": "fix/full-command-audit-and-duplicate-cleanup",
+  "items": [
+    {
+      "event": "member_join",
+      "source": "bot/services/logging_service.py:on_member_join",
+      "status": "PASS",
+      "severity": "info",
+      "evidence": "bot/services/logging_service.py:717-767",
+      "finding": "Readable name/mention/age/invite; footer contains ID (diagnostic).",
+      "test_coverage": "none"
+    },
+    {
+      "event": "member_remove",
+      "source": "bot/services/logging_service.py:on_member_remove",
+      "status": "PASS",
+      "severity": "info",
+      "evidence": "bot/services/logging_service.py:770-789",
+      "finding": "Readable mention/roles/ago; footer contains ID.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "member_nick_update",
+      "source": "bot/services/logging_service.py:on_member_update",
+      "status": "PASS",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:796-809",
+      "finding": "Shows old/new nick and actor; readable.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "member_role_add_remove",
+      "source": "bot/services/logging_service.py:on_member_update",
+      "status": "PASS",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:849-869",
+      "finding": "Shows role mentions and actor; readable.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "member_timeout_update",
+      "source": "bot/services/logging_service.py:on_member_update",
+      "status": "PASS",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:825-836",
+      "finding": "Shows until/actor; readable.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "role_create",
+      "source": "bot/services/logging_service.py:on_guild_role_create",
+      "status": "WARNING",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:1100-1117",
+      "finding": "Readable role mention/name but footer exposes raw Role ID; no actor.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "role_delete",
+      "source": "bot/services/logging_service.py:on_guild_role_delete",
+      "status": "WARNING",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:1119-1134",
+      "finding": "Readable name; raw Role ID in footer; no actor.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "role_update",
+      "source": "bot/services/logging_service.py:on_guild_role_update",
+      "status": "WARNING",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:1136-1161",
+      "finding": "Human-readable changes; role name fallback added. Raw Role ID remains in footer (not description). Actor unavailable.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "role_permissions_update",
+      "source": "bot/services/logging_service.py:on_guild_role_update",
+      "status": "PASS",
+      "severity": "high",
+      "evidence": "bot/services/logging_service.py:1163-1184",
+      "finding": "Fixed: no raw bitfield, no literal \\n, added/removed readable permission names, @everyone/unknown role fallback, actor marked unknown when unavailable.",
+      "test_coverage": "tests/test_role_permission_audit_logs.py"
+    },
+    {
+      "event": "channel_create",
+      "source": "bot/services/logging_service.py:on_guild_channel_create",
+      "status": "PASS",
+      "severity": "info",
+      "evidence": "bot/services/logging_service.py:1053-1067",
+      "finding": "Readable channel mention/name/type/category.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "channel_delete",
+      "source": "bot/services/logging_service.py:on_guild_channel_delete",
+      "status": "PASS",
+      "severity": "info",
+      "evidence": "bot/services/logging_service.py:1087-1098",
+      "finding": "Readable name/type/category.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "channel_update",
+      "source": "bot/services/logging_service.py:on_guild_channel_update",
+      "status": "WARNING",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:1138-1147",
+      "finding": "Readable field changes; actor unavailable; no raw IDs.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "channel_permission_update",
+      "source": "bot/services/logging_service.py:on_guild_channel_update",
+      "status": "PASS",
+      "severity": "medium",
+      "evidence": "bot/services/logging_service.py:1148-1234",
+      "finding": "Fixed: human-readable overwrite target/diff summary instead of generic message; actor marked unknown.",
+      "test_coverage": "none (helper covered indirectly by style; no dedicated test)"
+    },
+    {
+      "event": "message_delete",
+      "source": "bot/services/logging_service.py:on_message_delete",
+      "status": "PASS",
+      "severity": "info",
+      "evidence": "bot/services/logging_service.py:581-602",
+      "finding": "Readable author/channel/content preview; IDs only in internal details.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "message_edit",
+      "source": "bot/services/logging_service.py:on_message_edit",
+      "status": "PASS",
+      "severity": "medium",
+      "evidence": "bot/services/logging_service.py:604-630",
+      "finding": "Fixed literal \\n formatting; readable before/after.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "message_pin_unpin",
+      "source": "bot/services/logging_service.py:on_message_edit/pin handlers",
+      "status": "PASS",
+      "severity": "medium",
+      "evidence": "bot/services/logging_service.py:632-643",
+      "finding": "Fixed literal \\n formatting; readable user/channel/jump link.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "bulk_message_delete",
+      "source": "bot/services/logging_service.py:on_bulk_message_delete",
+      "status": "PASS",
+      "severity": "info",
+      "evidence": "bot/services/logging_service.py:694-712",
+      "finding": "Readable count/channel/moderator.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "voice_state_changes",
+      "source": "bot/services/logging_service.py:on_voice_state_update",
+      "status": "WARNING",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:906-1027",
+      "finding": "Readable member/channel names; some internal IDs in details; actor resolution only for disconnect audit case.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "ban",
+      "source": "bot/services/logging_service.py:on_member_ban",
+      "status": "WARNING",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:1029-1039",
+      "finding": "Readable mention but includes raw user ID in description; actor not shown.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "unban",
+      "source": "bot/services/logging_service.py:on_member_unban",
+      "status": "WARNING",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:1041-1051",
+      "finding": "Readable mention but includes raw user ID in description; actor not shown.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "invite_create_delete",
+      "source": "bot/services/logging_service.py:on_invite_create/delete",
+      "status": "PASS",
+      "severity": "info",
+      "evidence": "bot/services/logging_service.py:1236-1251",
+      "finding": "Readable inviter/channel/code.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "emoji_sticker_update",
+      "source": "bot/services/logging_service.py:on_guild_emojis_update/on_guild_stickers_update",
+      "status": "WARNING",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:1253-1274",
+      "finding": "Counts only; no actor/what changed details.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "command_error_prefix",
+      "source": "bot/services/logging_service.py:on_command_error",
+      "status": "PASS",
+      "severity": "medium",
+      "evidence": "bot/services/logging_service.py:1467-1478",
+      "finding": "Fixed literal \\n formatting; includes command/user/error type; no token leakage observed.",
+      "test_coverage": "none"
+    },
+    {
+      "event": "command_error_app",
+      "source": "bot/services/logging_service.py:on_app_command_error",
+      "status": "WARNING",
+      "severity": "low",
+      "evidence": "bot/services/logging_service.py:1491-1503",
+      "finding": "Readable; no raw IDs in description; generic.",
+      "test_coverage": "none"
+    }
+  ],
+  "summary": {
+    "total": 24,
+    "pass": 15,
+    "warning": 9,
+    "fail": 0,
+    "not_verified": 0
+  }
+}
