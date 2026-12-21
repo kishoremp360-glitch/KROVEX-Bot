@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 56,
-  "passed": 46,
+  "completed": 81,
+  "passed": 58,
   "failed": 0,
-  "warnings": 9,
+  "warnings": 22,
   "not_verified": 0,
-  "not_started": 1041,
-  "last_completed_command_id": "slash:/echo timeline",
+  "not_started": 1016,
+  "last_completed_command_id": "slash:/eco minus",
   "batches": [
     {
       "batch": 1,
@@ -85,6 +85,38 @@
         "slash:/echo timeline"
       ],
       "note": "Handler+delegated-helper source inspection. Shared service/DB internals not fully traced for all cases; no runtime tests."
+    },
+    {
+      "batch": 4,
+      "count": 25,
+      "command_ids": [
+        "slash:/echo pattern",
+        "slash:/echo status",
+        "slash:/echo forget",
+        "slash:/echo export",
+        "slash:/eco balance",
+        "slash:/eco bank",
+        "slash:/eco deposit",
+        "slash:/eco withdraw",
+        "slash:/eco daily",
+        "slash:/eco weekly",
+        "slash:/eco work",
+        "slash:/eco crime",
+        "slash:/eco rob",
+        "slash:/eco pay",
+        "slash:/eco top",
+        "slash:/eco inventory",
+        "slash:/eco use",
+        "slash:/eco sell",
+        "slash:/eco stats",
+        "slash:/eco setup",
+        "slash:/eco toggle",
+        "slash:/eco log",
+        "slash:/eco add",
+        "slash:/eco set",
+        "slash:/eco minus"
+      ],
+      "note": "Source-inspected echo remaining + eco balance..minus. Warning investigations updated for echo/booster/automod DB-write consistency."
     }
   ],
   "items": [
@@ -1816,12 +1848,13 @@
         "507-567"
       ],
       "findings": [
-        "Admin-gated. Action constrained by choices (add/remove/list) but handler also accepts text; validates missing code; normalizes code. DB writes (INSERT/UPDATE paths) have no try/except around execute/invalidate (unlike _persist_settings) so DB errors may bubble to generic handler."
+        "Admin-gated. Action constrained by choices (add/remove/list) but handler also accepts text; validates missing code; normalizes code. DB writes (INSERT/UPDATE paths) have no try/except around execute/invalidate (unlike _persist_settings) so DB errors may bubble to generic handler.",
+        "Confirmed: DB exceptions propagate (not swallowed) but produce generic error path; no local user-facing failure handling/cache consistency guard."
       ],
       "severity": "low",
       "required_repair": "Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings).",
       "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: bot.db.execute commits and propagates exceptions (bot/database/sqlite_manager.py:1585-1589); handlers lack local try/except unlike _persist_settings (bot/cogs/automod/cog.py:124-150).",
       "batch_number": 3
     },
     {
@@ -1837,12 +1870,13 @@
         "588-610"
       ],
       "findings": [
-        "Admin-gated. Validates non-empty/lowercased word and duplicate. DB write/json load has broad exception fallback for parse but no try/except around DB execute; DB failure may surface as unhandled error."
+        "Admin-gated. Validates non-empty/lowercased word and duplicate. DB write/json load has broad exception fallback for parse but no try/except around DB execute; DB failure may surface as unhandled error.",
+        "Confirmed: DB exceptions propagate (not swallowed) but produce generic error path; no local user-facing failure handling/cache consistency guard."
       ],
       "severity": "low",
       "required_repair": "Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings).",
       "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: bot.db.execute commits and propagates exceptions (bot/database/sqlite_manager.py:1585-1589); handlers lack local try/except unlike _persist_settings (bot/cogs/automod/cog.py:124-150).",
       "batch_number": 3
     },
     {
@@ -1858,12 +1892,13 @@
         "627-646"
       ],
       "findings": [
-        "Admin-gated. Validates existence. No try/except around DB execute on removal path."
+        "Admin-gated. Validates existence. No try/except around DB execute on removal path.",
+        "Confirmed: DB exceptions propagate (not swallowed) but produce generic error path; no local user-facing failure handling/cache consistency guard."
       ],
       "severity": "low",
       "required_repair": "Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings).",
       "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: bot.db.execute commits and propagates exceptions (bot/database/sqlite_manager.py:1585-1589); handlers lack local try/except unlike _persist_settings (bot/cogs/automod/cog.py:124-150).",
       "batch_number": 3
     },
     {
@@ -2047,12 +2082,13 @@
         "963-1055"
       ],
       "findings": [
-        "Admin-gated. Validates operation add/remove and resolves target by ID/mention/name; guild-scoped. Uses raw-ID parsing and name matching (ambiguous names possible) but no privilege escalation. DB writes lack try/except."
+        "Admin-gated. Validates operation add/remove and resolves target by ID/mention/name; guild-scoped. Uses raw-ID parsing and name matching (ambiguous names possible) but no privilege escalation. DB writes lack try/except.",
+        "Confirmed: DB exceptions propagate (not swallowed) but produce generic error path; no local user-facing failure handling/cache consistency guard."
       ],
       "severity": "low",
       "required_repair": "Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings).",
       "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: bot.db.execute commits and propagates exceptions (bot/database/sqlite_manager.py:1585-1589); handlers lack local try/except unlike _persist_settings (bot/cogs/automod/cog.py:124-150).",
       "batch_number": 3
     },
     {
@@ -2187,12 +2223,13 @@
         "218-242"
       ],
       "findings": [
-        "Checks guild/member and DB availability/record; deletes Discord role if exists and removes DB record. No explicit booster-eligibility check (allows non-booster owner of stale record to delete own record) ? likely acceptable but worth noting. Role delete exception is swallowed then DB record still removed."
+        "Checks guild/member and DB availability/record; deletes Discord role if exists and removes DB record. No explicit booster-eligibility check (allows non-booster owner of stale record to delete own record) ? likely acceptable but worth noting. Role delete exception is swallowed then DB record still removed.",
+        "Confirmed consistency gap: role.delete exception swallowed (238-239) but DB record deleted unconditionally (241) => orphan Discord role possible with lost DB linkage."
       ],
       "severity": "low",
-      "required_repair": "Consider explicit eligibility/ownership messaging consistency; current behavior may be intentional.",
+      "required_repair": "Only remove DB record after successful Discord deletion, or reconcile/retry; keep user-facing error.",
       "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: handler deletes Discord role then always deletes DB record even if role.delete fails (bot/cogs/booster/cog.py:234-242); repo delete is simple DELETE (sqlite_repos.py:3969-3974).",
       "batch_number": 3
     },
     {
@@ -2242,12 +2279,13 @@
         "bot/cogs/echo/cog.py:29-33"
       ],
       "findings": [
-        "No permission check and no guild-only restriction (falls back to \"dm\" scope); any user can write memory records. Input goes to service; service-level validation not fully audited in this batch."
+        "No permission check and no guild-only restriction (falls back to \"dm\" scope); any user can write memory records. Input goes to service; service-level validation not fully audited in this batch.",
+        "Service evidence: guild-scoped only; DM scope is shared constant \"dm\" (bot/cogs/echo/cog.py:31,37,47). No per-user isolation in service queries."
       ],
-      "severity": "low",
-      "required_repair": "Confirm intended access model; consider permission/guild checks if memories are sensitive.",
+      "severity": "medium",
+      "required_repair": "Scope DM memories by user id (not shared \"dm\"); decide/implement access model for guild memories (public vs admin/per-user).",
       "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: EchoMemoryService (bot/services/echo_memory.py:17-160) scopes all SQL by guild_id; no per-user ACL. DM fallback in cog uses shared gid=\"dm\" for all DMs (cross-user DM data exposure). recall/timeline accept no caller identity filter.",
       "batch_number": 3
     },
     {
@@ -2262,12 +2300,13 @@
         "bot/cogs/echo/cog.py:35-43"
       ],
       "findings": [
-        "No permission check; any user can query stored memories. Uses embed output; keyword passed to service (service behavior not fully audited)."
+        "No permission check; any user can query stored memories. Uses embed output; keyword passed to service (service behavior not fully audited).",
+        "Service evidence: guild-scoped only; DM scope is shared constant \"dm\" (bot/cogs/echo/cog.py:31,37,47). No per-user isolation in service queries."
       ],
-      "severity": "low",
-      "required_repair": "Confirm intended access model; consider permission/guild checks if memories are sensitive.",
+      "severity": "medium",
+      "required_repair": "Scope DM memories by user id (not shared \"dm\"); decide/implement access model for guild memories (public vs admin/per-user).",
       "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: EchoMemoryService (bot/services/echo_memory.py:17-160) scopes all SQL by guild_id; no per-user ACL. DM fallback in cog uses shared gid=\"dm\" for all DMs (cross-user DM data exposure). recall/timeline accept no caller identity filter.",
       "batch_number": 3
     },
     {
@@ -2282,12 +2321,13 @@
         "bot/cogs/echo/cog.py:45-50"
       ],
       "findings": [
-        "No permission check; any user can read timeline. Page clamped via max(1,page) but no upper bound; service behavior not fully audited."
+        "No permission check; any user can read timeline. Page clamped via max(1,page) but no upper bound; service behavior not fully audited.",
+        "Service evidence: guild-scoped only; DM scope is shared constant \"dm\" (bot/cogs/echo/cog.py:31,37,47). No per-user isolation in service queries."
       ],
-      "severity": "low",
-      "required_repair": "Confirm intended access model; consider permission/guild checks if memories are sensitive.",
+      "severity": "medium",
+      "required_repair": "Scope DM memories by user id (not shared \"dm\"); decide/implement access model for guild memories (public vs admin/per-user).",
       "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: EchoMemoryService (bot/services/echo_memory.py:17-160) scopes all SQL by guild_id; no per-user ACL. DM fallback in cog uses shared gid=\"dm\" for all DMs (cross-user DM data exposure). recall/timeline accept no caller identity filter.",
       "batch_number": 3
     },
     {
@@ -2297,12 +2337,19 @@
       "name": "pattern",
       "source_file": "bot\\cogs\\echo\\cog.py",
       "source_line": 52,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/echo/cog.py:52-57",
+        "bot/services/echo_memory.py:131-145"
+      ],
+      "findings": [
+        "No permission/guild-only check; any user can trigger pattern analysis over guild memories. Service is guild-scoped SQL only (no per-user ACL)."
+      ],
+      "severity": "medium",
+      "required_repair": "Decide access model; add permission check if sensitive.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/echo status",
@@ -2311,12 +2358,19 @@
       "name": "status",
       "source_file": "bot\\cogs\\echo\\cog.py",
       "source_line": 59,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/echo/cog.py:59-63",
+        "bot/services/echo_memory.py:157-160"
+      ],
+      "findings": [
+        "No permission check; exposes memory count/status for guild (or shared \"dm\" scope). Guild-scoped only."
+      ],
+      "severity": "low",
+      "required_repair": "Confirm intended public access.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/echo forget",
@@ -2325,12 +2379,19 @@
       "name": "forget",
       "source_file": "bot\\cogs\\echo\\cog.py",
       "source_line": 65,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/echo/cog.py:65-73",
+        "bot/services/echo_memory.py:147-155"
+      ],
+      "findings": [
+        "Admin-gated (`@commands.has_permissions(administrator=True)`). Guild-scoped delete with audit-protected guard and not-found handling; catches EchoMemoryError."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/echo export",
@@ -2339,12 +2400,19 @@
       "name": "export",
       "source_file": "bot\\cogs\\echo\\cog.py",
       "source_line": 75,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/echo/cog.py:75-80",
+        "bot/services/echo_memory.py:80-99"
+      ],
+      "findings": [
+        "Admin-gated but only returns count (no data leak) while querying recall(keyword=\"\",limit=50). Uses shared \"dm\" fallback in DMs. Minor: no guild-only guard."
+      ],
+      "severity": "low",
+      "required_repair": "Consider guild-only guard; clarify DM scope semantics.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco",
@@ -2367,12 +2435,18 @@
       "name": "balance",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 471,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:471-474,35-63"
+      ],
+      "findings": [
+        "Read-only balance view; resolves target safely; uses repo getters; no mutation/privilege escalation."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco bank",
@@ -2381,12 +2455,18 @@
       "name": "bank",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 476,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:476-478,65-86"
+      ],
+      "findings": [
+        "Read-only bank view for invoking user; no mutation."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco deposit",
@@ -2395,12 +2475,18 @@
       "name": "deposit",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 480,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:480-483,88-111"
+      ],
+      "findings": [
+        "Validates amount parse/\"all\"; delegates to repo.deposit which returns success/error; user-facing errors handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco withdraw",
@@ -2409,12 +2495,18 @@
       "name": "withdraw",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 485,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:485-488,113-136"
+      ],
+      "findings": [
+        "Validates amount parse/\"all\"; delegates to repo.withdraw; errors handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco daily",
@@ -2423,12 +2515,18 @@
       "name": "daily",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 490,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:490-492,138-149"
+      ],
+      "findings": [
+        "Delegates to repo.claim_daily; cooldown/success paths handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco weekly",
@@ -2437,12 +2535,18 @@
       "name": "weekly",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 494,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:494-496,151-159"
+      ],
+      "findings": [
+        "Delegates to repo.claim_weekly; cooldown/success paths handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco work",
@@ -2451,12 +2555,18 @@
       "name": "work",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 498,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:498-500,161-169"
+      ],
+      "findings": [
+        "Delegates to repo.work; cooldown/success paths handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco crime",
@@ -2465,12 +2575,18 @@
       "name": "crime",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 502,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:502-504,171-182"
+      ],
+      "findings": [
+        "Delegates to repo.crime; handles success/fail/cooldown outcomes."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco rob",
@@ -2479,12 +2595,18 @@
       "name": "rob",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 506,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:506-509,184-197"
+      ],
+      "findings": [
+        "Blocks bot targets; delegates to repo.rob. No self-rob check in handler (repo may handle) and no guild-membership/role checks beyond Discord type."
+      ],
+      "severity": "low",
+      "required_repair": "Add explicit self-target guard in handler for clarity.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco pay",
@@ -2493,12 +2615,18 @@
       "name": "pay",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 511,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:511-514,199-235"
+      ],
+      "findings": [
+        "Validates bot target and positive amount; checks wallet balance; confirms large transfers (>=1000) with view; transfers via repo. No self-pay guard in handler."
+      ],
+      "severity": "low",
+      "required_repair": "Add explicit self-target guard; ensure repo enforces same invariant.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco top",
@@ -2507,12 +2635,18 @@
       "name": "top",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 516,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:516-519,237-256"
+      ],
+      "findings": [
+        "Clamps limit 5-25; read-only leaderboard query."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco inventory",
@@ -2521,12 +2655,18 @@
       "name": "inventory",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 521,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:521-524,258-281"
+      ],
+      "findings": [
+        "Read-only inventory view; safe target resolution."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco use",
@@ -2535,12 +2675,18 @@
       "name": "use",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 526,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:526-529,283-305"
+      ],
+      "findings": [
+        "Checks item ownership in guild inventory; removes one quantity via repo. No try/except around repo calls; effect is generic (no actual item effect application) ? functional limitation, not security defect."
+      ],
+      "severity": "low",
+      "required_repair": "Clarify item-effect behavior; add error handling if repo can throw.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco sell",
@@ -2549,12 +2695,18 @@
       "name": "sell",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 531,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:531-534,307-326"
+      ],
+      "findings": [
+        "Ownership checked by name lookup; delegates to shop_repo.sell_item. No try/except around repo calls; depends on shop_repo availability."
+      ],
+      "severity": "low",
+      "required_repair": "Add error handling for repo exceptions.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco stats",
@@ -2563,12 +2715,18 @@
       "name": "stats",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 536,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:536-538,328-344"
+      ],
+      "findings": [
+        "Read-only aggregate stats; no sensitive mutation."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco setup",
@@ -2577,12 +2735,18 @@
       "name": "setup",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 540,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:540-543,346-369"
+      ],
+      "findings": [
+        "Runtime admin check present but no `@app_commands.default_permissions(administrator=True)` on slash. Inputs passed to repo.update_settings with defaults; no symbol/name length validation observed."
+      ],
+      "severity": "low",
+      "required_repair": "Add default_permissions decorator and input validation (length/allowed chars).",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco toggle",
@@ -2591,12 +2755,18 @@
       "name": "toggle",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 545,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:545-547,371-381"
+      ],
+      "findings": [
+        "Runtime admin check present but no slash default_permissions decorator."
+      ],
+      "severity": "low",
+      "required_repair": "Add default_permissions decorator for consistency/UX.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco log",
@@ -2605,12 +2775,18 @@
       "name": "log",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 549,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:549-552,383-400"
+      ],
+      "findings": [
+        "No admin/permission check in handler and no default_permissions decorator; exposes transaction ledger (user IDs, actions, amounts) to any user."
+      ],
+      "severity": "high",
+      "required_repair": "Restrict to administrators/moderators or redact sensitive data; add default_permissions.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco add",
@@ -2619,12 +2795,18 @@
       "name": "add",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 554,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:554-557,411-422"
+      ],
+      "findings": [
+        "Runtime admin check present; validates amount>0. No slash default_permissions decorator; destination not allowlisted in handler."
+      ],
+      "severity": "low",
+      "required_repair": "Add default_permissions and allowlist destination (wallet/bank).",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco set",
@@ -2633,12 +2815,18 @@
       "name": "set",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 559,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:559-562,424-438"
+      ],
+      "findings": [
+        "Runtime admin check present; validates non-negative. No slash default_permissions; destination not allowlisted; setting bank also sets wallet=0 (potentially destructive surprise)."
+      ],
+      "severity": "medium",
+      "required_repair": "Add default_permissions, validate destination, and avoid unintended wallet reset when setting bank.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco minus",
@@ -2647,12 +2835,18 @@
       "name": "minus",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 564,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:564-567,440-451"
+      ],
+      "findings": [
+        "Runtime admin check present; validates amount>0. No slash default_permissions; destination not allowlisted."
+      ],
+      "severity": "low",
+      "required_repair": "Add default_permissions and allowlist destination.",
+      "test_reference": null,
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "batch_number": 4
     },
     {
       "command_id": "slash:/eco reset",
