@@ -1238,11 +1238,93 @@ class OwnerDashboardCog(commands.Cog, name="Owner Dashboard"):
 
         msg = await ctx.reply("⏳ Synchronizing application slash commands with Discord...")
         try:
-            await self.bot.sync_app_commands()
-            await msg.edit(content=f"{KrovexEmoji.SUCCESS} **Synchronized:** Global slash command tree successfully synchronized with Discord Gateway.")
+            result = await self.bot.sync_app_commands()
+            embed = self._build_sync_result_embed(result)
+            await msg.edit(content=None, embed=embed)
         except Exception as err:
             logger.error("Manual slash command sync failed: %s", err, exc_info=True)
-            await msg.edit(content=f"{KrovexEmoji.CROSS} **Sync Failed:** An error occurred during synchronization: `{err}`")
+            embed = discord.Embed(
+                title=f"{KrovexEmoji.CROSS} Slash Command Synchronization Failed",
+                description=f"An unexpected error occurred during synchronization.\n`{str(err)[:300]}`",
+                color=discord.Color.red(),
+            )
+            await msg.edit(content=None, embed=embed)
+
+    def _build_sync_result_embed(self, result: dict[str, object]) -> discord.Embed:
+        """Build an accurate owner-facing sync result embed (no false global-success claims)."""
+        dev_attempted = bool(result.get("dev_guild_sync_attempted"))
+        dev_success = bool(result.get("dev_guild_sync_success"))
+        dev_skipped = bool(result.get("dev_guild_sync_skipped"))
+        dev_id = result.get("dev_guild_id")
+        dev_count = int(result.get("dev_guild_commands_synced") or 0)
+        global_attempted = bool(result.get("global_sync_attempted"))
+        global_success = bool(result.get("global_sync_success"))
+        global_skipped = bool(result.get("global_sync_skipped"))
+        global_count = int(result.get("global_commands_synced") or 0)
+        errors = [str(e) for e in (result.get("errors") or []) if e]
+
+        successes: list[str] = []
+        failures: list[str] = []
+        skipped: list[str] = []
+
+        if dev_attempted and dev_success:
+            successes.append(f"Development guild sync: **success** (guild `{dev_id}`, {dev_count} commands)")
+        elif dev_attempted and not dev_success:
+            failures.append(f"Development guild sync: **failed** (guild `{dev_id}`)")
+        elif dev_skipped:
+            skipped.append("Development guild sync: **skipped** (DEV_GUILD_ID is not configured)")
+
+        if global_attempted and global_success:
+            successes.append(f"Global sync: **success** ({global_count} commands)")
+        elif global_attempted and not global_success:
+            failures.append("Global sync: **failed**")
+        elif global_skipped and not errors:
+            skipped.append("Global sync: **skipped** (ALLOW_GLOBAL_COMMAND_SYNC=false)")
+        elif global_skipped and errors:
+            skipped.append("Global sync: **not attempted** (sync stopped due to earlier error; global sync remains disabled)")
+
+        attempted_count = int(dev_attempted) + int(global_attempted)
+        success_count = len(successes)
+        failure_count = len(failures)
+
+        if attempted_count == 0:
+            title = f"{KrovexEmoji.CROSS} No Slash Commands Synchronized"
+            color = discord.Color.orange()
+            description = "No slash command sync was performed."
+        elif failure_count > 0 and success_count > 0:
+            title = f"{KrovexEmoji.WARN if hasattr(KrovexEmoji, 'WARN') else KrovexEmoji.CROSS} Slash Command Sync Partially Succeeded"
+            color = discord.Color.orange()
+            description = "Some sync scopes succeeded, but others failed."
+        elif failure_count > 0:
+            title = f"{KrovexEmoji.CROSS} Slash Command Synchronization Failed"
+            color = discord.Color.red()
+            description = "Slash command synchronization failed."
+        else:
+            # Only successful attempted scopes.
+            if global_success and not dev_success:
+                title = f"{KrovexEmoji.SUCCESS} Global Slash Commands Synchronized"
+                description = "Global slash commands were synchronized successfully."
+            elif dev_success and not global_success:
+                title = f"{KrovexEmoji.SUCCESS} Development Slash Commands Synchronized"
+                description = "Development-guild slash commands were synchronized successfully."
+            else:
+                title = f"{KrovexEmoji.SUCCESS} Slash Commands Synchronized"
+                description = "Requested slash command synchronization completed successfully."
+            color = discord.Color.green()
+
+        embed = discord.Embed(title=title, description=description, color=color)
+        if successes:
+            embed.add_field(name="Succeeded", value="\n".join(successes)[:1024], inline=False)
+        if skipped:
+            embed.add_field(name="Skipped", value="\n".join(skipped)[:1024], inline=False)
+        if failures:
+            embed.add_field(name="Failed", value="\n".join(failures)[:1024], inline=False)
+        if errors:
+            safe_errors = "\n".join(f"`{e[:200]}`" for e in errors[:3])
+            embed.add_field(name="Errors", value=safe_errors[:1024], inline=False)
+
+        embed.set_footer(text="No global sync is performed unless ALLOW_GLOBAL_COMMAND_SYNC=true.")
+        return embed
 
     @commands.group(name="vcstaff", invoke_without_command=True, help="Manage authorized VC Staff roles or open staff panel.")
     async def vcstaff_group(self, ctx: commands.Context) -> None:
