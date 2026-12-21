@@ -7,7 +7,7 @@
 ## Totals
 - Discovered records: 1097
 - Audited (progress tracker): 206
-- PASS: 173 | WARNING: 22 | FAIL: 0 | NOT_VERIFIED: 10 | NOT_STARTED: 891
+- PASS: 183 | WARNING: 22 | FAIL: 0 | NOT_VERIFIED: 0 | NOT_STARTED: 891
 - Last completed command ID: slash:/modmail close
 
 ## Key fixes
@@ -16,10 +16,12 @@
 - Batch 7: level xpreset/reset confirmation.
 - Batch 9: logclear confirmation; logtest verified; connectfour confirmed placeholder.
 - Batch 10: appeal status/view runtime permission checks added; 8ball/tournament verified.
+- Batch 11: resolved 10 NOT_VERIFIED modcase/modmail commands with full handler inspection (no code change).
 
 ## Tests
 - Batch 9: `py_compile bot/cogs/logging/cog.py` OK; `pytest tests/test_logclear_confirmation.py -q` => 1 passed.
 - Batch 10: `py_compile bot/cogs/moderation/appeals.py` OK; `pytest tests/test_appeal_runtime_permissions.py -q` => 2 passed.
+- Batch 11: no code changes; tests NOT RUN.
 - Full regression suite: NOT RUN.
 
 ## Batches
@@ -33,6 +35,7 @@
 - Batch 8: 25 ? Logging handlers + mentionalert unblock + minigames handlers inspected. logtest marked NOT_VERIFIED (not inspected).
 - Batch 9: 25 ? Minigames/appeals/moderation handler-level audit. logtest/logclear/connectfour re-verified; logclear fixed with confirmation.
 - Batch 10: 25 ? Audited 15 mod commands with handler evidence; marked 10 modcase/modmail as NOT_VERIFIED (not fully inspected). Also fixed appeal status/view runtime checks.
+- Batch 11: 10 ? Resolved 10 NOT_VERIFIED modcase/modmail commands with full handler inspection. Next 25 after modmail close NOT audited (budget limit).
 
 ## Per-command records (individual)
 
@@ -329,17 +332,17 @@
 - `/mod bulk bulkwarn` | type=Command | source=bot\cogs\moderation\cog.py:1275 | status=PASS | evidence=bot/cogs/moderation/cog.py:1270-1280 | finding=Administrator-only; bulk action helper. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
 - `/mod nick` | type=Command | source=bot\cogs\moderation\cog.py:1326 | status=PASS | evidence=bot/cogs/moderation/cog.py:1285-1320 | finding=Manage_nicknames runtime check; guild/member scope. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
 - `/modcase` | type=Group | source=None:None | status=NOT_STARTED
-- `/modcase view` | type=Command | source=bot\cogs\moderation\platform.py:45 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:48-66 (partial) | finding=Handler exists but full implementation/permissions not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
-- `/modcase note` | type=Command | source=bot\cogs\moderation\platform.py:64 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:67-92 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
-- `/modcase evidence` | type=Command | source=bot\cogs\moderation\platform.py:90 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:93-132 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
-- `/modcase resolve` | type=Command | source=bot\cogs\moderation\platform.py:120 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:133-178 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
-- `/modcase list` | type=Command | source=bot\cogs\moderation\platform.py:168 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:179-207 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
-- `/modcase workload` | type=Command | source=bot\cogs\moderation\platform.py:205 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:208-249 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/modcase view` | type=Command | source=bot\cogs\moderation\platform.py:45 | status=PASS | evidence=bot/cogs/moderation/platform.py:45-63 | finding=default_permissions(manage_messages)+runtime _is_mod_staff; guild-scoped; repo case lookup by guild+case_id; ephemeral defer. | severity=info | note=Batch 11 full handler inspection. No runtime Discord execution.
+- `/modcase note` | type=Command | source=bot\cogs\moderation\platform.py:64 | status=PASS | evidence=bot/cogs/moderation/platform.py:64-89 | finding=default_permissions+runtime staff check; guild-scoped update; note length capped 1000; emits audit event. | severity=info | note=Batch 11 full handler inspection. No runtime Discord execution.
+- `/modcase evidence` | type=Command | source=bot\cogs\moderation\platform.py:90 | status=PASS | evidence=bot/cogs/moderation/platform.py:90-119 | finding=default_permissions+runtime staff check; validates evidence URL; guild-scoped update; emits audit event. | severity=info | note=Batch 11 full handler inspection. No runtime Discord execution.
+- `/modcase resolve` | type=Command | source=bot\cogs\moderation\platform.py:120 | status=PASS | evidence=bot/cogs/moderation/platform.py:120-167 | finding=default_permissions+runtime staff check; status constrained by choices; guild-scoped update; emits audit event. | severity=info | note=Batch 11 full handler inspection. No runtime Discord execution.
+- `/modcase list` | type=Command | source=bot\cogs\moderation\platform.py:168 | status=PASS | evidence=bot/cogs/moderation/platform.py:168-204 | finding=default_permissions+runtime staff check; guild-scoped list; status filter constrained. | severity=info | note=Batch 11 full handler inspection. No runtime Discord execution.
+- `/modcase workload` | type=Command | source=bot\cogs\moderation\platform.py:205 | status=PASS | evidence=bot/cogs/moderation/platform.py:205-239 | finding=default_permissions+runtime staff check; guild-scoped stats; optional moderator filter. | severity=info | note=Batch 11 full handler inspection. No runtime Discord execution.
 - `/modmail` | type=Group | source=None:None | status=NOT_STARTED
-- `/modmail open` | type=Command | source=bot\cogs\moderation\platform.py:248 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:250-284 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
-- `/modmail reply` | type=Command | source=bot\cogs\moderation\platform.py:283 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:285-332 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
-- `/modmail claim` | type=Command | source=bot\cogs\moderation\platform.py:330 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:333-350 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
-- `/modmail close` | type=Command | source=bot\cogs\moderation\platform.py:349 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:351-389 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/modmail open` | type=Command | source=bot\cogs\moderation\platform.py:248 | status=PASS | evidence=bot/cogs/moderation/platform.py:248-282 | finding=Guild-only; per-user open-thread lookup (guild+user); creates/appends own thread only; no staff data exposed. | severity=info | note=Batch 11 full handler inspection. No runtime Discord execution.
+- `/modmail reply` | type=Command | source=bot\cogs\moderation\platform.py:283 | status=PASS | evidence=bot/cogs/moderation/platform.py:283-329 | finding=Guild-scoped thread lookup; only staff or thread owner can reply; closed-thread blocked; staff DM notify best-effort. | severity=info | note=Batch 11 full handler inspection. No runtime Discord execution.
+- `/modmail claim` | type=Command | source=bot\cogs\moderation\platform.py:330 | status=PASS | evidence=bot/cogs/moderation/platform.py:330-348 | finding=default_permissions(manage_messages)+runtime staff check; guild-scoped claim. | severity=info | note=Batch 11 full handler inspection. No runtime Discord execution.
+- `/modmail close` | type=Command | source=bot\cogs\moderation\platform.py:349 | status=PASS | evidence=bot/cogs/moderation/platform.py:349-379 | finding=Guild-scoped; only staff or thread owner can close; emits event. | severity=info | note=Batch 11 full handler inspection. No runtime Discord execution.
 - `/modmail list` | type=Command | source=bot\cogs\moderation\platform.py:380 | status=NOT_STARTED
 - `/modmail view` | type=Command | source=bot\cogs\moderation\platform.py:417 | status=NOT_STARTED
 - `/music` | type=Group | source=None:None | status=NOT_STARTED
