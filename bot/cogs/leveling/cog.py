@@ -22,6 +22,42 @@ logger = get_logger("death_bot.cogs.leveling")
 BRAND_COLOR = 0x2B2D31
 
 
+class LevelResetConfirmView(discord.ui.View):
+    """Confirmation for destructive leveling reset actions."""
+
+    def __init__(self, actor_id: int, scope_label: str, timeout: float = 60.0) -> None:
+        super().__init__(timeout=timeout)
+        self.actor_id = actor_id
+        self.scope_label = scope_label
+        self.confirmed: bool = False
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.actor_id:
+            await interaction.response.send_message("This confirmation is not for you.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Confirm Reset", style=discord.ButtonStyle.danger, emoji="⚠️")
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        self.confirmed = True
+        for child in self.children:
+            child.disabled = True
+        self.stop()
+        await interaction.response.edit_message(content="Processing reset...", view=self)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary, emoji="✖️")
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        self.confirmed = False
+        for child in self.children:
+            child.disabled = True
+        self.stop()
+        await interaction.response.edit_message(content=f"Cancelled {self.scope_label} reset.", embed=None, view=self)
+
+    async def on_timeout(self) -> None:
+        for child in self.children:
+            child.disabled = True
+
+
 class LevelingCog(commands.GroupCog, group_name="level"):
     """Server leveling, message XP progression, rank cards, and role reward distribution."""
 
@@ -504,6 +540,16 @@ class LevelingCog(commands.GroupCog, group_name="level"):
             await ctx.send_error("Permission Denied", "Administrator required.")
             return
 
+        view = LevelResetConfirmView(ctx.author.id, f"XP reset for {member.display_name}")
+        embed = EmbedBuilder.warning(
+            title="Confirm Member XP Reset",
+            description=f"This will reset all leveling progress and XP for {member.mention}. This action cannot be undone.",
+        )
+        await ctx.reply(embed=embed, view=view)
+        await view.wait()
+        if not view.confirmed:
+            return
+
         await self.bot.level_repo.reset_member(ctx.guild.id, member.id)
         await ctx.send_success("Member Reset", f"Reset all leveling progress and XP for {member.mention}.")
 
@@ -512,6 +558,16 @@ class LevelingCog(commands.GroupCog, group_name="level"):
             return
         if not await self._is_level_manager(ctx):
             await ctx.send_error("Permission Denied", "Administrator required.")
+            return
+
+        view = LevelResetConfirmView(ctx.author.id, "entire server leveling")
+        embed = EmbedBuilder.warning(
+            title="Confirm Server Leveling Reset",
+            description="This will wipe all XP/level records for **all members in this server**. This action cannot be undone.",
+        )
+        await ctx.reply(embed=embed, view=view)
+        await view.wait()
+        if not view.confirmed:
             return
 
         count = await self.bot.level_repo.reset_guild(ctx.guild.id)
