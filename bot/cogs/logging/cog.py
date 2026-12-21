@@ -307,6 +307,42 @@ class LogDeletePickerView(discord.ui.View):
         self.stop()
 
 
+class LogClearConfirmView(discord.ui.View):
+    """Confirmation for destructive audit log history purge."""
+
+    def __init__(self, actor_id: int, scope_label: str, timeout: float = 60.0) -> None:
+        super().__init__(timeout=timeout)
+        self.actor_id = actor_id
+        self.scope_label = scope_label
+        self.confirmed: bool = False
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.actor_id:
+            await interaction.response.send_message("This confirmation is not for you.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Confirm Purge", style=discord.ButtonStyle.danger, emoji="⚠️")
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        self.confirmed = True
+        for child in self.children:
+            child.disabled = True
+        self.stop()
+        await interaction.response.edit_message(content="Processing purge...", view=self)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary, emoji="✖️")
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        self.confirmed = False
+        for child in self.children:
+            child.disabled = True
+        self.stop()
+        await interaction.response.edit_message(content=f"Cancelled {self.scope_label}.", embed=None, view=self)
+
+    async def on_timeout(self) -> None:
+        for child in self.children:
+            child.disabled = True
+
+
 class Logging(commands.GroupCog, group_name="logs", group_description="Audit log channels, event filters, and history"):
     """Server event logging, channel routing, event filters, and incident query commands."""
 
@@ -1049,6 +1085,20 @@ class Logging(commands.GroupCog, group_name="logs", group_description="Audit log
 
     async def _execute_logclear(self, ctx: UnifiedContext, event_type: Optional[str] = None) -> None:
         if not ctx.guild:
+            return
+        scope = f"audit history purge ({event_type})" if event_type else "audit history purge (all events)"
+        view = LogClearConfirmView(ctx.author.id, scope)
+        embed = EmbedBuilder.warning(
+            title="Confirm Audit Log Purge",
+            description=(
+                f"This will permanently delete stored audit log records for this server"
+                f"{f' (event: `{event_type}`)' if event_type else ''}.\n"
+                "This action cannot be undone."
+            ),
+        )
+        await ctx.reply(embed=embed, view=view)
+        await view.wait()
+        if not view.confirmed:
             return
         if self.bot.logging_repo:
             count = await self.bot.logging_repo.clear_logs(ctx.guild.id, event_type)

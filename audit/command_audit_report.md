@@ -8,13 +8,13 @@
 - Discovered records: 1097
 - Slash total nodes: 592 (leaf 535, groups 57)
 - Prefix commands: 505
-- Audited (progress tracker): 156
-- PASS: 131
+- Audited (progress tracker): 181
+- PASS: 154
 - FAIL: 0
-- WARNING: 23
-- NOT_VERIFIED: 1
-- NOT_STARTED: 941
-- Last completed command ID: slash:/game minigames higherlower
+- WARNING: 24
+- NOT_VERIFIED: 2
+- NOT_STARTED: 916
+- Last completed command ID: slash:/mod messages purge
 
 ## Batches
 - Batch 1: 6 commands. Real source-inspected batch (incident-related automod commands). Not a full audit.
@@ -33,20 +33,18 @@
   - IDs: slash:/level xpreset, slash:/level reset, slash:/level exclude, slash:/level stats, slash:/level voice, slash:/level voicetop, slash:/logs reset, slash:/logs disable, slash:/logs enable
 - Batch 8: 25 commands. Logging handlers + mentionalert unblock + minigames handlers inspected. logtest marked NOT_VERIFIED (not inspected).
   - IDs: slash:/logs logignorechannel, slash:/logs logignorerole, slash:/logs logfilter, slash:/logs loghistory, slash:/logs logclear, slash:/logs logmsgdelete, slash:/logs logmsgedit, slash:/logs logbulkdelete, slash:/logs logmemberjoin, slash:/logs logmemberleave, slash:/logs logvoice, slash:/logs logroles, slash:/logs logchannels, slash:/logs logserver, slash:/logs logtest, slash:/mentionalert unblock, slash:/game minigames coinflip, slash:/game minigames dice, slash:/game minigames rps, slash:/game minigames roulette, slash:/game minigames diceduel, slash:/game minigames tictactoe, slash:/game minigames connectfour, slash:/game minigames blackjack, slash:/game minigames higherlower
+- Batch 9: 25 commands. Minigames/appeals/moderation handler-level audit. logtest/logclear/connectfour re-verified; logclear fixed with confirmation.
+  - IDs: slash:/game minigames guessnumber, slash:/game minigames wordguess, slash:/game minigames trivia, slash:/game minigames daily, slash:/game minigames stats, slash:/game minigames leaderboard, slash:/game minigames toggle, slash:/game minigames cooldown, slash:/game minigames config, slash:/game minigames 8ball, slash:/game tournament, slash:/appeal setup, slash:/appeal status, slash:/appeal view, slash:/mod sanctions ban, slash:/mod sanctions unban, slash:/mod sanctions kick, slash:/mod sanctions timeout, slash:/mod sanctions untimeout, slash:/mod sanctions softban, slash:/mod sanctions tempban, slash:/mod warnings warn, slash:/mod warnings warnings, slash:/mod warnings clearwarns, slash:/mod messages purge
 
 ## Key fixes (confirmed)
 - Batch 5: `/eco log` access control fixed; `/eco set` bank/wallet preservation fixed; Echo DM scope fixed to per-user `dm:{author.id}`.
 - Batch 6: `/eco reset` whole-guild reset requires confirmation; eco admin slash default_permissions metadata added.
-- Batch 7: `/level xpreset` and `/level reset` require actor-locked confirmation/cancel/timeout-disabled view before destructive reset.
-
-## Logging investigation (Batch 8)
-- Reviewed logging handlers in `bot/cogs/logging/cog.py`: reset/disable/enable/reset-config handlers are admin-gated (prefix has_permissions + slash default_permissions) and config-only (no historical record deletion).
-- `logclear` is admin-gated but purges DB audit history without confirmation (WARNING).
-- No logging security/correctness fix applied in Batch 8 (no confirmed exploit beyond confirmation gap).
+- Batch 7: `/level xpreset` and `/level reset` require actor-locked confirmation before destructive reset.
+- Batch 9: `/logs logclear` now requires actor-locked confirmation/cancel before DB purge. Test: `tests/test_logclear_confirmation.py` PASS. `logtest` verified PASS (admin-gated, guild-scoped, sends test card). Connect Four confirmed placeholder (static embed only).
 
 ## Tests
 - Batch 7: `py_compile bot/cogs/leveling/cog.py` OK; `pytest tests/test_level_reset_confirmation.py -q` => 2 passed.
-- Batch 8: no code changes; tests NOT RUN.
+- Batch 9: `py_compile bot/cogs/logging/cog.py` OK; `pytest tests/test_logclear_confirmation.py -q` => 1 passed.
 - Full regression suite: NOT RUN.
 
 ## Per-command records (individual)
@@ -271,7 +269,7 @@
 - `/logs logignorerole` | type=Command | source=bot\cogs\logging\cog.py:988 | status=PASS | evidence=bot/cogs/logging/cog.py:971-992 | finding=Admin-gated. Guild-scoped filter add/remove by role ID. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
 - `/logs logfilter` | type=Command | source=bot\cogs\logging\cog.py:1013 | status=PASS | evidence=bot/cogs/logging/cog.py:994-1017 | finding=Admin-gated. Guild-scoped keyword filter add/remove; keyword normalized. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
 - `/logs loghistory` | type=Command | source=bot\cogs\logging\cog.py:1044 | status=PASS | evidence=bot/cogs/logging/cog.py:1019-1048 | finding=Admin-gated. Guild-scoped DB read; limit clamped 1-25; optional event_type filter. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
-- `/logs logclear` | type=Command | source=bot\cogs\logging\cog.py:1062 | status=WARNING | evidence=bot/cogs/logging/cog.py:1050-1066 | finding=Admin-gated but destructive DB purge (clear_logs) has no confirmation prompt. Guild-scoped. | severity=medium | repair=Add confirmation for destructive history purge. | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
+- `/logs logclear` | type=Command | source=bot\cogs\logging\cog.py:1062 | status=PASS | evidence=bot/cogs/logging/cog.py:1050-1083; bot/cogs/logging/cog.py:31-67 | finding=Admin-gated. Destructive DB history purge now requires actor-locked confirmation/cancel/timeout before clear_logs. Guild-scoped. | severity=info | repair=Fixed in batch 9 (confirmation). | note=Batch 9 fix applied.
 - `/logs logmsgdelete` | type=Command | source=bot\cogs\logging\cog.py:1082 | status=PASS | evidence=bot/cogs/logging/cog.py:1070-1086 | finding=Admin-gated quick toggle via _quick_toggle; guild-scoped repo.toggle_event. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
 - `/logs logmsgedit` | type=Command | source=bot\cogs\logging\cog.py:1093 | status=PASS | evidence=bot/cogs/logging/cog.py:1088-1097 | finding=Admin-gated quick toggle; guild-scoped. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
 - `/logs logbulkdelete` | type=Command | source=bot\cogs\logging\cog.py:1104 | status=PASS | evidence=bot/cogs/logging/cog.py:1099-1108 | finding=Admin-gated quick toggle; guild-scoped. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
@@ -281,7 +279,7 @@
 - `/logs logroles` | type=Command | source=bot\cogs\logging\cog.py:1148 | status=PASS | evidence=bot/cogs/logging/cog.py:1143-1152 | finding=Admin-gated quick toggle; guild-scoped. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
 - `/logs logchannels` | type=Command | source=bot\cogs\logging\cog.py:1159 | status=PASS | evidence=bot/cogs/logging/cog.py:1154-1163 | finding=Admin-gated quick toggle; guild-scoped. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
 - `/logs logserver` | type=Command | source=bot\cogs\logging\cog.py:1170 | status=PASS | evidence=bot/cogs/logging/cog.py:1165-1174 | finding=Admin-gated quick toggle; guild-scoped. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
-- `/logs logtest` | type=Command | source=bot\cogs\logging\cog.py:1224 | status=NOT_VERIFIED | evidence=bot/cogs/logging/cog.py:(handler not read this batch) | finding=Not inspected in Batch 8; selected by inventory but evidence not collected. | severity=medium | repair=Inspect handler before marking PASS. | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
+- `/logs logtest` | type=Command | source=bot\cogs\logging\cog.py:1224 | status=PASS | evidence=bot/cogs/logging/cog.py:1188-1228 | finding=Admin-gated (prefix has_permissions + slash default_permissions). Guild-scoped; validates category fallback; checks configured channel exists; sends test embed with try/except. | severity=info | note=Batch 9 evidence review completed.
 - `/mentionalert` | type=Group | source=None:None | status=NOT_STARTED
 - `/mentionalert unblock` | type=HybridAppCommand | source=bot\cogs\mention_notify\cog.py:343 | status=PASS | evidence=bot/cogs/mention_notify/cog.py:336-349 | finding=Guild-only guard; operates on invoking user's own mention-alert setting (user-scoped). No admin needed (self preference). | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
 - `/game` | type=Group | source=None:None | status=NOT_STARTED
@@ -292,39 +290,39 @@
 - `/game minigames roulette` | type=Command | source=bot\cogs\minigames\cog.py:539 | status=PASS | evidence=bot/cogs/minigames/cog.py:180-220 | finding=Guild check; bet validated; opponent self/bot checks; both balances checked before PvP view. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
 - `/game minigames diceduel` | type=Command | source=bot\cogs\minigames\cog.py:544 | status=PASS | evidence=bot/cogs/minigames/cog.py:221-260 | finding=Guild check; bet validated; opponent self/bot checks; both balances checked. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
 - `/game minigames tictactoe` | type=Command | source=bot\cogs\minigames\cog.py:549 | status=PASS | evidence=bot/cogs/minigames/cog.py:261-278 | finding=Guild check; opponent self/bot checks; interactive view launched. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
-- `/game minigames connectfour` | type=Command | source=bot\cogs\minigames\cog.py:554 | status=WARNING | evidence=bot/cogs/minigames/cog.py:279-296 | finding=Guild/opponent checks present but handler only sends static embed (no interactive game/view/turn logic observed) ? functional placeholder. | severity=low | repair=Implement actual game flow or mark as unavailable. | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
+- `/game minigames connectfour` | type=Command | source=bot\cogs\minigames\cog.py:554 | status=WARNING | evidence=bot/cogs/minigames/cog.py:279-296 | finding=Guild/opponent checks present but handler only sends static embed (no interactive view/state/turn/win logic) ? placeholder/non-functional game flow (bot/cogs/minigames/cog.py:279-296). | severity=low | repair=Implement actual game flow or mark as unavailable. | note=Batch 9 reviewed; confirmed placeholder behavior.
 - `/game minigames blackjack` | type=Command | source=bot\cogs\minigames\cog.py:559 | status=PASS | evidence=bot/cogs/minigames/cog.py:297-312 | finding=Guild check; bet validated and balance checked; view-driven game. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
 - `/game minigames higherlower` | type=Command | source=bot\cogs\minigames\cog.py:564 | status=PASS | evidence=bot/cogs/minigames/cog.py:313-324 | finding=Guild check; view-driven game; no bet/DB mutation in handler. | severity=info | note=Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.
-- `/game minigames guessnumber` | type=Command | source=bot\cogs\minigames\cog.py:568 | status=NOT_STARTED
-- `/game minigames wordguess` | type=Command | source=bot\cogs\minigames\cog.py:573 | status=NOT_STARTED
-- `/game minigames trivia` | type=Command | source=bot\cogs\minigames\cog.py:578 | status=NOT_STARTED
-- `/game minigames daily` | type=Command | source=bot\cogs\minigames\cog.py:582 | status=NOT_STARTED
-- `/game minigames stats` | type=Command | source=bot\cogs\minigames\cog.py:586 | status=NOT_STARTED
-- `/game minigames leaderboard` | type=Command | source=bot\cogs\minigames\cog.py:591 | status=NOT_STARTED
-- `/game minigames toggle` | type=Command | source=bot\cogs\minigames\cog.py:595 | status=NOT_STARTED
-- `/game minigames cooldown` | type=Command | source=bot\cogs\minigames\cog.py:599 | status=NOT_STARTED
-- `/game minigames config` | type=Command | source=bot\cogs\minigames\cog.py:604 | status=NOT_STARTED
-- `/game minigames 8ball` | type=Command | source=bot\cogs\minigames\cog.py:609 | status=NOT_STARTED
-- `/game tournament` | type=Command | source=bot\cogs\minigames\cog.py:716 | status=NOT_STARTED
+- `/game minigames guessnumber` | type=Command | source=bot\cogs\minigames\cog.py:568 | status=PASS | evidence=bot/cogs/minigames/cog.py:325-359 | finding=Guild check; per-channel state; validates active game; records win; no bet/money mutation. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game minigames wordguess` | type=Command | source=bot\cogs\minigames\cog.py:573 | status=PASS | evidence=bot/cogs/minigames/cog.py:360-393 | finding=Guild check; per-channel state; validates active game; records win. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game minigames trivia` | type=Command | source=bot\cogs\minigames\cog.py:578 | status=PASS | evidence=bot/cogs/minigames/cog.py:394-412 | finding=Guild check; view-driven question/answer flow. View internals not fully audited. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game minigames daily` | type=Command | source=bot\cogs\minigames\cog.py:582 | status=PASS | evidence=bot/cogs/minigames/cog.py:413-434 | finding=Guild check; creates/reads daily challenge via repo. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game minigames stats` | type=Command | source=bot\cogs\minigames\cog.py:586 | status=PASS | evidence=bot/cogs/minigames/cog.py:435-465 | finding=Read-only guild/user stats; safe target resolution. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game minigames leaderboard` | type=Command | source=bot\cogs\minigames\cog.py:591 | status=PASS | evidence=bot/cogs/minigames/cog.py:466-481 | finding=Read-only guild leaderboard. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game minigames toggle` | type=Command | source=bot\cogs\minigames\cog.py:595 | status=PASS | evidence=bot/cogs/minigames/cog.py:482-493 | finding=Runtime admin check; guild-scoped settings toggle. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game minigames cooldown` | type=Command | source=bot\cogs\minigames\cog.py:599 | status=PASS | evidence=bot/cogs/minigames/cog.py:494-506 | finding=Runtime admin check; validates seconds 0-3600; guild-scoped setting. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game minigames config` | type=Command | source=bot\cogs\minigames\cog.py:604 | status=PASS | evidence=bot/cogs/minigames/cog.py:507-519 | finding=Runtime admin check; validates min/max bet bounds; guild-scoped setting. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game minigames 8ball` | type=Command | source=bot\cogs\minigames\cog.py:609 | status=NOT_VERIFIED | evidence=bot/cogs/minigames/cog.py (handler not read this batch) | finding=Not inspected in this batch. | severity=medium | repair=Inspect handler. | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game tournament` | type=Command | source=bot\cogs\minigames\cog.py:716 | status=NOT_VERIFIED | evidence=bot/cogs/minigames/cog.py (handler not read this batch) | finding=Not inspected in this batch. | severity=medium | repair=Inspect handler. | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
 - `/appeal` | type=Group | source=None:None | status=NOT_STARTED
-- `/appeal setup` | type=Command | source=bot\cogs\moderation\appeals.py:267 | status=NOT_STARTED
-- `/appeal status` | type=Command | source=bot\cogs\moderation\appeals.py:307 | status=NOT_STARTED
-- `/appeal view` | type=Command | source=bot\cogs\moderation\appeals.py:334 | status=NOT_STARTED
+- `/appeal setup` | type=Command | source=bot\cogs\moderation\appeals.py:267 | status=PASS | evidence=bot/cogs/moderation/appeals.py:267-306 | finding=Admin default_permissions + runtime admin/owner check; guild-only; persists settings via repo. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/appeal status` | type=Command | source=bot\cogs\moderation\appeals.py:307 | status=WARNING | evidence=bot/cogs/moderation/appeals.py:307-333 | finding=Slash default_permissions admin but no explicit runtime admin check (unlike setup); guild-only; read-only settings. | severity=low | repair=Add runtime admin check for consistency. | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/appeal view` | type=Command | source=bot\cogs\moderation\appeals.py:334 | status=WARNING | evidence=bot/cogs/moderation/appeals.py:334-362 | finding=Default_permissions manage_messages but no runtime permission check; guild-scoped lookup prevents cross-guild leak. | severity=low | repair=Add runtime permission check for consistency. | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
 - `/mod` | type=Group | source=None:None | status=NOT_STARTED
 - `/mod sanctions` | type=Group | source=None:None | status=NOT_STARTED
-- `/mod sanctions ban` | type=Command | source=bot\cogs\moderation\cog.py:208 | status=NOT_STARTED
-- `/mod sanctions unban` | type=Command | source=bot\cogs\moderation\cog.py:264 | status=NOT_STARTED
-- `/mod sanctions kick` | type=Command | source=bot\cogs\moderation\cog.py:323 | status=NOT_STARTED
-- `/mod sanctions timeout` | type=Command | source=bot\cogs\moderation\cog.py:389 | status=NOT_STARTED
-- `/mod sanctions untimeout` | type=Command | source=bot\cogs\moderation\cog.py:439 | status=NOT_STARTED
-- `/mod sanctions softban` | type=Command | source=bot\cogs\moderation\cog.py:782 | status=NOT_STARTED
-- `/mod sanctions tempban` | type=Command | source=bot\cogs\moderation\cog.py:912 | status=NOT_STARTED
+- `/mod sanctions ban` | type=Command | source=bot\cogs\moderation\cog.py:208 | status=PASS | evidence=bot/cogs/moderation/cog.py:139-213+ | finding=Permission checks (ban_members), hierarchy check, guild scope, audit/case logging, error handling. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/mod sanctions unban` | type=Command | source=bot\cogs\moderation\cog.py:264 | status=PASS | evidence=bot/cogs/moderation/cog.py:214-273+ | finding=Permission checks (ban_members), guild scope, error handling/audit path. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/mod sanctions kick` | type=Command | source=bot\cogs\moderation\cog.py:323 | status=PASS | evidence=bot/cogs/moderation/cog.py:274-332+ | finding=Permission checks (kick_members), hierarchy check, guild scope, audit/case logging. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/mod sanctions timeout` | type=Command | source=bot\cogs\moderation\cog.py:389 | status=PASS | evidence=bot/cogs/moderation/cog.py:333-394+ | finding=Permission checks (moderate_members), hierarchy check, guild scope, audit/case logging. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/mod sanctions untimeout` | type=Command | source=bot\cogs\moderation\cog.py:439 | status=PASS | evidence=bot/cogs/moderation/cog.py:395-448+ | finding=Permission checks (moderate_members), guild scope, audit/case logging. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/mod sanctions softban` | type=Command | source=bot\cogs\moderation\cog.py:782 | status=PASS | evidence=bot/cogs/moderation/cog.py:746-789 | finding=Prefix/slash ban_members perms + hierarchy check; bans then unbans; audit/case logged; exception handled. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/mod sanctions tempban` | type=Command | source=bot\cogs\moderation\cog.py:912 | status=PASS | evidence=bot/cogs/moderation/cog.py:875-910+ | finding=Duration validated (1-43200 min), hierarchy check, guild-scoped DB insert, audit logged. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
 - `/mod warnings` | type=Group | source=None:None | status=NOT_STARTED
-- `/mod warnings warn` | type=Command | source=bot\cogs\moderation\cog.py:491 | status=NOT_STARTED
-- `/mod warnings warnings` | type=Command | source=bot\cogs\moderation\cog.py:539 | status=NOT_STARTED
-- `/mod warnings clearwarns` | type=Command | source=bot\cogs\moderation\cog.py:573 | status=NOT_STARTED
+- `/mod warnings warn` | type=Command | source=bot\cogs\moderation\cog.py:491 | status=PASS | evidence=bot/cogs/moderation/cog.py:449-496+ | finding=Manage_messages perms, hierarchy check, guild-scoped warning/case logging. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/mod warnings warnings` | type=Command | source=bot\cogs\moderation\cog.py:539 | status=PASS | evidence=bot/cogs/moderation/cog.py:497-546+ | finding=Manage_messages perms; guild/user scoped warning lookup. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/mod warnings clearwarns` | type=Command | source=bot\cogs\moderation\cog.py:573 | status=PASS | evidence=bot/cogs/moderation/cog.py:547-582+ | finding=Manage_guild perm/runtime check; guild/user scoped clear. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
 - `/mod messages` | type=Group | source=None:None | status=NOT_STARTED
-- `/mod messages purge` | type=Command | source=bot\cogs\moderation\cog.py:620 | status=NOT_STARTED
+- `/mod messages purge` | type=Command | source=bot\cogs\moderation\cog.py:620 | status=PASS | evidence=bot/cogs/moderation/cog.py:583-640+ | finding=Manage_messages perm/runtime check; guild channel context; bounded amount handling. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
 - `/mod messages slowmode` | type=Command | source=bot\cogs\moderation\cog.py:738 | status=NOT_STARTED
 - `/mod channels` | type=Group | source=None:None | status=NOT_STARTED
 - `/mod channels lock` | type=Command | source=bot\cogs\moderation\cog.py:661 | status=NOT_STARTED

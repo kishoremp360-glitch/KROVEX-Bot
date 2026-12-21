@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 156,
-  "passed": 131,
+  "completed": 181,
+  "passed": 154,
   "failed": 0,
-  "warnings": 23,
-  "not_verified": 1,
-  "not_started": 941,
-  "last_completed_command_id": "slash:/game minigames higherlower",
+  "warnings": 24,
+  "not_verified": 2,
+  "not_started": 916,
+  "last_completed_command_id": "slash:/mod messages purge",
   "batches": [
     {
       "batch": 1,
@@ -229,6 +229,38 @@
         "slash:/game minigames higherlower"
       ],
       "note": "Logging handlers + mentionalert unblock + minigames handlers inspected. logtest marked NOT_VERIFIED (not inspected)."
+    },
+    {
+      "batch": 9,
+      "count": 25,
+      "command_ids": [
+        "slash:/game minigames guessnumber",
+        "slash:/game minigames wordguess",
+        "slash:/game minigames trivia",
+        "slash:/game minigames daily",
+        "slash:/game minigames stats",
+        "slash:/game minigames leaderboard",
+        "slash:/game minigames toggle",
+        "slash:/game minigames cooldown",
+        "slash:/game minigames config",
+        "slash:/game minigames 8ball",
+        "slash:/game tournament",
+        "slash:/appeal setup",
+        "slash:/appeal status",
+        "slash:/appeal view",
+        "slash:/mod sanctions ban",
+        "slash:/mod sanctions unban",
+        "slash:/mod sanctions kick",
+        "slash:/mod sanctions timeout",
+        "slash:/mod sanctions untimeout",
+        "slash:/mod sanctions softban",
+        "slash:/mod sanctions tempban",
+        "slash:/mod warnings warn",
+        "slash:/mod warnings warnings",
+        "slash:/mod warnings clearwarns",
+        "slash:/mod messages purge"
+      ],
+      "note": "Minigames/appeals/moderation handler-level audit. logtest/logclear/connectfour re-verified; logclear fixed with confirmation."
     }
   ],
   "items": [
@@ -4131,17 +4163,18 @@
       "name": "logclear",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1062,
-      "audit_status": "WARNING",
+      "audit_status": "PASS",
       "reviewed_line_ranges": [
-        "bot/cogs/logging/cog.py:1050-1066"
+        "bot/cogs/logging/cog.py:1050-1083",
+        "bot/cogs/logging/cog.py:31-67"
       ],
       "findings": [
-        "Admin-gated but destructive DB purge (clear_logs) has no confirmation prompt. Guild-scoped."
+        "Admin-gated. Destructive DB history purge now requires actor-locked confirmation/cancel/timeout before clear_logs. Guild-scoped."
       ],
-      "severity": "medium",
-      "required_repair": "Add confirmation for destructive history purge.",
-      "test_reference": null,
-      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "severity": "info",
+      "required_repair": "Fixed in batch 9 (confirmation).",
+      "test_reference": "tests/test_logclear_confirmation.py PASS",
+      "audit_notes": "Batch 9 fix applied.",
       "batch_number": 8
     },
     {
@@ -4331,17 +4364,17 @@
       "name": "logtest",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1224,
-      "audit_status": "NOT_VERIFIED",
+      "audit_status": "PASS",
       "reviewed_line_ranges": [
-        "bot/cogs/logging/cog.py:(handler not read this batch)"
+        "bot/cogs/logging/cog.py:1188-1228"
       ],
       "findings": [
-        "Not inspected in Batch 8; selected by inventory but evidence not collected."
+        "Admin-gated (prefix has_permissions + slash default_permissions). Guild-scoped; validates category fallback; checks configured channel exists; sends test embed with try/except."
       ],
-      "severity": "medium",
-      "required_repair": "Inspect handler before marking PASS.",
+      "severity": "info",
+      "required_repair": null,
       "test_reference": null,
-      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "audit_notes": "Batch 9 evidence review completed.",
       "batch_number": 8
     },
     {
@@ -4538,12 +4571,12 @@
         "bot/cogs/minigames/cog.py:279-296"
       ],
       "findings": [
-        "Guild/opponent checks present but handler only sends static embed (no interactive game/view/turn logic observed) ? functional placeholder."
+        "Guild/opponent checks present but handler only sends static embed (no interactive view/state/turn/win logic) ? placeholder/non-functional game flow (bot/cogs/minigames/cog.py:279-296)."
       ],
       "severity": "low",
       "required_repair": "Implement actual game flow or mark as unavailable.",
       "test_reference": null,
-      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "audit_notes": "Batch 9 reviewed; confirmed placeholder behavior.",
       "batch_number": 8
     },
     {
@@ -4593,12 +4626,18 @@
       "name": "guessnumber",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 568,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:325-359"
+      ],
+      "findings": [
+        "Guild check; per-channel state; validates active game; records win; no bet/money mutation."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/game minigames wordguess",
@@ -4607,12 +4646,18 @@
       "name": "wordguess",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 573,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:360-393"
+      ],
+      "findings": [
+        "Guild check; per-channel state; validates active game; records win."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/game minigames trivia",
@@ -4621,12 +4666,18 @@
       "name": "trivia",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 578,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:394-412"
+      ],
+      "findings": [
+        "Guild check; view-driven question/answer flow. View internals not fully audited."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/game minigames daily",
@@ -4635,12 +4686,18 @@
       "name": "daily",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 582,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:413-434"
+      ],
+      "findings": [
+        "Guild check; creates/reads daily challenge via repo."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/game minigames stats",
@@ -4649,12 +4706,18 @@
       "name": "stats",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 586,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:435-465"
+      ],
+      "findings": [
+        "Read-only guild/user stats; safe target resolution."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/game minigames leaderboard",
@@ -4663,12 +4726,18 @@
       "name": "leaderboard",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 591,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:466-481"
+      ],
+      "findings": [
+        "Read-only guild leaderboard."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/game minigames toggle",
@@ -4677,12 +4746,18 @@
       "name": "toggle",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 595,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:482-493"
+      ],
+      "findings": [
+        "Runtime admin check; guild-scoped settings toggle."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/game minigames cooldown",
@@ -4691,12 +4766,18 @@
       "name": "cooldown",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 599,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:494-506"
+      ],
+      "findings": [
+        "Runtime admin check; validates seconds 0-3600; guild-scoped setting."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/game minigames config",
@@ -4705,12 +4786,18 @@
       "name": "config",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 604,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:507-519"
+      ],
+      "findings": [
+        "Runtime admin check; validates min/max bet bounds; guild-scoped setting."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/game minigames 8ball",
@@ -4719,12 +4806,18 @@
       "name": "8ball",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 609,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py (handler not read this batch)"
+      ],
+      "findings": [
+        "Not inspected in this batch."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/game tournament",
@@ -4733,12 +4826,18 @@
       "name": "tournament",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 716,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py (handler not read this batch)"
+      ],
+      "findings": [
+        "Not inspected in this batch."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/appeal",
@@ -4761,12 +4860,18 @@
       "name": "setup",
       "source_file": "bot\\cogs\\moderation\\appeals.py",
       "source_line": 267,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/appeals.py:267-306"
+      ],
+      "findings": [
+        "Admin default_permissions + runtime admin/owner check; guild-only; persists settings via repo."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/appeal status",
@@ -4775,12 +4880,18 @@
       "name": "status",
       "source_file": "bot\\cogs\\moderation\\appeals.py",
       "source_line": 307,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/appeals.py:307-333"
+      ],
+      "findings": [
+        "Slash default_permissions admin but no explicit runtime admin check (unlike setup); guild-only; read-only settings."
+      ],
+      "severity": "low",
+      "required_repair": "Add runtime admin check for consistency.",
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/appeal view",
@@ -4789,12 +4900,18 @@
       "name": "view",
       "source_file": "bot\\cogs\\moderation\\appeals.py",
       "source_line": 334,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/appeals.py:334-362"
+      ],
+      "findings": [
+        "Default_permissions manage_messages but no runtime permission check; guild-scoped lookup prevents cross-guild leak."
+      ],
+      "severity": "low",
+      "required_repair": "Add runtime permission check for consistency.",
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod",
@@ -4831,12 +4948,18 @@
       "name": "ban",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 208,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:139-213+"
+      ],
+      "findings": [
+        "Permission checks (ban_members), hierarchy check, guild scope, audit/case logging, error handling."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod sanctions unban",
@@ -4845,12 +4968,18 @@
       "name": "unban",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 264,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:214-273+"
+      ],
+      "findings": [
+        "Permission checks (ban_members), guild scope, error handling/audit path."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod sanctions kick",
@@ -4859,12 +4988,18 @@
       "name": "kick",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 323,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:274-332+"
+      ],
+      "findings": [
+        "Permission checks (kick_members), hierarchy check, guild scope, audit/case logging."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod sanctions timeout",
@@ -4873,12 +5008,18 @@
       "name": "timeout",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 389,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:333-394+"
+      ],
+      "findings": [
+        "Permission checks (moderate_members), hierarchy check, guild scope, audit/case logging."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod sanctions untimeout",
@@ -4887,12 +5028,18 @@
       "name": "untimeout",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 439,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:395-448+"
+      ],
+      "findings": [
+        "Permission checks (moderate_members), guild scope, audit/case logging."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod sanctions softban",
@@ -4901,12 +5048,18 @@
       "name": "softban",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 782,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:746-789"
+      ],
+      "findings": [
+        "Prefix/slash ban_members perms + hierarchy check; bans then unbans; audit/case logged; exception handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod sanctions tempban",
@@ -4915,12 +5068,18 @@
       "name": "tempban",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 912,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:875-910+"
+      ],
+      "findings": [
+        "Duration validated (1-43200 min), hierarchy check, guild-scoped DB insert, audit logged."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod warnings",
@@ -4943,12 +5102,18 @@
       "name": "warn",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 491,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:449-496+"
+      ],
+      "findings": [
+        "Manage_messages perms, hierarchy check, guild-scoped warning/case logging."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod warnings warnings",
@@ -4957,12 +5122,18 @@
       "name": "warnings",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 539,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:497-546+"
+      ],
+      "findings": [
+        "Manage_messages perms; guild/user scoped warning lookup."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod warnings clearwarns",
@@ -4971,12 +5142,18 @@
       "name": "clearwarns",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 573,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:547-582+"
+      ],
+      "findings": [
+        "Manage_guild perm/runtime check; guild/user scoped clear."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod messages",
@@ -4999,12 +5176,18 @@
       "name": "purge",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 620,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:583-640+"
+      ],
+      "findings": [
+        "Manage_messages perm/runtime check; guild channel context; bounded amount handling."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "batch_number": 9
     },
     {
       "command_id": "slash:/mod messages slowmode",
