@@ -1,0 +1,1130 @@
+# KROVEX Command Audit Report
+
+## Scope / honesty
+- Real inventory + partial evidence-based audit. No fabricated 855-command line-by-line completion.
+- Every discovered command has an individual record in `audit/command_inventory.json` (audit_status=NOT_VERIFIED unless noted).
+- No live Discord runtime verification performed in this environment.
+
+## Totals (discovered from local runtime load)
+- Extensions loaded: 58
+- Load errors: 0
+- Slash total nodes (groups+leaves): 592
+- Slash leaf commands: 535
+- Slash groups: 57
+- Prefix commands: 505
+- Total discovered records: 1097
+
+## P0 confirmed incident
+- `Application command status not found` (Ref 1C86C780) when stale `/status` invoked.
+- Root cause: stale Discord-registered command not in current local tree; startup sync disabled (`SYNC_COMMANDS_ON_STARTUP=false`).
+- Fix on main: `95ea0ac` accurate sync status reporting; `b9648be` safe dev-guild sync (no wipe); `0b4c1ad` duplicate prefix collision fix.
+- Fix on branch `fix/p0-stale-slash-command-sync`: `3796017` handles CommandNotFound with friendly ephemeral message + safe warning log.
+
+## Not verified
+- Line-by-line body audit not completed for all 1097 discovered commands (honest limit).
+- No live Discord dev-guild/global sync execution/verification.
+- Full pytest suite not run in this turn.
+
+## Per-command records
+See `audit/command_inventory.json` for every discovered command (individual record).
+
+### Slash command records (individual)
+- `/admin` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/admin prefix` | type=Command | source=bot\cogs\admin\cog.py:75 | status=NOT_VERIFIED
+- `/admin rolename` | type=Command | source=bot\cogs\admin\cog.py:272 | status=NOT_VERIFIED
+- `/admin rolehoist` | type=Command | source=bot\cogs\admin\cog.py:299 | status=NOT_VERIFIED
+- `/admin rolementionable` | type=Command | source=bot\cogs\admin\cog.py:326 | status=NOT_VERIFIED
+- `/admin roleadd` | type=Command | source=bot\cogs\admin\cog.py:354 | status=NOT_VERIFIED
+- `/admin roleremove` | type=Command | source=bot\cogs\admin\cog.py:382 | status=NOT_VERIFIED
+- `/admin setserververification` | type=Command | source=bot\cogs\admin\cog.py:420 | status=NOT_VERIFIED
+- `/admin rulesadd` | type=Command | source=bot\cogs\admin\cog.py:442 | status=NOT_VERIFIED
+- `/admin rulesremove` | type=Command | source=bot\cogs\admin\cog.py:465 | status=NOT_VERIFIED
+- `/admin ruleslist` | type=Command | source=bot\cogs\admin\cog.py:495 | status=NOT_VERIFIED
+- `/admin serverstats` | type=Command | source=bot\cogs\admin\cog.py:532 | status=NOT_VERIFIED
+- `/admin rolehierarchy` | type=Command | source=bot\cogs\admin\cog.py:560 | status=NOT_VERIFIED
+- `/admin permissionaudit` | type=Command | source=bot\cogs\admin\cog.py:602 | status=NOT_VERIFIED
+- `/dev` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/dev modules` | type=Command | source=bot\cogs\admin\developer.py:30 | status=NOT_VERIFIED
+- `/dev module-info` | type=Command | source=bot\cogs\admin\developer.py:50 | status=NOT_VERIFIED
+- `/dev module-health` | type=Command | source=bot\cogs\admin\developer.py:75 | status=NOT_VERIFIED
+- `/dev integrations` | type=Command | source=bot\cogs\admin\developer.py:105 | status=NOT_VERIFIED
+- `/dev api-status` | type=Command | source=bot\cogs\admin\developer.py:127 | status=NOT_VERIFIED
+- `/dev perf` | type=Command | source=bot\cogs\admin\developer.py:145 | status=NOT_VERIFIED
+- `/dev kb` | type=Command | source=bot\cogs\admin\developer.py:166 | status=NOT_VERIFIED
+- `/krovex` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/krovex module` | type=Command | source=bot\cogs\admin\developer.py:194 | status=NOT_VERIFIED
+- `/intelligence` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/intelligence overview` | type=HybridAppCommand | source=bot\cogs\admin\intelligence.py:22 | status=NOT_VERIFIED
+- `/intelligence health` | type=HybridAppCommand | source=bot\cogs\admin\intelligence.py:35 | status=NOT_VERIFIED
+- `/intelligence anomalies` | type=HybridAppCommand | source=bot\cogs\admin\intelligence.py:46 | status=NOT_VERIFIED
+- `/intelligence recommendations` | type=HybridAppCommand | source=bot\cogs\admin\intelligence.py:56 | status=NOT_VERIFIED
+- `/intelligence report` | type=HybridAppCommand | source=bot\cogs\admin\intelligence.py:70 | status=NOT_VERIFIED
+- `/memory` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/memory search` | type=HybridAppCommand | source=bot\cogs\admin\memory.py:27 | status=NOT_VERIFIED
+- `/memory view` | type=HybridAppCommand | source=bot\cogs\admin\memory.py:38 | status=NOT_VERIFIED
+- `/memory clear` | type=HybridAppCommand | source=bot\cogs\admin\memory.py:49 | status=NOT_VERIFIED
+- `/knowledge` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/knowledge search` | type=HybridAppCommand | source=bot\cogs\admin\memory.py:61 | status=NOT_VERIFIED
+- `/knowledge add` | type=HybridAppCommand | source=bot\cogs\admin\memory.py:72 | status=NOT_VERIFIED
+- `/knowledge delete` | type=HybridAppCommand | source=bot\cogs\admin\memory.py:80 | status=NOT_VERIFIED
+- `/ops` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/ops status` | type=HybridAppCommand | source=bot\cogs\admin\ops.py:28 | status=NOT_VERIFIED
+- `/ops health` | type=HybridAppCommand | source=bot\cogs\admin\ops.py:37 | status=NOT_VERIFIED
+- `/ops diagnostics` | type=HybridAppCommand | source=bot\cogs\admin\ops.py:47 | status=NOT_VERIFIED
+- `/ops incidents` | type=HybridAppCommand | source=bot\cogs\admin\ops.py:56 | status=NOT_VERIFIED
+- `/owner` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/owner panel` | type=Command | source=bot\cogs\admin\owner_panel.py:1109 | status=NOT_VERIFIED
+- `/owner vcpanel` | type=Command | source=bot\cogs\admin\owner_panel.py:1124 | status=NOT_VERIFIED
+- `/owner governance` | type=Command | source=bot\cogs\admin\owner_panel.py:1148 | status=NOT_VERIFIED
+- `/server` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/server overview` | type=Command | source=bot\cogs\admin\server_intel.py:34 | status=NOT_VERIFIED
+- `/server blueprint` | type=Command | source=bot\cogs\admin\server_intel.py:55 | status=NOT_VERIFIED
+- `/server audit` | type=Command | source=bot\cogs\admin\server_intel.py:157 | status=NOT_VERIFIED
+- `/server permissions` | type=Command | source=bot\cogs\admin\server_intel.py:187 | status=NOT_VERIFIED
+- `/server health` | type=Command | source=bot\cogs\admin\server_intel.py:192 | status=NOT_VERIFIED
+- `/server settings` | type=Command | source=bot\cogs\admin\server_intel.py:213 | status=NOT_VERIFIED
+- `/setup` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/setup server` | type=Command | source=bot\cogs\admin\setup_wizard.py:437 | status=NOT_VERIFIED
+- `/setup roles` | type=Command | source=bot\cogs\admin\setup_wizard.py:543 | status=NOT_VERIFIED
+- `/setup reactionroles` | type=Command | source=bot\cogs\admin\setup_wizard.py:611 | status=NOT_VERIFIED
+- `/setup logging` | type=Command | source=bot\cogs\admin\setup_wizard.py:664 | status=NOT_VERIFIED
+- `/setup welcome` | type=Command | source=bot\cogs\admin\setup_wizard.py:714 | status=NOT_VERIFIED
+- `/setup goodbye` | type=Command | source=bot\cogs\admin\setup_wizard.py:761 | status=NOT_VERIFIED
+- `/setup rollback` | type=Command | source=bot\cogs\admin\setup_wizard.py:841 | status=NOT_VERIFIED
+- `/setup auto` | type=Command | source=bot\cogs\admin\setup_wizard.py:1032 | status=NOT_VERIFIED
+- `/workflow` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/workflow create` | type=Command | source=bot\cogs\automation\workflow.py:41 | status=NOT_VERIFIED
+- `/workflow edit` | type=Command | source=bot\cogs\automation\workflow.py:111 | status=NOT_VERIFIED
+- `/workflow view` | type=Command | source=bot\cogs\automation\workflow.py:149 | status=NOT_VERIFIED
+- `/workflow list` | type=Command | source=bot\cogs\automation\workflow.py:180 | status=NOT_VERIFIED
+- `/workflow enable` | type=Command | source=bot\cogs\automation\workflow.py:208 | status=NOT_VERIFIED
+- `/workflow disable` | type=Command | source=bot\cogs\automation\workflow.py:223 | status=NOT_VERIFIED
+- `/workflow test` | type=Command | source=bot\cogs\automation\workflow.py:238 | status=NOT_VERIFIED
+- `/workflow history` | type=Command | source=bot\cogs\automation\workflow.py:278 | status=NOT_VERIFIED
+- `/workflow templates` | type=Command | source=bot\cogs\automation\workflow.py:307 | status=NOT_VERIFIED
+- `/workflow delete` | type=Command | source=bot\cogs\automation\workflow.py:359 | status=NOT_VERIFIED
+- `/automod` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/automod settings` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/automod settings stats` | type=Command | source=bot\cogs\automod\cog.py:356 | status=NOT_VERIFIED
+- `/automod settings status` | type=Command | source=bot\cogs\automod\cog.py:1446 | status=NOT_VERIFIED
+- `/automod settings enable` | type=Command | source=bot\cogs\automod\cog.py:1456 | status=NOT_VERIFIED
+- `/automod settings disable` | type=Command | source=bot\cogs\automod\cog.py:1461 | status=NOT_VERIFIED
+- `/automod settings reset` | type=Command | source=bot\cogs\automod\cog.py:1466 | status=NOT_VERIFIED
+- `/automod settings test` | type=Command | source=bot\cogs\automod\cog.py:1508 | status=NOT_VERIFIED
+- `/automod settings action` | type=Command | source=bot\cogs\automod\cog.py:1535 | status=NOT_VERIFIED
+- `/automod settings limit` | type=Command | source=bot\cogs\automod\cog.py:1546 | status=NOT_VERIFIED
+- `/automod settings cooldown` | type=Command | source=bot\cogs\automod\cog.py:1557 | status=NOT_VERIFIED
+- `/automod settings spam` | type=Command | source=bot\cogs\automod\cog.py:1567 | status=NOT_VERIFIED
+- `/automod settings mentions` | type=Command | source=bot\cogs\automod\cog.py:1576 | status=NOT_VERIFIED
+- `/automod settings links` | type=Command | source=bot\cogs\automod\cog.py:1589 | status=NOT_VERIFIED
+- `/automod settings words` | type=Command | source=bot\cogs\automod\cog.py:1594 | status=NOT_VERIFIED
+- `/automod settings caps` | type=Command | source=bot\cogs\automod\cog.py:1604 | status=NOT_VERIFIED
+- `/automod settings emoji` | type=Command | source=bot\cogs\automod\cog.py:1616 | status=NOT_VERIFIED
+- `/automod settings flood` | type=Command | source=bot\cogs\automod\cog.py:1624 | status=NOT_VERIFIED
+- `/automod settings domain` | type=Command | source=bot\cogs\automod\cog.py:1633 | status=NOT_VERIFIED
+- `/automod settings raid` | type=Command | source=bot\cogs\automod\cog.py:1641 | status=NOT_VERIFIED
+- `/automod settings quarantine-role` | type=Command | source=bot\cogs\automod\cog.py:1650 | status=NOT_VERIFIED
+- `/automod settings escalation` | type=Command | source=bot\cogs\automod\cog.py:1660 | status=NOT_VERIFIED
+- `/automod settings exempt` | type=Command | source=bot\cogs\automod\cog.py:1687 | status=NOT_VERIFIED
+- `/automod settings whitelist` | type=Command | source=bot\cogs\automod\cog.py:1703 | status=NOT_VERIFIED
+- `/automod settings incidents` | type=Command | source=bot\cogs\automod\cog.py:1719 | status=NOT_VERIFIED
+- `/automod settings clear` | type=Command | source=bot\cogs\automod\cog.py:1724 | status=NOT_VERIFIED
+- `/automod automod` | type=Command | source=bot\cogs\automod\cog.py:215 | status=NOT_VERIFIED
+- `/automod automodrules` | type=Command | source=bot\cogs\automod\cog.py:289 | status=NOT_VERIFIED
+- `/automod filterbadwords` | type=Command | source=bot\cogs\automod\cog.py:396 | status=NOT_VERIFIED
+- `/automod filterinvites` | type=Command | source=bot\cogs\automod\cog.py:411 | status=NOT_VERIFIED
+- `/automod filterlinks` | type=Command | source=bot\cogs\automod\cog.py:426 | status=NOT_VERIFIED
+- `/automod filtercaps` | type=Command | source=bot\cogs\automod\cog.py:441 | status=NOT_VERIFIED
+- `/automod filteremoji` | type=Command | source=bot\cogs\automod\cog.py:456 | status=NOT_VERIFIED
+- `/automod filtermentions` | type=Command | source=bot\cogs\automod\cog.py:471 | status=NOT_VERIFIED
+- `/automod filterflood` | type=Command | source=bot\cogs\automod\cog.py:486 | status=NOT_VERIFIED
+- `/automod filterzalgo` | type=Command | source=bot\cogs\automod\cog.py:501 | status=NOT_VERIFIED
+- `/automod invitewhitelist` | type=Command | source=bot\cogs\automod\cog.py:573 | status=NOT_VERIFIED
+- `/automod badwordsadd` | type=Command | source=bot\cogs\automod\cog.py:617 | status=NOT_VERIFIED
+- `/automod badwordsremove` | type=Command | source=bot\cogs\automod\cog.py:653 | status=NOT_VERIFIED
+- `/automod badwordslist` | type=Command | source=bot\cogs\automod\cog.py:691 | status=NOT_VERIFIED
+- `/automod capslimit` | type=Command | source=bot\cogs\automod\cog.py:720 | status=NOT_VERIFIED
+- `/automod emojilimit` | type=Command | source=bot\cogs\automod\cog.py:750 | status=NOT_VERIFIED
+- `/automod mentionlimit` | type=Command | source=bot\cogs\automod\cog.py:783 | status=NOT_VERIFIED
+- `/automod floodlimit` | type=Command | source=bot\cogs\automod\cog.py:819 | status=NOT_VERIFIED
+- `/automod automodruleadd` | type=Command | source=bot\cogs\automod\cog.py:865 | status=NOT_VERIFIED
+- `/automod automodruleremove` | type=Command | source=bot\cogs\automod\cog.py:898 | status=NOT_VERIFIED
+- `/automod automodruleedit` | type=Command | source=bot\cogs\automod\cog.py:952 | status=NOT_VERIFIED
+- `/automod automodexempt` | type=Command | source=bot\cogs\automod\cog.py:1062 | status=NOT_VERIFIED
+- `/automod automodlogs` | type=Command | source=bot\cogs\automod\cog.py:1106 | status=NOT_VERIFIED
+- `/automod config` | type=Command | source=bot\cogs\automod\cog.py:1441 | status=NOT_VERIFIED
+- `/booster` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/booster create` | type=Command | source=bot\cogs\booster\cog.py:291 | status=NOT_VERIFIED
+- `/booster color` | type=Command | source=bot\cogs\booster\cog.py:296 | status=NOT_VERIFIED
+- `/booster name` | type=Command | source=bot\cogs\booster\cog.py:301 | status=NOT_VERIFIED
+- `/booster delete` | type=Command | source=bot\cogs\booster\cog.py:306 | status=NOT_VERIFIED
+- `/booster setup` | type=Command | source=bot\cogs\booster\cog.py:310 | status=NOT_VERIFIED
+- `/echo` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/echo remember` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:29 | status=NOT_VERIFIED
+- `/echo recall` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:35 | status=NOT_VERIFIED
+- `/echo timeline` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:45 | status=NOT_VERIFIED
+- `/echo pattern` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:52 | status=NOT_VERIFIED
+- `/echo status` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:59 | status=NOT_VERIFIED
+- `/echo forget` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:65 | status=NOT_VERIFIED
+- `/echo export` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:75 | status=NOT_VERIFIED
+- `/eco` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/eco balance` | type=Command | source=bot\cogs\economy\cog.py:471 | status=NOT_VERIFIED
+- `/eco bank` | type=Command | source=bot\cogs\economy\cog.py:476 | status=NOT_VERIFIED
+- `/eco deposit` | type=Command | source=bot\cogs\economy\cog.py:480 | status=NOT_VERIFIED
+- `/eco withdraw` | type=Command | source=bot\cogs\economy\cog.py:485 | status=NOT_VERIFIED
+- `/eco daily` | type=Command | source=bot\cogs\economy\cog.py:490 | status=NOT_VERIFIED
+- `/eco weekly` | type=Command | source=bot\cogs\economy\cog.py:494 | status=NOT_VERIFIED
+- `/eco work` | type=Command | source=bot\cogs\economy\cog.py:498 | status=NOT_VERIFIED
+- `/eco crime` | type=Command | source=bot\cogs\economy\cog.py:502 | status=NOT_VERIFIED
+- `/eco rob` | type=Command | source=bot\cogs\economy\cog.py:506 | status=NOT_VERIFIED
+- `/eco pay` | type=Command | source=bot\cogs\economy\cog.py:511 | status=NOT_VERIFIED
+- `/eco top` | type=Command | source=bot\cogs\economy\cog.py:516 | status=NOT_VERIFIED
+- `/eco inventory` | type=Command | source=bot\cogs\economy\cog.py:521 | status=NOT_VERIFIED
+- `/eco use` | type=Command | source=bot\cogs\economy\cog.py:526 | status=NOT_VERIFIED
+- `/eco sell` | type=Command | source=bot\cogs\economy\cog.py:531 | status=NOT_VERIFIED
+- `/eco stats` | type=Command | source=bot\cogs\economy\cog.py:536 | status=NOT_VERIFIED
+- `/eco setup` | type=Command | source=bot\cogs\economy\cog.py:540 | status=NOT_VERIFIED
+- `/eco toggle` | type=Command | source=bot\cogs\economy\cog.py:545 | status=NOT_VERIFIED
+- `/eco log` | type=Command | source=bot\cogs\economy\cog.py:549 | status=NOT_VERIFIED
+- `/eco add` | type=Command | source=bot\cogs\economy\cog.py:554 | status=NOT_VERIFIED
+- `/eco set` | type=Command | source=bot\cogs\economy\cog.py:559 | status=NOT_VERIFIED
+- `/eco minus` | type=Command | source=bot\cogs\economy\cog.py:564 | status=NOT_VERIFIED
+- `/eco reset` | type=Command | source=bot\cogs\economy\cog.py:569 | status=NOT_VERIFIED
+- `/groq` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/groq ask` | type=Command | source=bot\cogs\fun\cog.py:390 | status=NOT_VERIFIED
+- `/groq summarize` | type=Command | source=bot\cogs\fun\cog.py:412 | status=NOT_VERIFIED
+- `/groq rewrite` | type=Command | source=bot\cogs\fun\cog.py:423 | status=NOT_VERIFIED
+- `/rate` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/rate rainbow` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate harmony` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate cute` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate howhot` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate mischief` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate flirt` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate dumb` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate simprate` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate toxic` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate brainrate` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate goofy` | type=Command | source=bot\cogs\fun\ratings.py:390 | status=NOT_VERIFIED
+- `/rate iq` | type=Command | source=bot\cogs\fun\ratings.py:400 | status=NOT_VERIFIED
+- `/rate autorelationship` | type=Command | source=bot\cogs\fun\ratings.py:409 | status=NOT_VERIFIED
+- `/giveaway` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/giveaway start` | type=Command | source=bot\cogs\giveaways\cog.py:426 | status=NOT_VERIFIED
+- `/giveaway end` | type=Command | source=bot\cogs\giveaways\cog.py:454 | status=NOT_VERIFIED
+- `/giveaway reroll` | type=Command | source=bot\cogs\giveaways\cog.py:470 | status=NOT_VERIFIED
+- `/giveaway list` | type=Command | source=bot\cogs\giveaways\cog.py:494 | status=NOT_VERIFIED
+- `/level` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/level rank` | type=Command | source=bot\cogs\leveling\cog.py:592 | status=NOT_VERIFIED
+- `/level leaderboard` | type=Command | source=bot\cogs\leveling\cog.py:597 | status=NOT_VERIFIED
+- `/level setup` | type=Command | source=bot\cogs\leveling\cog.py:602 | status=NOT_VERIFIED
+- `/level toggle` | type=Command | source=bot\cogs\leveling\cog.py:607 | status=NOT_VERIFIED
+- `/level channel` | type=Command | source=bot\cogs\leveling\cog.py:611 | status=NOT_VERIFIED
+- `/level message` | type=Command | source=bot\cogs\leveling\cog.py:616 | status=NOT_VERIFIED
+- `/level reward` | type=Command | source=bot\cogs\leveling\cog.py:621 | status=NOT_VERIFIED
+- `/level rewards` | type=Command | source=bot\cogs\leveling\cog.py:626 | status=NOT_VERIFIED
+- `/level removereward` | type=Command | source=bot\cogs\leveling\cog.py:630 | status=NOT_VERIFIED
+- `/level xpadd` | type=Command | source=bot\cogs\leveling\cog.py:635 | status=NOT_VERIFIED
+- `/level xpset` | type=Command | source=bot\cogs\leveling\cog.py:640 | status=NOT_VERIFIED
+- `/level xpremove` | type=Command | source=bot\cogs\leveling\cog.py:645 | status=NOT_VERIFIED
+- `/level xpreset` | type=Command | source=bot\cogs\leveling\cog.py:650 | status=NOT_VERIFIED
+- `/level reset` | type=Command | source=bot\cogs\leveling\cog.py:655 | status=NOT_VERIFIED
+- `/level cooldown` | type=Command | source=bot\cogs\leveling\cog.py:659 | status=NOT_VERIFIED
+- `/level range` | type=Command | source=bot\cogs\leveling\cog.py:664 | status=NOT_VERIFIED
+- `/level multiplier` | type=Command | source=bot\cogs\leveling\cog.py:669 | status=NOT_VERIFIED
+- `/level exclude` | type=Command | source=bot\cogs\leveling\cog.py:674 | status=NOT_VERIFIED
+- `/level stats` | type=Command | source=bot\cogs\leveling\cog.py:683 | status=NOT_VERIFIED
+- `/level voice` | type=Command | source=bot\cogs\leveling\cog.py:687 | status=NOT_VERIFIED
+- `/level voicetop` | type=Command | source=bot\cogs\leveling\cog.py:692 | status=NOT_VERIFIED
+- `/logs` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/logs channel` | type=Command | source=bot\cogs\logging\cog.py:345 | status=NOT_VERIFIED
+- `/logs logstatus` | type=Command | source=bot\cogs\logging\cog.py:513 | status=NOT_VERIFIED
+- `/logs autolog` | type=Command | source=bot\cogs\logging\cog.py:703 | status=NOT_VERIFIED
+- `/logs reset` | type=Command | source=bot\cogs\logging\cog.py:764 | status=NOT_VERIFIED
+- `/logs disable` | type=Command | source=bot\cogs\logging\cog.py:769 | status=NOT_VERIFIED
+- `/logs enable` | type=Command | source=bot\cogs\logging\cog.py:774 | status=NOT_VERIFIED
+- `/logs delete` | type=Command | source=bot\cogs\logging\cog.py:919 | status=NOT_VERIFIED
+- `/logs logtoggle` | type=Command | source=bot\cogs\logging\cog.py:940 | status=NOT_VERIFIED
+- `/logs logignorechannel` | type=Command | source=bot\cogs\logging\cog.py:965 | status=NOT_VERIFIED
+- `/logs logignorerole` | type=Command | source=bot\cogs\logging\cog.py:988 | status=NOT_VERIFIED
+- `/logs logfilter` | type=Command | source=bot\cogs\logging\cog.py:1013 | status=NOT_VERIFIED
+- `/logs loghistory` | type=Command | source=bot\cogs\logging\cog.py:1044 | status=NOT_VERIFIED
+- `/logs logclear` | type=Command | source=bot\cogs\logging\cog.py:1062 | status=NOT_VERIFIED
+- `/logs logmsgdelete` | type=Command | source=bot\cogs\logging\cog.py:1082 | status=NOT_VERIFIED
+- `/logs logmsgedit` | type=Command | source=bot\cogs\logging\cog.py:1093 | status=NOT_VERIFIED
+- `/logs logbulkdelete` | type=Command | source=bot\cogs\logging\cog.py:1104 | status=NOT_VERIFIED
+- `/logs logmemberjoin` | type=Command | source=bot\cogs\logging\cog.py:1115 | status=NOT_VERIFIED
+- `/logs logmemberleave` | type=Command | source=bot\cogs\logging\cog.py:1126 | status=NOT_VERIFIED
+- `/logs logvoice` | type=Command | source=bot\cogs\logging\cog.py:1137 | status=NOT_VERIFIED
+- `/logs logroles` | type=Command | source=bot\cogs\logging\cog.py:1148 | status=NOT_VERIFIED
+- `/logs logchannels` | type=Command | source=bot\cogs\logging\cog.py:1159 | status=NOT_VERIFIED
+- `/logs logserver` | type=Command | source=bot\cogs\logging\cog.py:1170 | status=NOT_VERIFIED
+- `/logs logtest` | type=Command | source=bot\cogs\logging\cog.py:1224 | status=NOT_VERIFIED
+- `/mentionalert` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/mentionalert unblock` | type=HybridAppCommand | source=bot\cogs\mention_notify\cog.py:343 | status=NOT_VERIFIED
+- `/game` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/game minigames` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/game minigames coinflip` | type=Command | source=bot\cogs\minigames\cog.py:524 | status=NOT_VERIFIED
+- `/game minigames dice` | type=Command | source=bot\cogs\minigames\cog.py:529 | status=NOT_VERIFIED
+- `/game minigames rps` | type=Command | source=bot\cogs\minigames\cog.py:534 | status=NOT_VERIFIED
+- `/game minigames roulette` | type=Command | source=bot\cogs\minigames\cog.py:539 | status=NOT_VERIFIED
+- `/game minigames diceduel` | type=Command | source=bot\cogs\minigames\cog.py:544 | status=NOT_VERIFIED
+- `/game minigames tictactoe` | type=Command | source=bot\cogs\minigames\cog.py:549 | status=NOT_VERIFIED
+- `/game minigames connectfour` | type=Command | source=bot\cogs\minigames\cog.py:554 | status=NOT_VERIFIED
+- `/game minigames blackjack` | type=Command | source=bot\cogs\minigames\cog.py:559 | status=NOT_VERIFIED
+- `/game minigames higherlower` | type=Command | source=bot\cogs\minigames\cog.py:564 | status=NOT_VERIFIED
+- `/game minigames guessnumber` | type=Command | source=bot\cogs\minigames\cog.py:568 | status=NOT_VERIFIED
+- `/game minigames wordguess` | type=Command | source=bot\cogs\minigames\cog.py:573 | status=NOT_VERIFIED
+- `/game minigames trivia` | type=Command | source=bot\cogs\minigames\cog.py:578 | status=NOT_VERIFIED
+- `/game minigames daily` | type=Command | source=bot\cogs\minigames\cog.py:582 | status=NOT_VERIFIED
+- `/game minigames stats` | type=Command | source=bot\cogs\minigames\cog.py:586 | status=NOT_VERIFIED
+- `/game minigames leaderboard` | type=Command | source=bot\cogs\minigames\cog.py:591 | status=NOT_VERIFIED
+- `/game minigames toggle` | type=Command | source=bot\cogs\minigames\cog.py:595 | status=NOT_VERIFIED
+- `/game minigames cooldown` | type=Command | source=bot\cogs\minigames\cog.py:599 | status=NOT_VERIFIED
+- `/game minigames config` | type=Command | source=bot\cogs\minigames\cog.py:604 | status=NOT_VERIFIED
+- `/game minigames 8ball` | type=Command | source=bot\cogs\minigames\cog.py:609 | status=NOT_VERIFIED
+- `/game tournament` | type=Command | source=bot\cogs\minigames\cog.py:716 | status=NOT_VERIFIED
+- `/appeal` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/appeal setup` | type=Command | source=bot\cogs\moderation\appeals.py:267 | status=NOT_VERIFIED
+- `/appeal status` | type=Command | source=bot\cogs\moderation\appeals.py:307 | status=NOT_VERIFIED
+- `/appeal view` | type=Command | source=bot\cogs\moderation\appeals.py:334 | status=NOT_VERIFIED
+- `/mod` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/mod sanctions` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/mod sanctions ban` | type=Command | source=bot\cogs\moderation\cog.py:208 | status=NOT_VERIFIED
+- `/mod sanctions unban` | type=Command | source=bot\cogs\moderation\cog.py:264 | status=NOT_VERIFIED
+- `/mod sanctions kick` | type=Command | source=bot\cogs\moderation\cog.py:323 | status=NOT_VERIFIED
+- `/mod sanctions timeout` | type=Command | source=bot\cogs\moderation\cog.py:389 | status=NOT_VERIFIED
+- `/mod sanctions untimeout` | type=Command | source=bot\cogs\moderation\cog.py:439 | status=NOT_VERIFIED
+- `/mod sanctions softban` | type=Command | source=bot\cogs\moderation\cog.py:782 | status=NOT_VERIFIED
+- `/mod sanctions tempban` | type=Command | source=bot\cogs\moderation\cog.py:912 | status=NOT_VERIFIED
+- `/mod warnings` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/mod warnings warn` | type=Command | source=bot\cogs\moderation\cog.py:491 | status=NOT_VERIFIED
+- `/mod warnings warnings` | type=Command | source=bot\cogs\moderation\cog.py:539 | status=NOT_VERIFIED
+- `/mod warnings clearwarns` | type=Command | source=bot\cogs\moderation\cog.py:573 | status=NOT_VERIFIED
+- `/mod messages` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/mod messages purge` | type=Command | source=bot\cogs\moderation\cog.py:620 | status=NOT_VERIFIED
+- `/mod messages slowmode` | type=Command | source=bot\cogs\moderation\cog.py:738 | status=NOT_VERIFIED
+- `/mod channels` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/mod channels lock` | type=Command | source=bot\cogs\moderation\cog.py:661 | status=NOT_VERIFIED
+- `/mod channels unlock` | type=Command | source=bot\cogs\moderation\cog.py:698 | status=NOT_VERIFIED
+- `/mod cases` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/mod cases case` | type=Command | source=bot\cogs\moderation\cog.py:818 | status=NOT_VERIFIED
+- `/mod cases modhistory` | type=Command | source=bot\cogs\moderation\cog.py:849 | status=NOT_VERIFIED
+- `/mod cases note` | type=Command | source=bot\cogs\moderation\cog.py:963 | status=NOT_VERIFIED
+- `/mod cases notes` | type=Command | source=bot\cogs\moderation\cog.py:1005 | status=NOT_VERIFIED
+- `/mod cases caseedit` | type=Command | source=bot\cogs\moderation\cog.py:1075 | status=NOT_VERIFIED
+- `/mod cases caseclose` | type=Command | source=bot\cogs\moderation\cog.py:1124 | status=NOT_VERIFIED
+- `/mod cases modstats` | type=Command | source=bot\cogs\moderation\cog.py:1366 | status=NOT_VERIFIED
+- `/mod bulk` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/mod bulk bulkban` | type=Command | source=bot\cogs\moderation\cog.py:1242 | status=NOT_VERIFIED
+- `/mod bulk bulkkick` | type=Command | source=bot\cogs\moderation\cog.py:1253 | status=NOT_VERIFIED
+- `/mod bulk bulktimeout` | type=Command | source=bot\cogs\moderation\cog.py:1264 | status=NOT_VERIFIED
+- `/mod bulk bulkwarn` | type=Command | source=bot\cogs\moderation\cog.py:1275 | status=NOT_VERIFIED
+- `/mod nick` | type=Command | source=bot\cogs\moderation\cog.py:1326 | status=NOT_VERIFIED
+- `/modcase` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/modcase view` | type=Command | source=bot\cogs\moderation\platform.py:45 | status=NOT_VERIFIED
+- `/modcase note` | type=Command | source=bot\cogs\moderation\platform.py:64 | status=NOT_VERIFIED
+- `/modcase evidence` | type=Command | source=bot\cogs\moderation\platform.py:90 | status=NOT_VERIFIED
+- `/modcase resolve` | type=Command | source=bot\cogs\moderation\platform.py:120 | status=NOT_VERIFIED
+- `/modcase list` | type=Command | source=bot\cogs\moderation\platform.py:168 | status=NOT_VERIFIED
+- `/modcase workload` | type=Command | source=bot\cogs\moderation\platform.py:205 | status=NOT_VERIFIED
+- `/modmail` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/modmail open` | type=Command | source=bot\cogs\moderation\platform.py:248 | status=NOT_VERIFIED
+- `/modmail reply` | type=Command | source=bot\cogs\moderation\platform.py:283 | status=NOT_VERIFIED
+- `/modmail claim` | type=Command | source=bot\cogs\moderation\platform.py:330 | status=NOT_VERIFIED
+- `/modmail close` | type=Command | source=bot\cogs\moderation\platform.py:349 | status=NOT_VERIFIED
+- `/modmail list` | type=Command | source=bot\cogs\moderation\platform.py:380 | status=NOT_VERIFIED
+- `/modmail view` | type=Command | source=bot\cogs\moderation\platform.py:417 | status=NOT_VERIFIED
+- `/music` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/music filter` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/music filter bass` | type=Command | source=bot\cogs\music\cog.py:1015 | status=NOT_VERIFIED
+- `/music filter nightcore` | type=Command | source=bot\cogs\music\cog.py:1023 | status=NOT_VERIFIED
+- `/music filter vaporwave` | type=Command | source=bot\cogs\music\cog.py:1031 | status=NOT_VERIFIED
+- `/music filter 8d` | type=Command | source=bot\cogs\music\cog.py:1039 | status=NOT_VERIFIED
+- `/music filter clear` | type=Command | source=bot\cogs\music\cog.py:1047 | status=NOT_VERIFIED
+- `/music playlist` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/music playlist create` | type=Command | source=bot\cogs\music\cog.py:1127 | status=NOT_VERIFIED
+- `/music playlist add` | type=Command | source=bot\cogs\music\cog.py:1183 | status=NOT_VERIFIED
+- `/music playlist play` | type=Command | source=bot\cogs\music\cog.py:1238 | status=NOT_VERIFIED
+- `/music playlist list` | type=Command | source=bot\cogs\music\cog.py:1273 | status=NOT_VERIFIED
+- `/music playlist delete` | type=Command | source=bot\cogs\music\cog.py:1297 | status=NOT_VERIFIED
+- `/music playback` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/music playback play` | type=Command | source=bot\cogs\music\cog.py:436 | status=NOT_VERIFIED
+- `/music playback pause` | type=Command | source=bot\cogs\music\cog.py:553 | status=NOT_VERIFIED
+- `/music playback resume` | type=Command | source=bot\cogs\music\cog.py:580 | status=NOT_VERIFIED
+- `/music playback skip` | type=Command | source=bot\cogs\music\cog.py:630 | status=NOT_VERIFIED
+- `/music playback forceskip` | type=Command | source=bot\cogs\music\cog.py:647 | status=NOT_VERIFIED
+- `/music playback previous` | type=Command | source=bot\cogs\music\cog.py:669 | status=NOT_VERIFIED
+- `/music playback stop` | type=Command | source=bot\cogs\music\cog.py:690 | status=NOT_VERIFIED
+- `/music queue` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/music queue queue` | type=Command | source=bot\cogs\music\cog.py:801 | status=NOT_VERIFIED
+- `/music queue clear` | type=Command | source=bot\cogs\music\cog.py:821 | status=NOT_VERIFIED
+- `/music queue remove` | type=Command | source=bot\cogs\music\cog.py:844 | status=NOT_VERIFIED
+- `/music queue shuffle` | type=Command | source=bot\cogs\music\cog.py:869 | status=NOT_VERIFIED
+- `/music queue loop` | type=Command | source=bot\cogs\music\cog.py:907 | status=NOT_VERIFIED
+- `/music queue skipto` | type=Command | source=bot\cogs\music\cog.py:936 | status=NOT_VERIFIED
+- `/music control` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/music control disconnect` | type=Command | source=bot\cogs\music\cog.py:711 | status=NOT_VERIFIED
+- `/music control join` | type=Command | source=bot\cogs\music\cog.py:726 | status=NOT_VERIFIED
+- `/music control nowplaying` | type=Command | source=bot\cogs\music\cog.py:750 | status=NOT_VERIFIED
+- `/music control volume` | type=Command | source=bot\cogs\music\cog.py:776 | status=NOT_VERIFIED
+- `/music control autoplay` | type=Command | source=bot\cogs\music\cog.py:961 | status=NOT_VERIFIED
+- `/music control 247` | type=Command | source=bot\cogs\music\cog.py:986 | status=NOT_VERIFIED
+- `/music search` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/music search search` | type=Command | source=bot\cogs\music\cog.py:514 | status=NOT_VERIFIED
+- `/music search lyrics` | type=Command | source=bot\cogs\music\cog.py:1097 | status=NOT_VERIFIED
+- `/music search radio` | type=Command | source=bot\cogs\music\cog.py:1611 | status=NOT_VERIFIED
+- `/music settings` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/music settings djrole` | type=Command | source=bot\cogs\music\cog.py:1382 | status=NOT_VERIFIED
+- `/music settings voteskipsettings` | type=Command | source=bot\cogs\music\cog.py:1410 | status=NOT_VERIFIED
+- `/music settings musicstatus` | type=Command | source=bot\cogs\music\cog.py:1491 | status=NOT_VERIFIED
+- `/music settings lavalink` | type=Command | source=bot\cogs\music\cog.py:1525 | status=NOT_VERIFIED
+- `/music settings musicsettings` | type=Command | source=bot\cogs\music\cog.py:1649 | status=NOT_VERIFIED
+- `/vc` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/vc vckick` | type=Command | source=bot\cogs\ownervc\cog.py:211 | status=NOT_VERIFIED
+- `/vc vcban` | type=Command | source=bot\cogs\ownervc\cog.py:260 | status=NOT_VERIFIED
+- `/vc vcunban` | type=Command | source=bot\cogs\ownervc\cog.py:327 | status=NOT_VERIFIED
+- `/vc vckickall` | type=Command | source=bot\cogs\ownervc\cog.py:372 | status=NOT_VERIFIED
+- `/vc vcbanall` | type=Command | source=bot\cogs\ownervc\cog.py:419 | status=NOT_VERIFIED
+- `/vc vcunbanall` | type=Command | source=bot\cogs\ownervc\cog.py:458 | status=NOT_VERIFIED
+- `/vc vcmute` | type=Command | source=bot\cogs\ownervc\cog.py:496 | status=NOT_VERIFIED
+- `/vc vcunmute` | type=Command | source=bot\cogs\ownervc\cog.py:530 | status=NOT_VERIFIED
+- `/vc vcmuteall` | type=Command | source=bot\cogs\ownervc\cog.py:574 | status=NOT_VERIFIED
+- `/vc vcunmuteall` | type=Command | source=bot\cogs\ownervc\cog.py:610 | status=NOT_VERIFIED
+- `/vc vcdeafen` | type=Command | source=bot\cogs\ownervc\cog.py:647 | status=NOT_VERIFIED
+- `/vc vcundeafen` | type=Command | source=bot\cogs\ownervc\cog.py:681 | status=NOT_VERIFIED
+- `/vc vcdeafenall` | type=Command | source=bot\cogs\ownervc\cog.py:721 | status=NOT_VERIFIED
+- `/vc vcundeafenall` | type=Command | source=bot\cogs\ownervc\cog.py:757 | status=NOT_VERIFIED
+- `/vc vclock` | type=Command | source=bot\cogs\ownervc\cog.py:791 | status=NOT_VERIFIED
+- `/vc vcunlock` | type=Command | source=bot\cogs\ownervc\cog.py:832 | status=NOT_VERIFIED
+- `/vc vchide` | type=Command | source=bot\cogs\ownervc\cog.py:867 | status=NOT_VERIFIED
+- `/vc vcshow` | type=Command | source=bot\cogs\ownervc\cog.py:908 | status=NOT_VERIFIED
+- `/vc vclimit` | type=Command | source=bot\cogs\ownervc\cog.py:946 | status=NOT_VERIFIED
+- `/vc vcbitrate` | type=Command | source=bot\cogs\ownervc\cog.py:983 | status=NOT_VERIFIED
+- `/vc vcregion` | type=Command | source=bot\cogs\ownervc\cog.py:1044 | status=NOT_VERIFIED
+- `/vc vcdrag` | type=Command | source=bot\cogs\ownervc\cog.py:1090 | status=NOT_VERIFIED
+- `/vc vcmoveall` | type=Command | source=bot\cogs\ownervc\cog.py:1130 | status=NOT_VERIFIED
+- `/vc vcinfo` | type=Command | source=bot\cogs\ownervc\cog.py:1196 | status=NOT_VERIFIED
+- `/vc vcstats` | type=Command | source=bot\cogs\ownervc\cog.py:1268 | status=NOT_VERIFIED
+- `/rr` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/rr rrcreate` | type=Command | source=bot\cogs\reactionroles\cog.py:139 | status=NOT_VERIFIED
+- `/rr rrremove` | type=Command | source=bot\cogs\reactionroles\cog.py:174 | status=NOT_VERIFIED
+- `/rr rrbuttonpanel` | type=Command | source=bot\cogs\reactionroles\cog.py:213 | status=NOT_VERIFIED
+- `/rr rrbuttonadd` | type=Command | source=bot\cogs\reactionroles\cog.py:290 | status=NOT_VERIFIED
+- `/rr rrbuttonremove` | type=Command | source=bot\cogs\reactionroles\cog.py:324 | status=NOT_VERIFIED
+- `/rr rrmenucreate` | type=Command | source=bot\cogs\reactionroles\cog.py:363 | status=NOT_VERIFIED
+- `/rr rrmenuadd` | type=Command | source=bot\cogs\reactionroles\cog.py:396 | status=NOT_VERIFIED
+- `/rr rrmenuremove` | type=Command | source=bot\cogs\reactionroles\cog.py:417 | status=NOT_VERIFIED
+- `/rr rrlist` | type=Command | source=bot\cogs\reactionroles\cog.py:458 | status=NOT_VERIFIED
+- `/rr rrdelete` | type=Command | source=bot\cogs\reactionroles\cog.py:479 | status=NOT_VERIFIED
+- `/rr rredit` | type=Command | source=bot\cogs\reactionroles\cog.py:515 | status=NOT_VERIFIED
+- `/rr rrlimit` | type=Command | source=bot\cogs\reactionroles\cog.py:545 | status=NOT_VERIFIED
+- `/rr rrexclusive` | type=Command | source=bot\cogs\reactionroles\cog.py:572 | status=NOT_VERIFIED
+- `/rr rrrequiredrole` | type=Command | source=bot\cogs\reactionroles\cog.py:599 | status=NOT_VERIFIED
+- `/rr rrrefresh` | type=Command | source=bot\cogs\reactionroles\cog.py:628 | status=NOT_VERIFIED
+- `/rr rrlogs` | type=Command | source=bot\cogs\reactionroles\cog.py:666 | status=NOT_VERIFIED
+- `/security` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/security securitystatus` | type=Command | source=bot\cogs\security\cog.py:223 | status=NOT_VERIFIED
+- `/security antinuke` | type=Command | source=bot\cogs\security\cog.py:266 | status=NOT_VERIFIED
+- `/security antiraid` | type=Command | source=bot\cogs\security\cog.py:309 | status=NOT_VERIFIED
+- `/security antispam` | type=Command | source=bot\cogs\security\cog.py:352 | status=NOT_VERIFIED
+- `/security antiphishing` | type=Command | source=bot\cogs\security\cog.py:395 | status=NOT_VERIFIED
+- `/security antibot` | type=Command | source=bot\cogs\security\cog.py:438 | status=NOT_VERIFIED
+- `/security antibanthreshold` | type=Command | source=bot\cogs\security\cog.py:467 | status=NOT_VERIFIED
+- `/security antikickthreshold` | type=Command | source=bot\cogs\security\cog.py:496 | status=NOT_VERIFIED
+- `/security antichannelthreshold` | type=Command | source=bot\cogs\security\cog.py:525 | status=NOT_VERIFIED
+- `/security antirolethreshold` | type=Command | source=bot\cogs\security\cog.py:554 | status=NOT_VERIFIED
+- `/security securitywindow` | type=Command | source=bot\cogs\security\cog.py:583 | status=NOT_VERIFIED
+- `/security securitypunish` | type=Command | source=bot\cogs\security\cog.py:664 | status=NOT_VERIFIED
+- `/security securitylogchannel` | type=Command | source=bot\cogs\security\cog.py:703 | status=NOT_VERIFIED
+- `/security trustedadd` | type=Command | source=bot\cogs\security\cog.py:750 | status=NOT_VERIFIED
+- `/security trustedremove` | type=Command | source=bot\cogs\security\cog.py:791 | status=NOT_VERIFIED
+- `/security trustedlist` | type=Command | source=bot\cogs\security\cog.py:840 | status=NOT_VERIFIED
+- `/security lockdown` | type=Command | source=bot\cogs\security\cog.py:887 | status=NOT_VERIFIED
+- `/security unlockdown` | type=Command | source=bot\cogs\security\cog.py:935 | status=NOT_VERIFIED
+- `/security securityreset` | type=Command | source=bot\cogs\security\cog.py:1011 | status=NOT_VERIFIED
+- `/security securitylogs` | type=Command | source=bot\cogs\security\cog.py:1082 | status=NOT_VERIFIED
+- `/security securityaudit` | type=Command | source=bot\cogs\security\cog.py:1161 | status=NOT_VERIFIED
+- `/security securitywhitelist` | type=Command | source=bot\cogs\security\cog.py:1203 | status=NOT_VERIFIED
+- `/security antinukeconfig` | type=Command | source=bot\cogs\security\cog.py:1262 | status=NOT_VERIFIED
+- `/security joinratelimit` | type=Command | source=bot\cogs\security\cog.py:1296 | status=NOT_VERIFIED
+- `/security accountage` | type=Command | source=bot\cogs\security\cog.py:1337 | status=NOT_VERIFIED
+- `/joingate` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/joingate setup` | type=Command | source=bot\cogs\security\joingate.py:42 | status=NOT_VERIFIED
+- `/joingate post` | type=Command | source=bot\cogs\security\joingate.py:98 | status=NOT_VERIFIED
+- `/joingate toggle` | type=Command | source=bot\cogs\security\joingate.py:141 | status=NOT_VERIFIED
+- `/joingate status` | type=Command | source=bot\cogs\security\joingate.py:163 | status=NOT_VERIFIED
+- `/shop` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/shop view` | type=Command | source=bot\cogs\shop\cog.py:417 | status=NOT_VERIFIED
+- `/shop setup` | type=Command | source=bot\cogs\shop\cog.py:422 | status=NOT_VERIFIED
+- `/shop add` | type=Command | source=bot\cogs\shop\cog.py:427 | status=NOT_VERIFIED
+- `/shop edit` | type=Command | source=bot\cogs\shop\cog.py:432 | status=NOT_VERIFIED
+- `/shop remove` | type=Command | source=bot\cogs\shop\cog.py:437 | status=NOT_VERIFIED
+- `/shop item` | type=Command | source=bot\cogs\shop\cog.py:442 | status=NOT_VERIFIED
+- `/shop list` | type=Command | source=bot\cogs\shop\cog.py:447 | status=NOT_VERIFIED
+- `/shop buy` | type=Command | source=bot\cogs\shop\cog.py:451 | status=NOT_VERIFIED
+- `/shop sell` | type=Command | source=bot\cogs\shop\cog.py:456 | status=NOT_VERIFIED
+- `/shop stock` | type=Command | source=bot\cogs\shop\cog.py:461 | status=NOT_VERIFIED
+- `/shop category` | type=Command | source=bot\cogs\shop\cog.py:466 | status=NOT_VERIFIED
+- `/shop categories` | type=Command | source=bot\cogs\shop\cog.py:471 | status=NOT_VERIFIED
+- `/shop history` | type=Command | source=bot\cogs\shop\cog.py:475 | status=NOT_VERIFIED
+- `/shop refund` | type=Command | source=bot\cogs\shop\cog.py:480 | status=NOT_VERIFIED
+- `/shop toggle` | type=Command | source=bot\cogs\shop\cog.py:485 | status=NOT_VERIFIED
+- `/shop stats` | type=Command | source=bot\cogs\shop\cog.py:489 | status=NOT_VERIFIED
+- `/social` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/social profile` | type=Command | source=bot\cogs\social\cog.py:352 | status=NOT_VERIFIED
+- `/social bio` | type=Command | source=bot\cogs\social\cog.py:357 | status=NOT_VERIFIED
+- `/social rep` | type=Command | source=bot\cogs\social\cog.py:362 | status=NOT_VERIFIED
+- `/social marry` | type=Command | source=bot\cogs\social\cog.py:367 | status=NOT_VERIFIED
+- `/social divorce` | type=Command | source=bot\cogs\social\cog.py:372 | status=NOT_VERIFIED
+- `/social leaderboard` | type=Command | source=bot\cogs\social\cog.py:376 | status=NOT_VERIFIED
+- `/social missions` | type=Command | source=bot\cogs\social\cog.py:385 | status=NOT_VERIFIED
+- `/social claim` | type=Command | source=bot\cogs\social\cog.py:409 | status=NOT_VERIFIED
+- `/social badges` | type=Command | source=bot\cogs\social\cog.py:433 | status=NOT_VERIFIED
+- `/social awardbadge` | type=Command | source=bot\cogs\social\cog.py:449 | status=NOT_VERIFIED
+- `/social poll` | type=Command | source=bot\cogs\social\cog.py:471 | status=NOT_VERIFIED
+- `/social vote` | type=Command | source=bot\cogs\social\cog.py:497 | status=NOT_VERIFIED
+- `/social watchlist` | type=Command | source=bot\cogs\social\cog.py:514 | status=NOT_VERIFIED
+- `/social animerec` | type=Command | source=bot\cogs\social\cog.py:566 | status=NOT_VERIFIED
+- `/interact` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/interact ship` | type=Command | source=bot\cogs\social\interactions.py:525 | status=NOT_VERIFIED
+- `/interact couple` | type=Command | source=bot\cogs\social\interactions.py:532 | status=NOT_VERIFIED
+- `/interact mydog` | type=Command | source=bot\cogs\social\interactions.py:539 | status=NOT_VERIFIED
+- `/interact boy` | type=Command | source=bot\cogs\social\interactions.py:545 | status=NOT_VERIFIED
+- `/interact anime` | type=Command | source=bot\cogs\social\interactions.py:551 | status=NOT_VERIFIED
+- `/interact roast` | type=Command | source=bot\cogs\social\interactions.py:558 | status=NOT_VERIFIED
+- `/interact hug` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact kiss` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact cuddle` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact pat` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact slap` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact punch` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact bite` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact boop` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact bonk` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact bully` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact greet` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact handholding` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact knockout` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact lick` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact nom` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact poke` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact highfive` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact tickle` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/interact stare` | type=Command | source=bot\cogs\social\interactions.py:595 | status=NOT_VERIFIED
+- `/react` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/react blush` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react cry` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react dance` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react deredere` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react grin` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react happy` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react pout` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react sleepy` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react smile` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react smug` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react scoff` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react teehee` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react thinking` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react thumbs` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react triggered` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react wag` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react wave` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react cheer` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react outburst` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/react fluster` | type=Command | source=bot\cogs\social\interactions.py:634 | status=NOT_VERIFIED
+- `/soul` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/soul status` | type=Command | source=bot\cogs\soul\cog.py:684 | status=NOT_VERIFIED
+- `/soul stop` | type=Command | source=bot\cogs\soul\cog.py:688 | status=NOT_VERIFIED
+- `/soul settings` | type=Command | source=bot\cogs\soul\cog.py:692 | status=NOT_VERIFIED
+- `/soul history` | type=Command | source=bot\cogs\soul\cog.py:697 | status=NOT_VERIFIED
+- `/soul usage` | type=Command | source=bot\cogs\soul\cog.py:701 | status=NOT_VERIFIED
+- `/soul configure` | type=Command | source=bot\cogs\soul\cog.py:705 | status=NOT_VERIFIED
+- `/soul persona` | type=Command | source=bot\cogs\soul\cog.py:744 | status=NOT_VERIFIED
+- `/soul knowledge` | type=Command | source=bot\cogs\soul\cog.py:770 | status=NOT_VERIFIED
+- `/soul helpdesk` | type=Command | source=bot\cogs\soul\cog.py:846 | status=NOT_VERIFIED
+- `/soul advisory` | type=Command | source=bot\cogs\soul\cog.py:867 | status=NOT_VERIFIED
+- `/soul tools` | type=Command | source=bot\cogs\soul\cog.py:892 | status=NOT_VERIFIED
+- `/soul diagnostics` | type=Command | source=bot\cogs\soul\cog.py:906 | status=NOT_VERIFIED
+- `/soul provider` | type=Command | source=bot\cogs\soul\cog.py:933 | status=NOT_VERIFIED
+- `/starboard` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/starboard setup` | type=Command | source=bot\cogs\starboard\cog.py:258 | status=NOT_VERIFIED
+- `/starboard toggle` | type=Command | source=bot\cogs\starboard\cog.py:308 | status=NOT_VERIFIED
+- `/starboard status` | type=Command | source=bot\cogs\starboard\cog.py:333 | status=NOT_VERIFIED
+- `/ticket` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/ticket setup` | type=Command | source=bot\cogs\tickets\cog.py:489 | status=NOT_VERIFIED
+- `/ticket panel` | type=Command | source=bot\cogs\tickets\cog.py:494 | status=NOT_VERIFIED
+- `/ticket create` | type=Command | source=bot\cogs\tickets\cog.py:499 | status=NOT_VERIFIED
+- `/ticket close` | type=Command | source=bot\cogs\tickets\cog.py:504 | status=NOT_VERIFIED
+- `/ticket reopen` | type=Command | source=bot\cogs\tickets\cog.py:509 | status=NOT_VERIFIED
+- `/ticket claim` | type=Command | source=bot\cogs\tickets\cog.py:513 | status=NOT_VERIFIED
+- `/ticket unclaim` | type=Command | source=bot\cogs\tickets\cog.py:517 | status=NOT_VERIFIED
+- `/ticket add` | type=Command | source=bot\cogs\tickets\cog.py:521 | status=NOT_VERIFIED
+- `/ticket remove` | type=Command | source=bot\cogs\tickets\cog.py:526 | status=NOT_VERIFIED
+- `/ticket lock` | type=Command | source=bot\cogs\tickets\cog.py:531 | status=NOT_VERIFIED
+- `/ticket unlock` | type=Command | source=bot\cogs\tickets\cog.py:535 | status=NOT_VERIFIED
+- `/ticket transcript` | type=Command | source=bot\cogs\tickets\cog.py:539 | status=NOT_VERIFIED
+- `/ticket reason` | type=Command | source=bot\cogs\tickets\cog.py:543 | status=NOT_VERIFIED
+- `/ticket category` | type=Command | source=bot\cogs\tickets\cog.py:548 | status=NOT_VERIFIED
+- `/ticket role` | type=Command | source=bot\cogs\tickets\cog.py:553 | status=NOT_VERIFIED
+- `/ticket limit` | type=Command | source=bot\cogs\tickets\cog.py:558 | status=NOT_VERIFIED
+- `/ticket cooldown` | type=Command | source=bot\cogs\tickets\cog.py:563 | status=NOT_VERIFIED
+- `/ticket stats` | type=Command | source=bot\cogs\tickets\cog.py:568 | status=NOT_VERIFIED
+- `/ticket rating` | type=Command | source=bot\cogs\tickets\cog.py:572 | status=NOT_VERIFIED
+- `/ticket logs` | type=Command | source=bot\cogs\tickets\cog.py:577 | status=NOT_VERIFIED
+- `/ticket delete` | type=Command | source=bot\cogs\tickets\cog.py:582 | status=NOT_VERIFIED
+- `/ticket rename` | type=Command | source=bot\cogs\tickets\cog.py:586 | status=NOT_VERIFIED
+- `/ticket blacklist` | type=Command | source=bot\cogs\tickets\cog.py:591 | status=NOT_VERIFIED
+- `/ticket unblacklist` | type=Command | source=bot\cogs\tickets\cog.py:596 | status=NOT_VERIFIED
+- `/ticket export` | type=Command | source=bot\cogs\tickets\cog.py:601 | status=NOT_VERIFIED
+- `/uno` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/uno create` | type=HybridAppCommand | source=bot\cogs\uno\cog.py:28 | status=NOT_VERIFIED
+- `/uno join` | type=HybridAppCommand | source=bot\cogs\uno\cog.py:39 | status=NOT_VERIFIED
+- `/uno hand` | type=HybridAppCommand | source=bot\cogs\uno\cog.py:48 | status=NOT_VERIFIED
+- `/uno rules` | type=HybridAppCommand | source=bot\cogs\uno\cog.py:59 | status=NOT_VERIFIED
+- `/util` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/util ping` | type=Command | source=bot\cogs\utility\cog.py:58 | status=NOT_VERIFIED
+- `/util uptime` | type=Command | source=bot\cogs\utility\cog.py:98 | status=NOT_VERIFIED
+- `/util botinfo` | type=Command | source=bot\cogs\utility\cog.py:162 | status=NOT_VERIFIED
+- `/util serverinfo` | type=Command | source=bot\cogs\utility\cog.py:225 | status=NOT_VERIFIED
+- `/util userinfo` | type=Command | source=bot\cogs\utility\cog.py:263 | status=NOT_VERIFIED
+- `/util avatar` | type=Command | source=bot\cogs\utility\cog.py:288 | status=NOT_VERIFIED
+- `/util banner` | type=Command | source=bot\cogs\utility\cog.py:317 | status=NOT_VERIFIED
+- `/util invite` | type=Command | source=bot\cogs\utility\cog.py:352 | status=NOT_VERIFIED
+- `/util support` | type=Command | source=bot\cogs\utility\cog.py:380 | status=NOT_VERIFIED
+- `/util membercount` | type=Command | source=bot\cogs\utility\cog.py:411 | status=NOT_VERIFIED
+- `/util roleinfo` | type=Command | source=bot\cogs\utility\cog.py:445 | status=NOT_VERIFIED
+- `/util channelinfo` | type=Command | source=bot\cogs\utility\cog.py:486 | status=NOT_VERIFIED
+- `/util emojiinfo` | type=Command | source=bot\cogs\utility\cog.py:515 | status=NOT_VERIFIED
+- `/util permissions` | type=Command | source=bot\cogs\utility\cog.py:586 | status=NOT_VERIFIED
+- `/util health` | type=Command | source=bot\cogs\utility\cog.py:594 | status=NOT_VERIFIED
+- `/util prefix` | type=Command | source=bot\cogs\utility\cog.py:602 | status=NOT_VERIFIED
+- `/util profile` | type=Command | source=bot\cogs\utility\cog.py:611 | status=NOT_VERIFIED
+- `/help` | type=Command | source=bot\cogs\utility\help.py:1356 | status=NOT_VERIFIED
+- `/suggest` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/suggest submit` | type=Command | source=bot\cogs\utility\suggestions.py:231 | status=NOT_VERIFIED
+- `/suggest channel` | type=Command | source=bot\cogs\utility\suggestions.py:236 | status=NOT_VERIFIED
+- `/suggest approve` | type=Command | source=bot\cogs\utility\suggestions.py:275 | status=NOT_VERIFIED
+- `/suggest deny` | type=Command | source=bot\cogs\utility\suggestions.py:282 | status=NOT_VERIFIED
+- `/suggest implement` | type=Command | source=bot\cogs\utility\suggestions.py:289 | status=NOT_VERIFIED
+- `/welcome` | type=Group | source=None:None | status=NOT_VERIFIED
+- `/welcome welcomestatus` | type=Command | source=bot\cogs\welcome\cog.py:38 | status=NOT_VERIFIED
+- `/welcome welcometest` | type=Command | source=bot\cogs\welcome\cog.py:43 | status=NOT_VERIFIED
+- `/welcome welcomesetup` | type=Command | source=bot\cogs\welcome\cog.py:49 | status=NOT_VERIFIED
+- `/welcome welcomemessage` | type=Command | source=bot\cogs\welcome\cog.py:56 | status=NOT_VERIFIED
+- `/welcome welcomeembed` | type=Command | source=bot\cogs\welcome\cog.py:63 | status=NOT_VERIFIED
+- `/welcome welcomecolor` | type=Command | source=bot\cogs\welcome\cog.py:69 | status=NOT_VERIFIED
+- `/welcome welcomeimage` | type=Command | source=bot\cogs\welcome\cog.py:76 | status=NOT_VERIFIED
+- `/welcome welcomedm` | type=Command | source=bot\cogs\welcome\cog.py:83 | status=NOT_VERIFIED
+- `/welcome welcomeautorole` | type=Command | source=bot\cogs\welcome\cog.py:90 | status=NOT_VERIFIED
+- `/welcome goodbyesetup` | type=Command | source=bot\cogs\welcome\cog.py:97 | status=NOT_VERIFIED
+- `/welcome goodbyemessage` | type=Command | source=bot\cogs\welcome\cog.py:104 | status=NOT_VERIFIED
+- `/welcome goodbyeembed` | type=Command | source=bot\cogs\welcome\cog.py:111 | status=NOT_VERIFIED
+- `/welcome goodbyetest` | type=Command | source=bot\cogs\welcome\cog.py:117 | status=NOT_VERIFIED
+- `/welcome welcomereset` | type=Command | source=bot\cogs\welcome\cog.py:123 | status=NOT_VERIFIED
+
+### Prefix command records (individual)
+- `setupserver` | type=Command | source=bot\cogs\admin\setup_wizard.py:428 | aliases=0 | status=NOT_VERIFIED
+- `leveltoggle` | type=Command | source=bot\cogs\leveling\cog.py:721 | aliases=0 | status=NOT_VERIFIED
+- `case` | type=Command | source=bot\cogs\moderation\cog.py:813 | aliases=0 | status=NOT_VERIFIED
+- `vcdeafen` | type=Command | source=bot\cogs\ownervc\cog.py:643 | aliases=0 | status=NOT_VERIFIED
+- `voteskipsettings` | type=Command | source=bot\cogs\music\cog.py:1406 | aliases=1 | status=NOT_VERIFIED
+- `boy` | type=Command | source=bot\cogs\social\interactions.py:267 | aliases=0 | status=NOT_VERIFIED
+- `vcowner` | type=Command | source=bot\cogs\voice\cog.py:214 | aliases=1 | status=NOT_VERIFIED
+- `setuproles` | type=Command | source=bot\cogs\admin\setup_wizard.py:538 | aliases=0 | status=NOT_VERIFIED
+- `levelchannel` | type=Command | source=bot\cogs\leveling\cog.py:726 | aliases=0 | status=NOT_VERIFIED
+- `modhistory` | type=Command | source=bot\cogs\moderation\cog.py:844 | aliases=0 | status=NOT_VERIFIED
+- `vcundeafen` | type=Command | source=bot\cogs\ownervc\cog.py:677 | aliases=0 | status=NOT_VERIFIED
+- `anime` | type=Command | source=bot\cogs\social\interactions.py:337 | aliases=0 | status=NOT_VERIFIED
+- `setuprr` | type=Command | source=bot\cogs\admin\setup_wizard.py:606 | aliases=1 | status=NOT_VERIFIED
+- `levelmessage` | type=Command | source=bot\cogs\leveling\cog.py:731 | aliases=0 | status=NOT_VERIFIED
+- `tempban` | type=Command | source=bot\cogs\moderation\cog.py:905 | aliases=0 | status=NOT_VERIFIED
+- `musicstatus` | type=Command | source=bot\cogs\music\cog.py:1487 | aliases=2 | status=NOT_VERIFIED
+- `vcdeafenall` | type=Command | source=bot\cogs\ownervc\cog.py:717 | aliases=0 | status=NOT_VERIFIED
+- `hug` | type=Command | source=bot\cogs\social\interactions.py:343 | aliases=0 | status=NOT_VERIFIED
+- `setuplogging` | type=Command | source=bot\cogs\admin\setup_wizard.py:659 | aliases=0 | status=NOT_VERIFIED
+- `levelreward` | type=Command | source=bot\cogs\leveling\cog.py:736 | aliases=0 | status=NOT_VERIFIED
+- `note` | type=Command | source=bot\cogs\moderation\cog.py:958 | aliases=0 | status=NOT_VERIFIED
+- `lavalink` | type=Command | source=bot\cogs\music\cog.py:1521 | aliases=1 | status=NOT_VERIFIED
+- `vcundeafenall` | type=Command | source=bot\cogs\ownervc\cog.py:753 | aliases=0 | status=NOT_VERIFIED
+- `kiss` | type=Command | source=bot\cogs\social\interactions.py:347 | aliases=0 | status=NOT_VERIFIED
+- `vcpanel` | type=Command | source=bot\cogs\admin\owner_panel.py:1139 | aliases=1 | status=NOT_VERIFIED
+- `setupwelcome` | type=Command | source=bot\cogs\admin\setup_wizard.py:709 | aliases=0 | status=NOT_VERIFIED
+- `levelrewards` | type=Command | source=bot\cogs\leveling\cog.py:741 | aliases=0 | status=NOT_VERIFIED
+- `notes` | type=Command | source=bot\cogs\moderation\cog.py:1000 | aliases=0 | status=NOT_VERIFIED
+- `radio` | type=Command | source=bot\cogs\music\cog.py:1607 | aliases=1 | status=NOT_VERIFIED
+- `vclock` | type=Command | source=bot\cogs\ownervc\cog.py:787 | aliases=0 | status=NOT_VERIFIED
+- `cuddle` | type=Command | source=bot\cogs\social\interactions.py:351 | aliases=0 | status=NOT_VERIFIED
+- `governance` | type=Command | source=bot\cogs\admin\owner_panel.py:1144 | aliases=2 | status=NOT_VERIFIED
+- `setupgoodbye` | type=Command | source=bot\cogs\admin\setup_wizard.py:756 | aliases=0 | status=NOT_VERIFIED
+- `levelremovereward` | type=Command | source=bot\cogs\leveling\cog.py:745 | aliases=0 | status=NOT_VERIFIED
+- `caseedit` | type=Command | source=bot\cogs\moderation\cog.py:1070 | aliases=0 | status=NOT_VERIFIED
+- `musicsettings` | type=Command | source=bot\cogs\music\cog.py:1645 | aliases=0 | status=NOT_VERIFIED
+- `vcunlock` | type=Command | source=bot\cogs\ownervc\cog.py:828 | aliases=0 | status=NOT_VERIFIED
+- `pat` | type=Command | source=bot\cogs\social\interactions.py:355 | aliases=0 | status=NOT_VERIFIED
+- `setuprollback` | type=Command | source=bot\cogs\admin\setup_wizard.py:836 | aliases=1 | status=NOT_VERIFIED
+- `syncslash` | type=Command | source=bot\cogs\admin\owner_panel.py:1232 | aliases=1 | status=NOT_VERIFIED
+- `xpadd` | type=Command | source=bot\cogs\leveling\cog.py:750 | aliases=0 | status=NOT_VERIFIED
+- `caseclose` | type=Command | source=bot\cogs\moderation\cog.py:1119 | aliases=0 | status=NOT_VERIFIED
+- `vckick` | type=Command | source=bot\cogs\ownervc\cog.py:206 | aliases=0 | status=NOT_VERIFIED
+- `vchide` | type=Command | source=bot\cogs\ownervc\cog.py:863 | aliases=0 | status=NOT_VERIFIED
+- `pats` | type=Command | source=bot\cogs\social\interactions.py:359 | aliases=0 | status=NOT_VERIFIED
+- `welcomestatus` | type=Command | source=bot\cogs\welcome\cog.py:164 | aliases=1 | status=NOT_VERIFIED
+- `vcstaff` | type=Group | source=bot\cogs\admin\owner_panel.py:1329 | aliases=0 | status=NOT_VERIFIED
+- `autosetup` | type=Command | source=bot\cogs\admin\setup_wizard.py:1028 | aliases=2 | status=NOT_VERIFIED
+- `xpset` | type=Command | source=bot\cogs\leveling\cog.py:755 | aliases=0 | status=NOT_VERIFIED
+- `bulkban` | type=Command | source=bot\cogs\moderation\cog.py:1237 | aliases=0 | status=NOT_VERIFIED
+- `vcshow` | type=Command | source=bot\cogs\ownervc\cog.py:904 | aliases=0 | status=NOT_VERIFIED
+- `slap` | type=Command | source=bot\cogs\social\interactions.py:363 | aliases=0 | status=NOT_VERIFIED
+- `welcometest` | type=Command | source=bot\cogs\welcome\cog.py:203 | aliases=0 | status=NOT_VERIFIED
+- `xpremove` | type=Command | source=bot\cogs\leveling\cog.py:760 | aliases=0 | status=NOT_VERIFIED
+- `bulkkick` | type=Command | source=bot\cogs\moderation\cog.py:1248 | aliases=0 | status=NOT_VERIFIED
+- `vclimit` | type=Command | source=bot\cogs\ownervc\cog.py:942 | aliases=0 | status=NOT_VERIFIED
+- `punch` | type=Command | source=bot\cogs\social\interactions.py:367 | aliases=0 | status=NOT_VERIFIED
+- `welcomesetup` | type=Command | source=bot\cogs\welcome\cog.py:223 | aliases=0 | status=NOT_VERIFIED
+- `bonk` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `xpreset` | type=Command | source=bot\cogs\leveling\cog.py:765 | aliases=0 | status=NOT_VERIFIED
+- `bulktimeout` | type=Command | source=bot\cogs\moderation\cog.py:1259 | aliases=0 | status=NOT_VERIFIED
+- `vcbitrate` | type=Command | source=bot\cogs\ownervc\cog.py:979 | aliases=0 | status=NOT_VERIFIED
+- `bite` | type=Command | source=bot\cogs\social\interactions.py:371 | aliases=0 | status=NOT_VERIFIED
+- `welcomemessage` | type=Command | source=bot\cogs\welcome\cog.py:244 | aliases=1 | status=NOT_VERIFIED
+- `highfive` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `levelreset` | type=Command | source=bot\cogs\leveling\cog.py:770 | aliases=0 | status=NOT_VERIFIED
+- `bulkwarn` | type=Command | source=bot\cogs\moderation\cog.py:1270 | aliases=0 | status=NOT_VERIFIED
+- `vcregion` | type=Command | source=bot\cogs\ownervc\cog.py:1040 | aliases=0 | status=NOT_VERIFIED
+- `boop` | type=Command | source=bot\cogs\social\interactions.py:375 | aliases=0 | status=NOT_VERIFIED
+- `welcomeembed` | type=Command | source=bot\cogs\welcome\cog.py:267 | aliases=0 | status=NOT_VERIFIED
+- `mirror` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `xpcooldown` | type=Command | source=bot\cogs\leveling\cog.py:775 | aliases=0 | status=NOT_VERIFIED
+- `nick` | type=Command | source=bot\cogs\moderation\cog.py:1321 | aliases=1 | status=NOT_VERIFIED
+- `vcdrag` | type=Command | source=bot\cogs\ownervc\cog.py:1086 | aliases=0 | status=NOT_VERIFIED
+- `welcomecolor` | type=Command | source=bot\cogs\welcome\cog.py:294 | aliases=0 | status=NOT_VERIFIED
+- `bodyguard` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `xprange` | type=Command | source=bot\cogs\leveling\cog.py:780 | aliases=0 | status=NOT_VERIFIED
+- `modstats` | type=Command | source=bot\cogs\moderation\cog.py:1361 | aliases=0 | status=NOT_VERIFIED
+- `vcmoveall` | type=Command | source=bot\cogs\ownervc\cog.py:1126 | aliases=0 | status=NOT_VERIFIED
+- `bully` | type=Command | source=bot\cogs\social\interactions.py:383 | aliases=0 | status=NOT_VERIFIED
+- `welcomeimage` | type=Command | source=bot\cogs\welcome\cog.py:319 | aliases=1 | status=NOT_VERIFIED
+- `clone` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `xpmultiplier` | type=Command | source=bot\cogs\leveling\cog.py:785 | aliases=0 | status=NOT_VERIFIED
+- `vcinfo` | type=Command | source=bot\cogs\ownervc\cog.py:1192 | aliases=0 | status=NOT_VERIFIED
+- `greet` | type=Command | source=bot\cogs\social\interactions.py:387 | aliases=0 | status=NOT_VERIFIED
+- `welcomedm` | type=Command | source=bot\cogs\welcome\cog.py:349 | aliases=0 | status=NOT_VERIFIED
+- `duetdance` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `xpexclude` | type=Command | source=bot\cogs\leveling\cog.py:790 | aliases=0 | status=NOT_VERIFIED
+- `vcstats` | type=Command | source=bot\cogs\ownervc\cog.py:1264 | aliases=0 | status=NOT_VERIFIED
+- `handholding` | type=Command | source=bot\cogs\social\interactions.py:391 | aliases=0 | status=NOT_VERIFIED
+- `welcomeautorole` | type=Command | source=bot\cogs\welcome\cog.py:395 | aliases=1 | status=NOT_VERIFIED
+- `pinball` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `levelstats` | type=Command | source=bot\cogs\leveling\cog.py:795 | aliases=0 | status=NOT_VERIFIED
+- `vcloop` | type=Group | source=bot\cogs\ownervc\cog.py:1326 | aliases=0 | status=NOT_VERIFIED
+- `handhold` | type=Command | source=bot\cogs\social\interactions.py:395 | aliases=0 | status=NOT_VERIFIED
+- `goodbyesetup` | type=Command | source=bot\cogs\welcome\cog.py:416 | aliases=0 | status=NOT_VERIFIED
+- `stack` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `hold` | type=Command | source=bot\cogs\social\interactions.py:399 | aliases=0 | status=NOT_VERIFIED
+- `goodbyemessage` | type=Command | source=bot\cogs\welcome\cog.py:437 | aliases=1 | status=NOT_VERIFIED
+- `maze` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `kill` | type=Command | source=bot\cogs\social\interactions.py:403 | aliases=0 | status=NOT_VERIFIED
+- `goodbyeembed` | type=Command | source=bot\cogs\welcome\cog.py:460 | aliases=0 | status=NOT_VERIFIED
+- `tower` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `lick` | type=Command | source=bot\cogs\social\interactions.py:407 | aliases=0 | status=NOT_VERIFIED
+- `ping` | type=Command | source=bot\cogs\utility\cog.py:54 | aliases=1 | status=NOT_VERIFIED
+- `goodbyetest` | type=Command | source=bot\cogs\welcome\cog.py:492 | aliases=0 | status=NOT_VERIFIED
+- `minigolf` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `nom` | type=Command | source=bot\cogs\social\interactions.py:411 | aliases=0 | status=NOT_VERIFIED
+- `uptime` | type=Command | source=bot\cogs\utility\cog.py:94 | aliases=0 | status=NOT_VERIFIED
+- `welcomereset` | type=Command | source=bot\cogs\welcome\cog.py:509 | aliases=0 | status=NOT_VERIFIED
+- `basket` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `poke` | type=Command | source=bot\cogs\social\interactions.py:415 | aliases=0 | status=NOT_VERIFIED
+- `botinfo` | type=Command | source=bot\cogs\utility\cog.py:158 | aliases=2 | status=NOT_VERIFIED
+- `penalty` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `serverinfo` | type=Command | source=bot\cogs\utility\cog.py:221 | aliases=2 | status=NOT_VERIFIED
+- `dodge` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `tickle` | type=Command | source=bot\cogs\social\interactions.py:423 | aliases=0 | status=NOT_VERIFIED
+- `userinfo` | type=Command | source=bot\cogs\utility\cog.py:259 | aliases=2 | status=NOT_VERIFIED
+- `memoryrace` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `stare` | type=Command | source=bot\cogs\social\interactions.py:427 | aliases=0 | status=NOT_VERIFIED
+- `avatar` | type=Command | source=bot\cogs\utility\cog.py:284 | aliases=2 | status=NOT_VERIFIED
+- `combo` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `vcdashboard` | type=Command | source=bot\cogs\ownervc\dashboard.py:2367 | aliases=1 | status=NOT_VERIFIED
+- `cheer` | type=Command | source=bot\cogs\social\interactions.py:431 | aliases=0 | status=NOT_VERIFIED
+- `banner` | type=Command | source=bot\cogs\utility\cog.py:313 | aliases=0 | status=NOT_VERIFIED
+- `booster` | type=Group | source=bot\cogs\booster\cog.py:318 | aliases=0 | status=NOT_VERIFIED
+- `blackoutgame` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `fuck` | type=Command | source=bot\cogs\social\interactions.py:435 | aliases=0 | status=NOT_VERIFIED
+- `invite` | type=Command | source=bot\cogs\utility\cog.py:348 | aliases=0 | status=NOT_VERIFIED
+- `supplydrop` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `lewd` | type=Command | source=bot\cogs\social\interactions.py:439 | aliases=0 | status=NOT_VERIFIED
+- `support` | type=Command | source=bot\cogs\utility\cog.py:376 | aliases=0 | status=NOT_VERIFIED
+- `airdrop` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `blush` | type=Command | source=bot\cogs\social\interactions.py:443 | aliases=0 | status=NOT_VERIFIED
+- `membercount` | type=Command | source=bot\cogs\utility\cog.py:407 | aliases=2 | status=NOT_VERIFIED
+- `evacuation` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `cry` | type=Command | source=bot\cogs\social\interactions.py:447 | aliases=0 | status=NOT_VERIFIED
+- `roleinfo` | type=Command | source=bot\cogs\utility\cog.py:441 | aliases=1 | status=NOT_VERIFIED
+- `meteorfall` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `scoff` | type=Command | source=bot\cogs\social\interactions.py:483 | aliases=0 | status=NOT_VERIFIED
+- `channelinfo` | type=Command | source=bot\cogs\utility\cog.py:482 | aliases=1 | status=NOT_VERIFIED
+- `poweroutage` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `dance` | type=Command | source=bot\cogs\social\interactions.py:451 | aliases=0 | status=NOT_VERIFIED
+- `emojiinfo` | type=Command | source=bot\cogs\utility\cog.py:511 | aliases=1 | status=NOT_VERIFIED
+- `infectionround` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `balance` | type=Command | source=bot\cogs\economy\cog.py:578 | aliases=2 | status=NOT_VERIFIED
+- `deredere` | type=Command | source=bot\cogs\social\interactions.py:455 | aliases=0 | status=NOT_VERIFIED
+- `permissions` | type=Command | source=bot\cogs\utility\cog.py:582 | aliases=1 | status=NOT_VERIFIED
+- `capture` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `bank` | type=Command | source=bot\cogs\economy\cog.py:582 | aliases=0 | status=NOT_VERIFIED
+- `grin` | type=Command | source=bot\cogs\social\interactions.py:459 | aliases=0 | status=NOT_VERIFIED
+- `voicetime` | type=Command | source=bot\cogs\voice\cog.py:95 | aliases=1 | status=NOT_VERIFIED
+- `payload` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `deposit` | type=Command | source=bot\cogs\economy\cog.py:586 | aliases=1 | status=NOT_VERIFIED
+- `happy` | type=Command | source=bot\cogs\social\interactions.py:463 | aliases=0 | status=NOT_VERIFIED
+- `treasuredrop` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `withdraw` | type=Command | source=bot\cogs\economy\cog.py:590 | aliases=1 | status=NOT_VERIFIED
+- `pout` | type=Command | source=bot\cogs\social\interactions.py:467 | aliases=0 | status=NOT_VERIFIED
+- `gravity` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `weekly` | type=Command | source=bot\cogs\economy\cog.py:594 | aliases=1 | status=NOT_VERIFIED
+- `sleepy` | type=Command | source=bot\cogs\social\interactions.py:471 | aliases=0 | status=NOT_VERIFIED
+- `help` | type=Command | source=bot\cogs\utility\help.py:1352 | aliases=0 | status=NOT_VERIFIED
+- `reverseworld` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `work` | type=Command | source=bot\cogs\economy\cog.py:598 | aliases=0 | status=NOT_VERIFIED
+- `smile` | type=Command | source=bot\cogs\social\interactions.py:475 | aliases=0 | status=NOT_VERIFIED
+- `mimic` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `crime` | type=Command | source=bot\cogs\economy\cog.py:602 | aliases=0 | status=NOT_VERIFIED
+- `smug` | type=Command | source=bot\cogs\social\interactions.py:479 | aliases=0 | status=NOT_VERIFIED
+- `vcclaim` | type=Command | source=bot\cogs\voice\cog.py:137 | aliases=1 | status=NOT_VERIFIED
+- `dimensionrift` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `rob` | type=Command | source=bot\cogs\economy\cog.py:606 | aliases=0 | status=NOT_VERIFIED
+- `teehee` | type=Command | source=bot\cogs\social\interactions.py:487 | aliases=0 | status=NOT_VERIFIED
+- `mutationevent` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `pay` | type=Command | source=bot\cogs\economy\cog.py:610 | aliases=1 | status=NOT_VERIFIED
+- `thinking` | type=Command | source=bot\cogs\social\interactions.py:491 | aliases=0 | status=NOT_VERIFIED
+- `spellbattle` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `echo` | type=HybridGroup | source=bot\cogs\echo\cog.py:25 | aliases=0 | status=NOT_VERIFIED
+- `economytop` | type=Command | source=bot\cogs\economy\cog.py:614 | aliases=1 | status=NOT_VERIFIED
+- `staffvc` | type=Command | source=bot\cogs\ownervc\dashboard.py:2521 | aliases=2 | status=NOT_VERIFIED
+- `thumbs` | type=Command | source=bot\cogs\social\interactions.py:495 | aliases=0 | status=NOT_VERIFIED
+- `traproom` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `inventory` | type=Command | source=bot\cogs\economy\cog.py:618 | aliases=1 | status=NOT_VERIFIED
+- `thumbsup` | type=Command | source=bot\cogs\social\interactions.py:499 | aliases=0 | status=NOT_VERIFIED
+- `powerup` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `useitem` | type=Command | source=bot\cogs\economy\cog.py:622 | aliases=0 | status=NOT_VERIFIED
+- `triggered` | type=Command | source=bot\cogs\social\interactions.py:503 | aliases=0 | status=NOT_VERIFIED
+- `meteorescape` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `sellitem` | type=Command | source=bot\cogs\economy\cog.py:626 | aliases=0 | status=NOT_VERIFIED
+- `wag` | type=Command | source=bot\cogs\social\interactions.py:507 | aliases=0 | status=NOT_VERIFIED
+- `vctransfer` | type=Command | source=bot\cogs\voice\cog.py:178 | aliases=1 | status=NOT_VERIFIED
+- `ticketrole` | type=Command | source=bot\cogs\tickets\cog.py:668 | aliases=0 | status=NOT_VERIFIED
+- `randomizer` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `economystats` | type=Command | source=bot\cogs\economy\cog.py:630 | aliases=0 | status=NOT_VERIFIED
+- `rrcreate` | type=Command | source=bot\cogs\reactionroles\cog.py:134 | aliases=0 | status=NOT_VERIFIED
+- `wave` | type=Command | source=bot\cogs\social\interactions.py:511 | aliases=0 | status=NOT_VERIFIED
+- `suggest` | type=Command | source=bot\cogs\utility\suggestions.py:227 | aliases=0 | status=NOT_VERIFIED
+- `adventure` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `economysetup` | type=Command | source=bot\cogs\economy\cog.py:634 | aliases=0 | status=NOT_VERIFIED
+- `battlepet` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `economytoggle` | type=Command | source=bot\cogs\economy\cog.py:639 | aliases=0 | status=NOT_VERIFIED
+- `pettraining` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `economylog` | type=Command | source=bot\cogs\economy\cog.py:644 | aliases=0 | status=NOT_VERIFIED
+- `craft` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `economycooldown` | type=Command | source=bot\cogs\economy\cog.py:648 | aliases=0 | status=NOT_VERIFIED
+- `upgrade` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `ecoadd` | type=Command | source=bot\cogs\economy\cog.py:653 | aliases=0 | status=NOT_VERIFIED
+- `health` | type=Command | source=bot\cogs\utility\system.py:73 | aliases=0 | status=NOT_VERIFIED
+- `dungeon` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `ecoset` | type=Command | source=bot\cogs\economy\cog.py:658 | aliases=0 | status=NOT_VERIFIED
+- `prefix` | type=Command | source=bot\cogs\utility\system.py:120 | aliases=0 | status=NOT_VERIFIED
+- `truth` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `ecominus` | type=Command | source=bot\cogs\economy\cog.py:663 | aliases=0 | status=NOT_VERIFIED
+- `giveaway` | type=Group | source=bot\cogs\giveaways\cog.py:511 | aliases=2 | status=NOT_VERIFIED
+- `logbulkdelete` | type=Command | source=bot\cogs\logging\cog.py:1099 | aliases=0 | status=NOT_VERIFIED
+- `wordguess` | type=Command | source=bot\cogs\minigames\cog.py:681 | aliases=0 | status=NOT_VERIFIED
+- `securitylevel` | type=Command | source=bot\cogs\security\cog.py:1372 | aliases=0 | status=NOT_VERIFIED
+- `ticketrating` | type=Command | source=bot\cogs\tickets\cog.py:687 | aliases=0 | status=NOT_VERIFIED
+- `dare` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `ecoreset` | type=Command | source=bot\cogs\economy\cog.py:668 | aliases=0 | status=NOT_VERIFIED
+- `logmemberjoin` | type=Command | source=bot\cogs\logging\cog.py:1110 | aliases=0 | status=NOT_VERIFIED
+- `trivia` | type=Command | source=bot\cogs\minigames\cog.py:685 | aliases=0 | status=NOT_VERIFIED
+- `securityincident` | type=Command | source=bot\cogs\security\cog.py:1430 | aliases=0 | status=NOT_VERIFIED
+- `ticketlogs` | type=Command | source=bot\cogs\tickets\cog.py:691 | aliases=0 | status=NOT_VERIFIED
+- `reactionbattle` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `logmemberleave` | type=Command | source=bot\cogs\logging\cog.py:1121 | aliases=0 | status=NOT_VERIFIED
+- `dailychallenge` | type=Command | source=bot\cogs\minigames\cog.py:689 | aliases=0 | status=NOT_VERIFIED
+- `ticketdelete` | type=Command | source=bot\cogs\tickets\cog.py:696 | aliases=0 | status=NOT_VERIFIED
+- `perf_status` | type=Command | source=bot\cogs\v2_suite\cog.py:29 | aliases=0 | status=NOT_VERIFIED
+- `secretvote` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `logvoice` | type=Command | source=bot\cogs\logging\cog.py:1132 | aliases=0 | status=NOT_VERIFIED
+- `gamestats` | type=Command | source=bot\cogs\minigames\cog.py:693 | aliases=0 | status=NOT_VERIFIED
+- `ticketrename` | type=Command | source=bot\cogs\tickets\cog.py:701 | aliases=0 | status=NOT_VERIFIED
+- `kb_lookup` | type=Command | source=bot\cogs\v2_suite\cog.py:36 | aliases=0 | status=NOT_VERIFIED
+- `partnerchallenge` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `logroles` | type=Command | source=bot\cogs\logging\cog.py:1143 | aliases=0 | status=NOT_VERIFIED
+- `gameleaderboard` | type=Command | source=bot\cogs\minigames\cog.py:697 | aliases=1 | status=NOT_VERIFIED
+- `shop` | type=Command | source=bot\cogs\shop\cog.py:497 | aliases=0 | status=NOT_VERIFIED
+- `ticketblacklist` | type=Command | source=bot\cogs\tickets\cog.py:705 | aliases=0 | status=NOT_VERIFIED
+- `guesswho` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `logchannels` | type=Command | source=bot\cogs\logging\cog.py:1154 | aliases=0 | status=NOT_VERIFIED
+- `gametoggle` | type=Command | source=bot\cogs\minigames\cog.py:701 | aliases=0 | status=NOT_VERIFIED
+- `shopsetup` | type=Command | source=bot\cogs\shop\cog.py:501 | aliases=0 | status=NOT_VERIFIED
+- `ticketunblacklist` | type=Command | source=bot\cogs\tickets\cog.py:710 | aliases=0 | status=NOT_VERIFIED
+- `eventarena` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `logserver` | type=Command | source=bot\cogs\logging\cog.py:1165 | aliases=0 | status=NOT_VERIFIED
+- `gamecooldown` | type=Command | source=bot\cogs\minigames\cog.py:706 | aliases=0 | status=NOT_VERIFIED
+- `shopadd` | type=Command | source=bot\cogs\shop\cog.py:506 | aliases=0 | status=NOT_VERIFIED
+- `ticketexport` | type=Command | source=bot\cogs\tickets\cog.py:715 | aliases=0 | status=NOT_VERIFIED
+- `arcade` | type=Command | source=bot\cogs\arcade_actions\cog.py:58 | aliases=0 | status=NOT_VERIFIED
+- `logstatuschange` | type=Command | source=bot\cogs\logging\cog.py:1176 | aliases=0 | status=NOT_VERIFIED
+- `gameconfig` | type=Command | source=bot\cogs\minigames\cog.py:711 | aliases=0 | status=NOT_VERIFIED
+- `joingate` | type=Group | source=bot\cogs\security\joingate.py:199 | aliases=0 | status=NOT_VERIFIED
+- `shopedit` | type=Command | source=bot\cogs\shop\cog.py:511 | aliases=0 | status=NOT_VERIFIED
+- `loginvites` | type=Command | source=bot\cogs\logging\cog.py:1181 | aliases=0 | status=NOT_VERIFIED
+- `shopremove` | type=Command | source=bot\cogs\shop\cog.py:516 | aliases=0 | status=NOT_VERIFIED
+- `logtest` | type=Command | source=bot\cogs\logging\cog.py:1219 | aliases=0 | status=NOT_VERIFIED
+- `shopitem` | type=Command | source=bot\cogs\shop\cog.py:521 | aliases=0 | status=NOT_VERIFIED
+- `knowledge` | type=HybridGroup | source=bot\cogs\admin\memory.py:56 | aliases=0 | status=NOT_VERIFIED
+- `log` | type=Group | source=bot\cogs\logging\cog.py:1232 | aliases=0 | status=NOT_VERIFIED
+- `shopitems` | type=Command | source=bot\cogs\shop\cog.py:525 | aliases=0 | status=NOT_VERIFIED
+- `shopbuy` | type=Command | source=bot\cogs\shop\cog.py:529 | aliases=0 | status=NOT_VERIFIED
+- `appeal` | type=Group | source=bot\cogs\moderation\appeals.py:363 | aliases=0 | status=NOT_VERIFIED
+- `shopsell` | type=Command | source=bot\cogs\shop\cog.py:533 | aliases=0 | status=NOT_VERIFIED
+- `securitypanel` | type=Command | source=bot\cogs\security\panel.py:792 | aliases=1 | status=NOT_VERIFIED
+- `shopstock` | type=Command | source=bot\cogs\shop\cog.py:537 | aliases=0 | status=NOT_VERIFIED
+- `automodenable` | type=Command | source=bot\cogs\automod\cog.py:237 | aliases=0 | status=NOT_VERIFIED
+- `ban` | type=Command | source=bot\cogs\moderation\cog.py:203 | aliases=0 | status=NOT_VERIFIED
+- `shopcategory` | type=Command | source=bot\cogs\shop\cog.py:542 | aliases=0 | status=NOT_VERIFIED
+- `setprefix` | type=Command | source=bot\cogs\admin\cog.py:70 | aliases=0 | status=NOT_VERIFIED
+- `automoddisable` | type=Command | source=bot\cogs\automod\cog.py:242 | aliases=0 | status=NOT_VERIFIED
+- `mentionalert` | type=HybridGroup | source=bot\cogs\mention_notify\cog.py:336 | aliases=0 | status=NOT_VERIFIED
+- `shopcategories` | type=Command | source=bot\cogs\shop\cog.py:547 | aliases=0 | status=NOT_VERIFIED
+- `rolename` | type=Command | source=bot\cogs\admin\cog.py:267 | aliases=0 | status=NOT_VERIFIED
+- `automodrules` | type=Command | source=bot\cogs\automod\cog.py:284 | aliases=0 | status=NOT_VERIFIED
+- `shophistory` | type=Command | source=bot\cogs\shop\cog.py:551 | aliases=0 | status=NOT_VERIFIED
+- `rolehoist` | type=Command | source=bot\cogs\admin\cog.py:294 | aliases=0 | status=NOT_VERIFIED
+- `automodstats` | type=Command | source=bot\cogs\automod\cog.py:351 | aliases=0 | status=NOT_VERIFIED
+- `rrremove` | type=Command | source=bot\cogs\reactionroles\cog.py:169 | aliases=1 | status=NOT_VERIFIED
+- `shoprefund` | type=Command | source=bot\cogs\shop\cog.py:555 | aliases=0 | status=NOT_VERIFIED
+- `soultest` | type=Command | source=bot\cogs\soul\cog.py:374 | aliases=1 | status=NOT_VERIFIED
+- `rolementionable` | type=Command | source=bot\cogs\admin\cog.py:321 | aliases=0 | status=NOT_VERIFIED
+- `filterbadwords` | type=Command | source=bot\cogs\automod\cog.py:391 | aliases=0 | status=NOT_VERIFIED
+- `shoptoggle` | type=Command | source=bot\cogs\shop\cog.py:560 | aliases=0 | status=NOT_VERIFIED
+- `soul` | type=Group | source=bot\cogs\soul\cog.py:582 | aliases=0 | status=NOT_VERIFIED
+- `uno` | type=HybridGroup | source=bot\cogs\uno\cog.py:24 | aliases=0 | status=NOT_VERIFIED
+- `roleadd` | type=Command | source=bot\cogs\admin\cog.py:349 | aliases=2 | status=NOT_VERIFIED
+- `filterinvites` | type=Command | source=bot\cogs\automod\cog.py:406 | aliases=0 | status=NOT_VERIFIED
+- `play` | type=Command | source=bot\cogs\music\cog.py:432 | aliases=1 | status=NOT_VERIFIED
+- `shopstats` | type=Command | source=bot\cogs\shop\cog.py:565 | aliases=0 | status=NOT_VERIFIED
+- `starboard` | type=Group | source=bot\cogs\starboard\cog.py:362 | aliases=0 | status=NOT_VERIFIED
+- `roleremove` | type=Command | source=bot\cogs\admin\cog.py:377 | aliases=2 | status=NOT_VERIFIED
+- `ops` | type=HybridGroup | source=bot\cogs\admin\ops.py:22 | aliases=0 | status=NOT_VERIFIED
+- `filterlinks` | type=Command | source=bot\cogs\automod\cog.py:421 | aliases=0 | status=NOT_VERIFIED
+- `search` | type=Command | source=bot\cogs\music\cog.py:510 | aliases=1 | status=NOT_VERIFIED
+- `setserververification` | type=Command | source=bot\cogs\admin\cog.py:415 | aliases=1 | status=NOT_VERIFIED
+- `filtercaps` | type=Command | source=bot\cogs\automod\cog.py:436 | aliases=0 | status=NOT_VERIFIED
+- `pause` | type=Command | source=bot\cogs\music\cog.py:549 | aliases=0 | status=NOT_VERIFIED
+- `rulesadd` | type=Command | source=bot\cogs\admin\cog.py:437 | aliases=0 | status=NOT_VERIFIED
+- `filteremoji` | type=Command | source=bot\cogs\automod\cog.py:451 | aliases=0 | status=NOT_VERIFIED
+- `logging` | type=Group | source=bot\cogs\logging\cog.py:1267 | aliases=0 | status=NOT_VERIFIED
+- `resume` | type=Command | source=bot\cogs\music\cog.py:576 | aliases=1 | status=NOT_VERIFIED
+- `rulesremove` | type=Command | source=bot\cogs\admin\cog.py:460 | aliases=0 | status=NOT_VERIFIED
+- `filtermentions` | type=Command | source=bot\cogs\automod\cog.py:466 | aliases=0 | status=NOT_VERIFIED
+- `skip` | type=Command | source=bot\cogs\music\cog.py:626 | aliases=2 | status=NOT_VERIFIED
+- `ruleslist` | type=Command | source=bot\cogs\admin\cog.py:491 | aliases=1 | status=NOT_VERIFIED
+- `filterflood` | type=Command | source=bot\cogs\automod\cog.py:481 | aliases=0 | status=NOT_VERIFIED
+- `forceskip` | type=Command | source=bot\cogs\music\cog.py:643 | aliases=1 | status=NOT_VERIFIED
+- `coinflip` | type=Command | source=bot\cogs\fun\cog.py:82 | aliases=2 | status=NOT_VERIFIED
+- `previous` | type=Command | source=bot\cogs\music\cog.py:665 | aliases=2 | status=NOT_VERIFIED
+- `filterzalgo` | type=Command | source=bot\cogs\automod\cog.py:496 | aliases=0 | status=NOT_VERIFIED
+- `serverstats` | type=Command | source=bot\cogs\admin\cog.py:528 | aliases=0 | status=NOT_VERIFIED
+- `rolehierarchy` | type=Command | source=bot\cogs\admin\cog.py:556 | aliases=2 | status=NOT_VERIFIED
+- `invitewhitelist` | type=Command | source=bot\cogs\automod\cog.py:568 | aliases=0 | status=NOT_VERIFIED
+- `roll` | type=Command | source=bot\cogs\fun\cog.py:172 | aliases=1 | status=NOT_VERIFIED
+- `voicelevel` | type=Command | source=bot\cogs\leveling\cog.py:700 | aliases=2 | status=NOT_VERIFIED
+- `stop` | type=Command | source=bot\cogs\music\cog.py:686 | aliases=0 | status=NOT_VERIFIED
+- `securitystatus` | type=Command | source=bot\cogs\security\cog.py:218 | aliases=0 | status=NOT_VERIFIED
+- `permissionaudit` | type=Command | source=bot\cogs\admin\cog.py:597 | aliases=1 | status=NOT_VERIFIED
+- `badwordsadd` | type=Command | source=bot\cogs\automod\cog.py:612 | aliases=0 | status=NOT_VERIFIED
+- `8ball` | type=Command | source=bot\cogs\fun\cog.py:209 | aliases=1 | status=NOT_VERIFIED
+- `disconnect` | type=Command | source=bot\cogs\music\cog.py:707 | aliases=2 | status=NOT_VERIFIED
+- `antinuke` | type=Command | source=bot\cogs\security\cog.py:261 | aliases=0 | status=NOT_VERIFIED
+- `badwordsremove` | type=Command | source=bot\cogs\automod\cog.py:648 | aliases=0 | status=NOT_VERIFIED
+- `challenge` | type=Command | source=bot\cogs\fun\cog.py:241 | aliases=2 | status=NOT_VERIFIED
+- `gay` | type=Command | source=bot\cogs\fun\ratings.py:281 | aliases=0 | status=NOT_VERIFIED
+- `join` | type=Command | source=bot\cogs\music\cog.py:722 | aliases=1 | status=NOT_VERIFIED
+- `antiraid` | type=Command | source=bot\cogs\security\cog.py:304 | aliases=0 | status=NOT_VERIFIED
+- `badwordslist` | type=Command | source=bot\cogs\automod\cog.py:686 | aliases=0 | status=NOT_VERIFIED
+- `mathduel` | type=Command | source=bot\cogs\fun\cog.py:315 | aliases=2 | status=NOT_VERIFIED
+- `howgay` | type=Command | source=bot\cogs\fun\ratings.py:285 | aliases=0 | status=NOT_VERIFIED
+- `nowplaying` | type=Command | source=bot\cogs\music\cog.py:746 | aliases=2 | status=NOT_VERIFIED
+- `antispam` | type=Command | source=bot\cogs\security\cog.py:347 | aliases=0 | status=NOT_VERIFIED
+- `vault` | type=Group | source=bot\cogs\vault\cog.py:795 | aliases=0 | status=NOT_VERIFIED
+- `automod` | type=Command | source=bot\cogs\automod\cog.py:210 | aliases=0 | status=NOT_VERIFIED
+- `capslimit` | type=Command | source=bot\cogs\automod\cog.py:715 | aliases=0 | status=NOT_VERIFIED
+- `ask` | type=Command | source=bot\cogs\fun\cog.py:385 | aliases=2 | status=NOT_VERIFIED
+- `gaymeter` | type=Command | source=bot\cogs\fun\ratings.py:289 | aliases=0 | status=NOT_VERIFIED
+- `volume` | type=Command | source=bot\cogs\music\cog.py:772 | aliases=2 | status=NOT_VERIFIED
+- `antiphishing` | type=Command | source=bot\cogs\security\cog.py:390 | aliases=0 | status=NOT_VERIFIED
+- `intelligence` | type=HybridGroup | source=bot\cogs\admin\intelligence.py:13 | aliases=0 | status=NOT_VERIFIED
+- `emojilimit` | type=Command | source=bot\cogs\automod\cog.py:745 | aliases=0 | status=NOT_VERIFIED
+- `summarize` | type=Command | source=bot\cogs\fun\cog.py:407 | aliases=2 | status=NOT_VERIFIED
+- `lesbian` | type=Command | source=bot\cogs\fun\ratings.py:293 | aliases=0 | status=NOT_VERIFIED
+- `queue` | type=Command | source=bot\cogs\music\cog.py:797 | aliases=1 | status=NOT_VERIFIED
+- `antibot` | type=Command | source=bot\cogs\security\cog.py:433 | aliases=0 | status=NOT_VERIFIED
+- `mentionlimit` | type=Command | source=bot\cogs\automod\cog.py:778 | aliases=0 | status=NOT_VERIFIED
+- `rewrite` | type=Command | source=bot\cogs\fun\cog.py:418 | aliases=1 | status=NOT_VERIFIED
+- `cute` | type=Command | source=bot\cogs\fun\ratings.py:297 | aliases=0 | status=NOT_VERIFIED
+- `clear` | type=Command | source=bot\cogs\music\cog.py:817 | aliases=2 | status=NOT_VERIFIED
+- `antibanthreshold` | type=Command | source=bot\cogs\security\cog.py:462 | aliases=0 | status=NOT_VERIFIED
+- `floodlimit` | type=Command | source=bot\cogs\automod\cog.py:814 | aliases=0 | status=NOT_VERIFIED
+- `vibecheck` | type=Command | source=bot\cogs\fun\cog.py:430 | aliases=1 | status=NOT_VERIFIED
+- `howhot` | type=Command | source=bot\cogs\fun\ratings.py:301 | aliases=0 | status=NOT_VERIFIED
+- `remove` | type=Command | source=bot\cogs\music\cog.py:840 | aliases=1 | status=NOT_VERIFIED
+- `antikickthreshold` | type=Command | source=bot\cogs\security\cog.py:491 | aliases=0 | status=NOT_VERIFIED
+- `ticketsetup` | type=Command | source=bot\cogs\tickets\cog.py:609 | aliases=0 | status=NOT_VERIFIED
+- `automodruleadd` | type=Command | source=bot\cogs\automod\cog.py:859 | aliases=0 | status=NOT_VERIFIED
+- `fortune` | type=Command | source=bot\cogs\fun\cog.py:440 | aliases=0 | status=NOT_VERIFIED
+- `horny` | type=Command | source=bot\cogs\fun\ratings.py:305 | aliases=0 | status=NOT_VERIFIED
+- `shuffle` | type=Command | source=bot\cogs\music\cog.py:865 | aliases=1 | status=NOT_VERIFIED
+- `rrbuttonpanel` | type=Command | source=bot\cogs\reactionroles\cog.py:208 | aliases=0 | status=NOT_VERIFIED
+- `antichannelthreshold` | type=Command | source=bot\cogs\security\cog.py:520 | aliases=0 | status=NOT_VERIFIED
+- `ticketpanel` | type=Command | source=bot\cogs\tickets\cog.py:614 | aliases=0 | status=NOT_VERIFIED
+- `automodruleremove` | type=Command | source=bot\cogs\automod\cog.py:893 | aliases=0 | status=NOT_VERIFIED
+- `compliment` | type=Command | source=bot\cogs\fun\cog.py:457 | aliases=1 | status=NOT_VERIFIED
+- `tharki` | type=Command | source=bot\cogs\fun\ratings.py:309 | aliases=0 | status=NOT_VERIFIED
+- `loop` | type=Command | source=bot\cogs\music\cog.py:903 | aliases=1 | status=NOT_VERIFIED
+- `rrbuttonadd` | type=Command | source=bot\cogs\reactionroles\cog.py:285 | aliases=0 | status=NOT_VERIFIED
+- `antirolethreshold` | type=Command | source=bot\cogs\security\cog.py:549 | aliases=0 | status=NOT_VERIFIED
+- `ticketcreate` | type=Command | source=bot\cogs\tickets\cog.py:619 | aliases=0 | status=NOT_VERIFIED
+- `voicestats` | type=Command | source=bot\cogs\voice\cog.py:60 | aliases=2 | status=NOT_VERIFIED
+- `automodruleedit` | type=Command | source=bot\cogs\automod\cog.py:947 | aliases=0 | status=NOT_VERIFIED
+- `rate` | type=Command | source=bot\cogs\fun\cog.py:471 | aliases=0 | status=NOT_VERIFIED
+- `dumb` | type=Command | source=bot\cogs\fun\ratings.py:313 | aliases=0 | status=NOT_VERIFIED
+- `skipto` | type=Command | source=bot\cogs\music\cog.py:932 | aliases=1 | status=NOT_VERIFIED
+- `rrbuttonremove` | type=Command | source=bot\cogs\reactionroles\cog.py:319 | aliases=1 | status=NOT_VERIFIED
+- `securitywindow` | type=Command | source=bot\cogs\security\cog.py:578 | aliases=0 | status=NOT_VERIFIED
+- `ticketclose` | type=Command | source=bot\cogs\tickets\cog.py:623 | aliases=0 | status=NOT_VERIFIED
+- `automodexempt` | type=Command | source=bot\cogs\automod\cog.py:1057 | aliases=0 | status=NOT_VERIFIED
+- `simprate` | type=Command | source=bot\cogs\fun\ratings.py:317 | aliases=0 | status=NOT_VERIFIED
+- `autoplay` | type=Command | source=bot\cogs\music\cog.py:957 | aliases=1 | status=NOT_VERIFIED
+- `rrmenucreate` | type=Command | source=bot\cogs\reactionroles\cog.py:358 | aliases=0 | status=NOT_VERIFIED
+- `securitypunish` | type=Command | source=bot\cogs\security\cog.py:659 | aliases=0 | status=NOT_VERIFIED
+- `ticketreopen` | type=Command | source=bot\cogs\tickets\cog.py:627 | aliases=0 | status=NOT_VERIFIED
+- `automodlogs` | type=Command | source=bot\cogs\automod\cog.py:1101 | aliases=0 | status=NOT_VERIFIED
+- `toxic` | type=Command | source=bot\cogs\fun\ratings.py:321 | aliases=0 | status=NOT_VERIFIED
+- `247` | type=Command | source=bot\cogs\music\cog.py:982 | aliases=2 | status=NOT_VERIFIED
+- `rrmenuadd` | type=Command | source=bot\cogs\reactionroles\cog.py:391 | aliases=0 | status=NOT_VERIFIED
+- `securitylogchannel` | type=Command | source=bot\cogs\security\cog.py:696 | aliases=0 | status=NOT_VERIFIED
+- `ticketclaim` | type=Command | source=bot\cogs\tickets\cog.py:631 | aliases=0 | status=NOT_VERIFIED
+- `ownerpanel` | type=Command | source=bot\cogs\admin\owner_panel.py:1105 | aliases=3 | status=NOT_VERIFIED
+- `domainallowlist` | type=Command | source=bot\cogs\automod\cog.py:1412 | aliases=0 | status=NOT_VERIFIED
+- `brainrate` | type=Command | source=bot\cogs\fun\ratings.py:325 | aliases=0 | status=NOT_VERIFIED
+- `logchannel` | type=Command | source=bot\cogs\logging\cog.py:340 | aliases=1 | status=NOT_VERIFIED
+- `unban` | type=Command | source=bot\cogs\moderation\cog.py:259 | aliases=0 | status=NOT_VERIFIED
+- `bassboost` | type=Command | source=bot\cogs\music\cog.py:1011 | aliases=1 | status=NOT_VERIFIED
+- `rrmenuremove` | type=Command | source=bot\cogs\reactionroles\cog.py:412 | aliases=0 | status=NOT_VERIFIED
+- `trustedadd` | type=Command | source=bot\cogs\security\cog.py:745 | aliases=0 | status=NOT_VERIFIED
+- `ticketunclaim` | type=Command | source=bot\cogs\tickets\cog.py:635 | aliases=0 | status=NOT_VERIFIED
+- `memory` | type=HybridGroup | source=bot\cogs\admin\memory.py:22 | aliases=0 | status=NOT_VERIFIED
+- `automodsync` | type=Command | source=bot\cogs\automod\cog.py:1417 | aliases=0 | status=NOT_VERIFIED
+- `chutiya` | type=Command | source=bot\cogs\fun\ratings.py:329 | aliases=0 | status=NOT_VERIFIED
+- `logstatus` | type=Command | source=bot\cogs\logging\cog.py:508 | aliases=0 | status=NOT_VERIFIED
+- `kick` | type=Command | source=bot\cogs\moderation\cog.py:318 | aliases=0 | status=NOT_VERIFIED
+- `nightcore` | type=Command | source=bot\cogs\music\cog.py:1019 | aliases=1 | status=NOT_VERIFIED
+- `rrlist` | type=Command | source=bot\cogs\reactionroles\cog.py:454 | aliases=0 | status=NOT_VERIFIED
+- `trustedremove` | type=Command | source=bot\cogs\security\cog.py:786 | aliases=0 | status=NOT_VERIFIED
+- `ticketadd` | type=Command | source=bot\cogs\tickets\cog.py:639 | aliases=0 | status=NOT_VERIFIED
+- `automodconfig` | type=Command | source=bot\cogs\automod\cog.py:1451 | aliases=0 | status=NOT_VERIFIED
+- `iq` | type=Command | source=bot\cogs\fun\ratings.py:333 | aliases=0 | status=NOT_VERIFIED
+- `autolog` | type=Command | source=bot\cogs\logging\cog.py:698 | aliases=0 | status=NOT_VERIFIED
+- `betflip` | type=Command | source=bot\cogs\minigames\cog.py:622 | aliases=1 | status=NOT_VERIFIED
+- `timeout` | type=Command | source=bot\cogs\moderation\cog.py:384 | aliases=1 | status=NOT_VERIFIED
+- `vaporwave` | type=Command | source=bot\cogs\music\cog.py:1027 | aliases=1 | status=NOT_VERIFIED
+- `rrdelete` | type=Command | source=bot\cogs\reactionroles\cog.py:474 | aliases=0 | status=NOT_VERIFIED
+- `trustedlist` | type=Command | source=bot\cogs\security\cog.py:835 | aliases=0 | status=NOT_VERIFIED
+- `ticketremove` | type=Command | source=bot\cogs\tickets\cog.py:643 | aliases=0 | status=NOT_VERIFIED
+- `automodreset` | type=Command | source=bot\cogs\automod\cog.py:1479 | aliases=0 | status=NOT_VERIFIED
+- `genius` | type=Command | source=bot\cogs\fun\ratings.py:337 | aliases=0 | status=NOT_VERIFIED
+- `logdelete` | type=Command | source=bot\cogs\logging\cog.py:914 | aliases=0 | status=NOT_VERIFIED
+- `betdice` | type=Command | source=bot\cogs\minigames\cog.py:626 | aliases=1 | status=NOT_VERIFIED
+- `untimeout` | type=Command | source=bot\cogs\moderation\cog.py:434 | aliases=1 | status=NOT_VERIFIED
+- `8d` | type=Command | source=bot\cogs\music\cog.py:1035 | aliases=1 | status=NOT_VERIFIED
+- `vcban` | type=Command | source=bot\cogs\ownervc\cog.py:256 | aliases=0 | status=NOT_VERIFIED
+- `rredit` | type=Command | source=bot\cogs\reactionroles\cog.py:510 | aliases=0 | status=NOT_VERIFIED
+- `lockdown` | type=Command | source=bot\cogs\security\cog.py:882 | aliases=0 | status=NOT_VERIFIED
+- `ticketlock` | type=Command | source=bot\cogs\tickets\cog.py:647 | aliases=0 | status=NOT_VERIFIED
+- `automodtest` | type=Command | source=bot\cogs\automod\cog.py:1514 | aliases=0 | status=NOT_VERIFIED
+- `logtoggle` | type=Command | source=bot\cogs\logging\cog.py:935 | aliases=0 | status=NOT_VERIFIED
+- `rps` | type=Command | source=bot\cogs\minigames\cog.py:630 | aliases=0 | status=NOT_VERIFIED
+- `warn` | type=Command | source=bot\cogs\moderation\cog.py:486 | aliases=0 | status=NOT_VERIFIED
+- `resetfilters` | type=Command | source=bot\cogs\music\cog.py:1043 | aliases=2 | status=NOT_VERIFIED
+- `vcunban` | type=Command | source=bot\cogs\ownervc\cog.py:323 | aliases=0 | status=NOT_VERIFIED
+- `rrlimit` | type=Command | source=bot\cogs\reactionroles\cog.py:540 | aliases=0 | status=NOT_VERIFIED
+- `unlockdown` | type=Command | source=bot\cogs\security\cog.py:930 | aliases=0 | status=NOT_VERIFIED
+- `ticketunlock` | type=Command | source=bot\cogs\tickets\cog.py:651 | aliases=0 | status=NOT_VERIFIED
+- `autorelationship` | type=Command | source=bot\cogs\fun\ratings.py:345 | aliases=0 | status=NOT_VERIFIED
+- `logignorechannel` | type=Command | source=bot\cogs\logging\cog.py:960 | aliases=0 | status=NOT_VERIFIED
+- `roulette` | type=Command | source=bot\cogs\minigames\cog.py:653 | aliases=2 | status=NOT_VERIFIED
+- `warnings` | type=Command | source=bot\cogs\moderation\cog.py:532 | aliases=2 | status=NOT_VERIFIED
+- `lyrics` | type=Command | source=bot\cogs\music\cog.py:1093 | aliases=1 | status=NOT_VERIFIED
+- `vckickall` | type=Command | source=bot\cogs\ownervc\cog.py:368 | aliases=0 | status=NOT_VERIFIED
+- `rrexclusive` | type=Command | source=bot\cogs\reactionroles\cog.py:567 | aliases=0 | status=NOT_VERIFIED
+- `securityreset` | type=Command | source=bot\cogs\security\cog.py:1006 | aliases=0 | status=NOT_VERIFIED
+- `profile` | type=Command | source=bot\cogs\social\cog.py:577 | aliases=0 | status=NOT_VERIFIED
+- `tickettranscript` | type=Command | source=bot\cogs\tickets\cog.py:655 | aliases=0 | status=NOT_VERIFIED
+- `roast` | type=Command | source=bot\cogs\fun\ratings.py:349 | aliases=0 | status=NOT_VERIFIED
+- `logignorerole` | type=Command | source=bot\cogs\logging\cog.py:983 | aliases=0 | status=NOT_VERIFIED
+- `diceduel` | type=Command | source=bot\cogs\minigames\cog.py:657 | aliases=1 | status=NOT_VERIFIED
+- `clearwarns` | type=Command | source=bot\cogs\moderation\cog.py:568 | aliases=1 | status=NOT_VERIFIED
+- `playlistcreate` | type=Command | source=bot\cogs\music\cog.py:1123 | aliases=1 | status=NOT_VERIFIED
+- `vcbanall` | type=Command | source=bot\cogs\ownervc\cog.py:415 | aliases=0 | status=NOT_VERIFIED
+- `rrrequiredrole` | type=Command | source=bot\cogs\reactionroles\cog.py:594 | aliases=0 | status=NOT_VERIFIED
+- `securitylogs` | type=Command | source=bot\cogs\security\cog.py:1077 | aliases=0 | status=NOT_VERIFIED
+- `bio` | type=Command | source=bot\cogs\social\cog.py:581 | aliases=0 | status=NOT_VERIFIED
+- `ticketreason` | type=Command | source=bot\cogs\tickets\cog.py:659 | aliases=0 | status=NOT_VERIFIED
+- `logfilter` | type=Command | source=bot\cogs\logging\cog.py:1008 | aliases=0 | status=NOT_VERIFIED
+- `tictactoe` | type=Command | source=bot\cogs\minigames\cog.py:661 | aliases=1 | status=NOT_VERIFIED
+- `purge` | type=Command | source=bot\cogs\moderation\cog.py:615 | aliases=2 | status=NOT_VERIFIED
+- `playlistadd` | type=Command | source=bot\cogs\music\cog.py:1179 | aliases=1 | status=NOT_VERIFIED
+- `vcunbanall` | type=Command | source=bot\cogs\ownervc\cog.py:454 | aliases=0 | status=NOT_VERIFIED
+- `rrrefresh` | type=Command | source=bot\cogs\reactionroles\cog.py:623 | aliases=0 | status=NOT_VERIFIED
+- `securityaudit` | type=Command | source=bot\cogs\security\cog.py:1156 | aliases=0 | status=NOT_VERIFIED
+- `rep` | type=Command | source=bot\cogs\social\cog.py:585 | aliases=0 | status=NOT_VERIFIED
+- `ticketcategory` | type=Command | source=bot\cogs\tickets\cog.py:663 | aliases=0 | status=NOT_VERIFIED
+- `voicetop` | type=Command | source=bot\cogs\leveling\cog.py:704 | aliases=1 | status=NOT_VERIFIED
+- `loghistory` | type=Command | source=bot\cogs\logging\cog.py:1039 | aliases=0 | status=NOT_VERIFIED
+- `connectfour` | type=Command | source=bot\cogs\minigames\cog.py:665 | aliases=1 | status=NOT_VERIFIED
+- `lock` | type=Command | source=bot\cogs\moderation\cog.py:656 | aliases=0 | status=NOT_VERIFIED
+- `playlistplay` | type=Command | source=bot\cogs\music\cog.py:1234 | aliases=1 | status=NOT_VERIFIED
+- `vcmute` | type=Command | source=bot\cogs\ownervc\cog.py:492 | aliases=0 | status=NOT_VERIFIED
+- `rrlogs` | type=Command | source=bot\cogs\reactionroles\cog.py:661 | aliases=0 | status=NOT_VERIFIED
+- `securitywhitelist` | type=Command | source=bot\cogs\security\cog.py:1198 | aliases=0 | status=NOT_VERIFIED
+- `marry` | type=Command | source=bot\cogs\social\cog.py:589 | aliases=0 | status=NOT_VERIFIED
+- `ship` | type=Command | source=bot\cogs\social\interactions.py:176 | aliases=2 | status=NOT_VERIFIED
+- `rank` | type=Command | source=bot\cogs\leveling\cog.py:708 | aliases=1 | status=NOT_VERIFIED
+- `logclear` | type=Command | source=bot\cogs\logging\cog.py:1057 | aliases=0 | status=NOT_VERIFIED
+- `blackjack` | type=Command | source=bot\cogs\minigames\cog.py:669 | aliases=2 | status=NOT_VERIFIED
+- `unlock` | type=Command | source=bot\cogs\moderation\cog.py:693 | aliases=0 | status=NOT_VERIFIED
+- `playlistlist` | type=Command | source=bot\cogs\music\cog.py:1269 | aliases=2 | status=NOT_VERIFIED
+- `vcunmute` | type=Command | source=bot\cogs\ownervc\cog.py:526 | aliases=0 | status=NOT_VERIFIED
+- `antinukeconfig` | type=Command | source=bot\cogs\security\cog.py:1257 | aliases=0 | status=NOT_VERIFIED
+- `divorce` | type=Command | source=bot\cogs\social\cog.py:593 | aliases=0 | status=NOT_VERIFIED
+- `shipp` | type=Command | source=bot\cogs\social\interactions.py:180 | aliases=0 | status=NOT_VERIFIED
+- `ticketlimit` | type=Command | source=bot\cogs\tickets\cog.py:673 | aliases=0 | status=NOT_VERIFIED
+- `leaderboard` | type=Command | source=bot\cogs\leveling\cog.py:712 | aliases=2 | status=NOT_VERIFIED
+- `logmsgdelete` | type=Command | source=bot\cogs\logging\cog.py:1077 | aliases=0 | status=NOT_VERIFIED
+- `higherlower` | type=Command | source=bot\cogs\minigames\cog.py:673 | aliases=1 | status=NOT_VERIFIED
+- `slowmode` | type=Command | source=bot\cogs\moderation\cog.py:733 | aliases=1 | status=NOT_VERIFIED
+- `playlistdelete` | type=Command | source=bot\cogs\music\cog.py:1293 | aliases=1 | status=NOT_VERIFIED
+- `vcmuteall` | type=Command | source=bot\cogs\ownervc\cog.py:570 | aliases=0 | status=NOT_VERIFIED
+- `joinratelimit` | type=Command | source=bot\cogs\security\cog.py:1291 | aliases=0 | status=NOT_VERIFIED
+- `sociallb` | type=Command | source=bot\cogs\social\cog.py:597 | aliases=2 | status=NOT_VERIFIED
+- `couple` | type=Command | source=bot\cogs\social\interactions.py:218 | aliases=0 | status=NOT_VERIFIED
+- `ticketcooldown` | type=Command | source=bot\cogs\tickets\cog.py:678 | aliases=0 | status=NOT_VERIFIED
+- `levelsetup` | type=Command | source=bot\cogs\leveling\cog.py:716 | aliases=0 | status=NOT_VERIFIED
+- `logmsgedit` | type=Command | source=bot\cogs\logging\cog.py:1088 | aliases=0 | status=NOT_VERIFIED
+- `guessnumber` | type=Command | source=bot\cogs\minigames\cog.py:677 | aliases=0 | status=NOT_VERIFIED
+- `softban` | type=Command | source=bot\cogs\moderation\cog.py:777 | aliases=0 | status=NOT_VERIFIED
+- `djrole` | type=Command | source=bot\cogs\music\cog.py:1378 | aliases=1 | status=NOT_VERIFIED
+- `vcunmuteall` | type=Command | source=bot\cogs\ownervc\cog.py:606 | aliases=0 | status=NOT_VERIFIED
+- `accountage` | type=Command | source=bot\cogs\security\cog.py:1332 | aliases=0 | status=NOT_VERIFIED
+- `daily` | type=Command | source=bot\cogs\social\cog.py:601 | aliases=0 | status=NOT_VERIFIED
+- `mydog` | type=Command | source=bot\cogs\social\interactions.py:250 | aliases=0 | status=NOT_VERIFIED
+- `ticketstats` | type=Command | source=bot\cogs\tickets\cog.py:683 | aliases=0 | status=NOT_VERIFIED
