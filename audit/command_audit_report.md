@@ -2,29 +2,40 @@
 
 ## Scope / honesty
 - Real inventory + partial evidence-based audit. No fabricated full 1,097-command line-by-line completion.
-- Batch 1: 6 commands (source-inspected). Batch 2: 25 commands (handler-level source-inspected; shared helpers noted).
-- No live Discord runtime verification performed.
+- Batch 1: 6 commands (source-inspected). Batch 2: 25 commands (handler-level source-inspected). Batch 3: 25 commands (handler + delegated helper source-inspected; no runtime/Discord execution).
+- No live Discord runtime verification performed. No Discord command deletions/sync performed by agent.
 
 ## Totals
 - Discovered records: 1097
 - Slash total nodes: 592 (leaf 535, groups 57)
 - Prefix commands: 505
-- Audited (progress tracker): 31
-- PASS: 29
+- Audited (progress tracker): 56
+- PASS: 46
 - FAIL: 0
-- WARNING: 1
+- WARNING: 9
 - NOT_VERIFIED: 0
-- NOT_STARTED: 1066
-- Last completed command ID: slash:/automod filteremoji
+- NOT_STARTED: 1041
+- Last completed command ID: slash:/echo timeline
 
 ## Batches
 - Batch 1: 6 commands. Real source-inspected batch (incident-related automod commands). Not a full audit.
+  - IDs: slash:/automod automod, slash:/automod settings, slash:/automod settings status, slash:/automod settings enable, slash:/automod settings disable, slash:/automod settings reset
 - Batch 2: 25 commands. Source-inspected handler-level batch in automod cog; shared helper internals not fully line-audited for all commands.
+  - IDs: slash:/automod settings test, slash:/automod settings action, slash:/automod settings limit, slash:/automod settings cooldown, slash:/automod settings spam, slash:/automod settings mentions, slash:/automod settings links, slash:/automod settings words, slash:/automod settings caps, slash:/automod settings emoji, slash:/automod settings flood, slash:/automod settings domain, slash:/automod settings raid, slash:/automod settings quarantine-role, slash:/automod settings escalation, slash:/automod settings exempt, slash:/automod settings whitelist, slash:/automod settings incidents, slash:/automod settings clear, slash:/automod automodrules, slash:/automod filterbadwords, slash:/automod filterinvites, slash:/automod filterlinks, slash:/automod filtercaps, slash:/automod filteremoji
+- Batch 3: 25 commands. Handler+delegated-helper source inspection. Shared service/DB internals not fully traced for all cases; no runtime tests.
+  - IDs: slash:/automod filtermentions, slash:/automod filterflood, slash:/automod filterzalgo, slash:/automod invitewhitelist, slash:/automod badwordsadd, slash:/automod badwordsremove, slash:/automod badwordslist, slash:/automod capslimit, slash:/automod emojilimit, slash:/automod mentionlimit, slash:/automod floodlimit, slash:/automod automodruleadd, slash:/automod automodruleremove, slash:/automod automodruleedit, slash:/automod automodexempt, slash:/automod automodlogs, slash:/automod config, slash:/booster create, slash:/booster color, slash:/booster name, slash:/booster delete, slash:/booster setup, slash:/echo remember, slash:/echo recall, slash:/echo timeline
 
 ## P0 confirmed incident
 - Stale top-level `/status` invocation -> CommandNotFound (Ref 1C86C780). Cause: stale Discord registration; startup sync disabled.
 - Main fixes: 95ea0ac sync status reporting, b9648be safe dev-guild sync, 0b4c1ad duplicate prefix collision fix.
 - Branch fix (not merged): 3796017 stale CommandNotFound friendly handling.
+
+## Batch 2 warning follow-up (Batch 3)
+- `slash:/automod settings clear` re-inspected: handler resets automod_settings via `_persist_settings` only; message states "Custom rules and incident history were preserved" (bot/cogs/automod/cog.py:1724-1739,124-150). No incident/rule deletion confirmed. Prior batch-2 note suggesting deletion was incorrect and is corrected. Remaining minor gap: no explicit audit-log entry for admin reset action observed.
+
+## Tests
+- Tests run this batch: none (no code changes made).
+- Previous evidence: `tests/test_sync_status_reporting.py` + `tests/test_stale_slash_command_handling.py` => 10 passed (from earlier session).
 
 ## Per-command records (individual)
 
@@ -104,65 +115,65 @@
 - `/workflow templates` | type=Command | source=bot\cogs\automation\workflow.py:307 | status=NOT_STARTED
 - `/workflow delete` | type=Command | source=bot\cogs\automation\workflow.py:359 | status=NOT_STARTED
 - `/automod` | type=Group | source=None:None | status=NOT_STARTED
-- `/automod settings` | type=Group | source=None:None | status=NOT_APPLICABLE | evidence=bot/cogs/automod/cog.py: (group container) | finding=App command group container; no executable callback reviewed.
+- `/automod settings` | type=Group | source=None:None | status=NOT_APPLICABLE | evidence=bot/cogs/automod/cog.py: (group container) | finding=App command group container; no executable callback reviewed. | severity=info
 - `/automod settings stats` | type=Command | source=bot\cogs\automod\cog.py:356 | status=NOT_STARTED
-- `/automod settings status` | type=Command | source=bot\cogs\automod\cog.py:1446 | status=PASS | evidence=bot/cogs/automod/cog.py:1446-1449 | finding=Delegates to _execute_automod; admin default permission. Note: incident involved stale top-level /status, not this subcommand.
-- `/automod settings enable` | type=Command | source=bot\cogs\automod\cog.py:1456 | status=PASS | evidence=bot/cogs/automod/cog.py:1456-1459 | finding=Delegates to _execute_global_toggle enable; admin default permission.
-- `/automod settings disable` | type=Command | source=bot\cogs\automod\cog.py:1461 | status=PASS | evidence=bot/cogs/automod/cog.py:1461-1464 | finding=Delegates to _execute_global_toggle disable; admin default permission.
-- `/automod settings reset` | type=Command | source=bot\cogs\automod\cog.py:1466 | status=PASS | evidence=bot/cogs/automod/cog.py:1466-1476 (partial read) | finding=Requires confirm=True guard before destructive reset; admin default permission. Partial body read (confirm path verified).
-- `/automod settings test` | type=Command | source=bot\cogs\automod\cog.py:1508 | status=PASS | evidence=bot/cogs/automod/cog.py:1508-1534 | finding=Slash handler admin-gated; delegates to _execute_test which checks service/guild and catches exceptions; dry-run only (no actions).
-- `/automod settings action` | type=Command | source=bot\cogs\automod\cog.py:1535 | status=PASS | evidence=bot/cogs/automod/cog.py:1535-1544 | finding=Admin-gated; Literal-constrained rule/action args; delegates to _execute_action.
-- `/automod settings limit` | type=Command | source=bot\cogs\automod\cog.py:1546 | status=PASS | evidence=bot/cogs/automod/cog.py:1546-1555 | finding=Admin-gated; Literal rule + Range[int] bounds; delegates to _execute_limit.
-- `/automod settings cooldown` | type=Command | source=bot\cogs\automod\cog.py:1557 | status=PASS | evidence=bot/cogs/automod/cog.py:1557-1565 | finding=Admin-gated; Range[int,1,60]; persists via _persist_settings.
-- `/automod settings spam` | type=Command | source=bot\cogs\automod\cog.py:1567 | status=PASS | evidence=bot/cogs/automod/cog.py:1567-1574 | finding=Admin-gated; bounded ranges; delegates to _execute_module_config.
-- `/automod settings mentions` | type=Command | source=bot\cogs\automod\cog.py:1576 | status=PASS | evidence=bot/cogs/automod/cog.py:1576-1587 | finding=Admin-gated; bounded ranges; delegates to _execute_module_config.
-- `/automod settings links` | type=Command | source=bot\cogs\automod\cog.py:1589 | status=PASS | evidence=bot/cogs/automod/cog.py:1589-1592 | finding=Admin-gated; delegates to _execute_module_config.
-- `/automod settings words` | type=Command | source=bot\cogs\automod\cog.py:1594 | status=PASS | evidence=bot/cogs/automod/cog.py:1594-1602 | finding=Admin-gated; Literal operation; delegates to _execute_module_config.
-- `/automod settings caps` | type=Command | source=bot\cogs\automod\cog.py:1604 | status=PASS | evidence=bot/cogs/automod/cog.py:1604-1614 | finding=Admin-gated; bounded ranges; delegates to _execute_module_config.
-- `/automod settings emoji` | type=Command | source=bot\cogs\automod\cog.py:1616 | status=PASS | evidence=bot/cogs/automod/cog.py:1616-1622 | finding=Admin-gated; bounded range; delegates to _execute_module_config.
-- `/automod settings flood` | type=Command | source=bot\cogs\automod\cog.py:1624 | status=PASS | evidence=bot/cogs/automod/cog.py:1624-1631 | finding=Admin-gated; bounded ranges; delegates to _execute_module_config.
-- `/automod settings domain` | type=Command | source=bot\cogs\automod\cog.py:1633 | status=PASS | evidence=bot/cogs/automod/cog.py:1633-1639 | finding=Admin-gated; Literal operation; delegates to _execute_blocked_domain.
-- `/automod settings raid` | type=Command | source=bot\cogs\automod\cog.py:1641 | status=PASS | evidence=bot/cogs/automod/cog.py:1641-1648 | finding=Admin-gated; bounded ranges; delegates to _execute_raid (SecurityService join-rate).
-- `/automod settings quarantine-role` | type=Command | source=bot\cogs\automod\cog.py:1650 | status=PASS | evidence=bot/cogs/automod/cog.py:1650-1658 | finding=Admin-gated; typed role arg; persists via _persist_settings.
-- `/automod settings escalation` | type=Command | source=bot\cogs\automod\cog.py:1660 | status=PASS | evidence=bot/cogs/automod/cog.py:1660-1685 | finding=Admin-gated; bounded ranges; validates/parses policy with exception handling; persists JSON.
-- `/automod settings exempt` | type=Command | source=bot\cogs\automod\cog.py:1687 | status=PASS | evidence=bot/cogs/automod/cog.py:1687-1701 | finding=Admin-gated; enforces exactly-one target (role/channel) before delegating.
-- `/automod settings whitelist` | type=Command | source=bot\cogs\automod\cog.py:1703 | status=PASS | evidence=bot/cogs/automod/cog.py:1703-1717 | finding=Admin-gated; enforces exactly-one target; delegates to _execute_automodexempt.
-- `/automod settings incidents` | type=Command | source=bot\cogs\automod\cog.py:1719 | status=PASS | evidence=bot/cogs/automod/cog.py:1719-1722 | finding=Admin-gated; bounded limit; delegates to _execute_incidents.
-- `/automod settings clear` | type=Command | source=bot\cogs\automod\cog.py:1724 | status=WARNING | evidence=bot/cogs/automod/cog.py:1724-1738 | finding=Admin-gated and confirm-guarded; deletes guild incident history. Destructive but guarded; no per-action audit log observed in handler.
-- `/automod automod` | type=Command | source=bot\cogs\automod\cog.py:215 | status=PASS | evidence=bot/cogs/automod/cog.py:215-218 | finding=Delegates to _execute_automod; admin default permission set.
-- `/automod automodrules` | type=Command | source=bot\cogs\automod\cog.py:289 | status=PASS | evidence=bot/cogs/automod/cog.py:289-293 | finding=Admin-gated; delegates to _execute_automodrules.
-- `/automod filterbadwords` | type=Command | source=bot\cogs\automod\cog.py:396 | status=PASS | evidence=bot/cogs/automod/cog.py:396-400 | finding=Admin-gated; delegates to _execute_toggle with fixed command key.
-- `/automod filterinvites` | type=Command | source=bot\cogs\automod\cog.py:411 | status=PASS | evidence=bot/cogs/automod/cog.py:411-415 | finding=Admin-gated; delegates to _execute_toggle.
-- `/automod filterlinks` | type=Command | source=bot\cogs\automod\cog.py:426 | status=PASS | evidence=bot/cogs/automod/cog.py:426-430 | finding=Admin-gated; delegates to _execute_toggle.
-- `/automod filtercaps` | type=Command | source=bot\cogs\automod\cog.py:441 | status=PASS | evidence=bot/cogs/automod/cog.py:436-440 (start) / handler pattern same as other filters | finding=Admin-gated; delegates to _execute_toggle (pattern verified).
-- `/automod filteremoji` | type=Command | source=bot\cogs\automod\cog.py:456 | status=PASS | evidence=bot/cogs/automod/cog.py: (filter command, same toggle pattern) | finding=Admin-gated; delegates to _execute_toggle (same pattern; line not re-read in this batch).
-- `/automod filtermentions` | type=Command | source=bot\cogs\automod\cog.py:471 | status=NOT_STARTED
-- `/automod filterflood` | type=Command | source=bot\cogs\automod\cog.py:486 | status=NOT_STARTED
-- `/automod filterzalgo` | type=Command | source=bot\cogs\automod\cog.py:501 | status=NOT_STARTED
-- `/automod invitewhitelist` | type=Command | source=bot\cogs\automod\cog.py:573 | status=NOT_STARTED
-- `/automod badwordsadd` | type=Command | source=bot\cogs\automod\cog.py:617 | status=NOT_STARTED
-- `/automod badwordsremove` | type=Command | source=bot\cogs\automod\cog.py:653 | status=NOT_STARTED
-- `/automod badwordslist` | type=Command | source=bot\cogs\automod\cog.py:691 | status=NOT_STARTED
-- `/automod capslimit` | type=Command | source=bot\cogs\automod\cog.py:720 | status=NOT_STARTED
-- `/automod emojilimit` | type=Command | source=bot\cogs\automod\cog.py:750 | status=NOT_STARTED
-- `/automod mentionlimit` | type=Command | source=bot\cogs\automod\cog.py:783 | status=NOT_STARTED
-- `/automod floodlimit` | type=Command | source=bot\cogs\automod\cog.py:819 | status=NOT_STARTED
-- `/automod automodruleadd` | type=Command | source=bot\cogs\automod\cog.py:865 | status=NOT_STARTED
-- `/automod automodruleremove` | type=Command | source=bot\cogs\automod\cog.py:898 | status=NOT_STARTED
-- `/automod automodruleedit` | type=Command | source=bot\cogs\automod\cog.py:952 | status=NOT_STARTED
-- `/automod automodexempt` | type=Command | source=bot\cogs\automod\cog.py:1062 | status=NOT_STARTED
-- `/automod automodlogs` | type=Command | source=bot\cogs\automod\cog.py:1106 | status=NOT_STARTED
-- `/automod config` | type=Command | source=bot\cogs\automod\cog.py:1441 | status=NOT_STARTED
+- `/automod settings status` | type=Command | source=bot\cogs\automod\cog.py:1446 | status=PASS | evidence=bot/cogs/automod/cog.py:1446-1449 | finding=Delegates to _execute_automod; admin default permission. Note: incident involved stale top-level /status, not this subcommand. | severity=info
+- `/automod settings enable` | type=Command | source=bot\cogs\automod\cog.py:1456 | status=PASS | evidence=bot/cogs/automod/cog.py:1456-1459 | finding=Delegates to _execute_global_toggle enable; admin default permission. | severity=info
+- `/automod settings disable` | type=Command | source=bot\cogs\automod\cog.py:1461 | status=PASS | evidence=bot/cogs/automod/cog.py:1461-1464 | finding=Delegates to _execute_global_toggle disable; admin default permission. | severity=info
+- `/automod settings reset` | type=Command | source=bot\cogs\automod\cog.py:1466 | status=PASS | evidence=bot/cogs/automod/cog.py:1466-1476 (partial read) | finding=Requires confirm=True guard before destructive reset; admin default permission. Partial body read (confirm path verified). | severity=low
+- `/automod settings test` | type=Command | source=bot\cogs\automod\cog.py:1508 | status=PASS | evidence=bot/cogs/automod/cog.py:1508-1534 | finding=Slash handler admin-gated; delegates to _execute_test which checks service/guild and catches exceptions; dry-run only (no actions). | severity=info
+- `/automod settings action` | type=Command | source=bot\cogs\automod\cog.py:1535 | status=PASS | evidence=bot/cogs/automod/cog.py:1535-1544 | finding=Admin-gated; Literal-constrained rule/action args; delegates to _execute_action. | severity=info
+- `/automod settings limit` | type=Command | source=bot\cogs\automod\cog.py:1546 | status=PASS | evidence=bot/cogs/automod/cog.py:1546-1555 | finding=Admin-gated; Literal rule + Range[int] bounds; delegates to _execute_limit. | severity=info
+- `/automod settings cooldown` | type=Command | source=bot\cogs\automod\cog.py:1557 | status=PASS | evidence=bot/cogs/automod/cog.py:1557-1565 | finding=Admin-gated; Range[int,1,60]; persists via _persist_settings. | severity=info
+- `/automod settings spam` | type=Command | source=bot\cogs\automod\cog.py:1567 | status=PASS | evidence=bot/cogs/automod/cog.py:1567-1574 | finding=Admin-gated; bounded ranges; delegates to _execute_module_config. | severity=info
+- `/automod settings mentions` | type=Command | source=bot\cogs\automod\cog.py:1576 | status=PASS | evidence=bot/cogs/automod/cog.py:1576-1587 | finding=Admin-gated; bounded ranges; delegates to _execute_module_config. | severity=info
+- `/automod settings links` | type=Command | source=bot\cogs\automod\cog.py:1589 | status=PASS | evidence=bot/cogs/automod/cog.py:1589-1592 | finding=Admin-gated; delegates to _execute_module_config. | severity=info
+- `/automod settings words` | type=Command | source=bot\cogs\automod\cog.py:1594 | status=PASS | evidence=bot/cogs/automod/cog.py:1594-1602 | finding=Admin-gated; Literal operation; delegates to _execute_module_config. | severity=info
+- `/automod settings caps` | type=Command | source=bot\cogs\automod\cog.py:1604 | status=PASS | evidence=bot/cogs/automod/cog.py:1604-1614 | finding=Admin-gated; bounded ranges; delegates to _execute_module_config. | severity=info
+- `/automod settings emoji` | type=Command | source=bot\cogs\automod\cog.py:1616 | status=PASS | evidence=bot/cogs/automod/cog.py:1616-1622 | finding=Admin-gated; bounded range; delegates to _execute_module_config. | severity=info
+- `/automod settings flood` | type=Command | source=bot\cogs\automod\cog.py:1624 | status=PASS | evidence=bot/cogs/automod/cog.py:1624-1631 | finding=Admin-gated; bounded ranges; delegates to _execute_module_config. | severity=info
+- `/automod settings domain` | type=Command | source=bot\cogs\automod\cog.py:1633 | status=PASS | evidence=bot/cogs/automod/cog.py:1633-1639 | finding=Admin-gated; Literal operation; delegates to _execute_blocked_domain. | severity=info
+- `/automod settings raid` | type=Command | source=bot\cogs\automod\cog.py:1641 | status=PASS | evidence=bot/cogs/automod/cog.py:1641-1648 | finding=Admin-gated; bounded ranges; delegates to _execute_raid (SecurityService join-rate). | severity=info
+- `/automod settings quarantine-role` | type=Command | source=bot\cogs\automod\cog.py:1650 | status=PASS | evidence=bot/cogs/automod/cog.py:1650-1658 | finding=Admin-gated; typed role arg; persists via _persist_settings. | severity=info
+- `/automod settings escalation` | type=Command | source=bot\cogs\automod\cog.py:1660 | status=PASS | evidence=bot/cogs/automod/cog.py:1660-1685 | finding=Admin-gated; bounded ranges; validates/parses policy with exception handling; persists JSON. | severity=info
+- `/automod settings exempt` | type=Command | source=bot\cogs\automod\cog.py:1687 | status=PASS | evidence=bot/cogs/automod/cog.py:1687-1701 | finding=Admin-gated; enforces exactly-one target (role/channel) before delegating. | severity=info
+- `/automod settings whitelist` | type=Command | source=bot\cogs\automod\cog.py:1703 | status=PASS | evidence=bot/cogs/automod/cog.py:1703-1717 | finding=Admin-gated; enforces exactly-one target; delegates to _execute_automodexempt. | severity=info
+- `/automod settings incidents` | type=Command | source=bot\cogs\automod\cog.py:1719 | status=PASS | evidence=bot/cogs/automod/cog.py:1719-1722 | finding=Admin-gated; bounded limit; delegates to _execute_incidents. | severity=info
+- `/automod settings clear` | type=Command | source=bot\cogs\automod\cog.py:1724 | status=WARNING | evidence=bot/cogs/automod/cog.py:1724-1739; bot/cogs/automod/cog.py:124-150 | finding=Admin-gated + confirm=True guard (1724-1733). | Calls _persist_settings which only UPDATEs automod_settings columns (124-150) and invalidates cache; no DELETE from automod_violations/incidents or automod_rules. | Success message explicitly states "Custom rules and incident history were preserved" (1505/1739). | No explicit audit-log entry for this admin reset action observed in handler or _persist_settings (logging only on DB failure). | severity=low | repair=Optional: add audit-log/event log entry for admin reset action; no destructive data deletion confirmed. | note=Batch 3 follow-up: prior note said "deletes guild incident history" was incorrect; source confirms settings reset only, history preserved. Missing audit log remains a minor observability gap.
+- `/automod automod` | type=Command | source=bot\cogs\automod\cog.py:215 | status=PASS | evidence=bot/cogs/automod/cog.py:215-218 | finding=Delegates to _execute_automod; admin default permission set. | severity=info
+- `/automod automodrules` | type=Command | source=bot\cogs\automod\cog.py:289 | status=PASS | evidence=bot/cogs/automod/cog.py:289-293 | finding=Admin-gated; delegates to _execute_automodrules. | severity=info
+- `/automod filterbadwords` | type=Command | source=bot\cogs\automod\cog.py:396 | status=PASS | evidence=bot/cogs/automod/cog.py:396-400 | finding=Admin-gated; delegates to _execute_toggle with fixed command key. | severity=info
+- `/automod filterinvites` | type=Command | source=bot\cogs\automod\cog.py:411 | status=PASS | evidence=bot/cogs/automod/cog.py:411-415 | finding=Admin-gated; delegates to _execute_toggle. | severity=info
+- `/automod filterlinks` | type=Command | source=bot\cogs\automod\cog.py:426 | status=PASS | evidence=bot/cogs/automod/cog.py:426-430 | finding=Admin-gated; delegates to _execute_toggle. | severity=info
+- `/automod filtercaps` | type=Command | source=bot\cogs\automod\cog.py:441 | status=PASS | evidence=bot/cogs/automod/cog.py:436-440 (start) / handler pattern same as other filters | finding=Admin-gated; delegates to _execute_toggle (pattern verified). | severity=info
+- `/automod filteremoji` | type=Command | source=bot\cogs\automod\cog.py:456 | status=PASS | evidence=bot/cogs/automod/cog.py: (filter command, same toggle pattern) | finding=Admin-gated; delegates to _execute_toggle (same pattern; line not re-read in this batch). | severity=info
+- `/automod filtermentions` | type=Command | source=bot\cogs\automod\cog.py:471 | status=PASS | evidence=bot/cogs/automod/cog.py:471-475; 365-385 | finding=Slash handler admin-gated; delegates to _execute_toggle (validates state enable/disable, maps column, persists via _persist_settings, invalidates cache). | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod filterflood` | type=Command | source=bot\cogs\automod\cog.py:486 | status=PASS | evidence=bot/cogs/automod/cog.py:486-490; 365-385 | finding=Same toggle pattern; admin-gated; validated state; persisted via _persist_settings. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod filterzalgo` | type=Command | source=bot\cogs\automod\cog.py:501 | status=PASS | evidence=bot/cogs/automod/cog.py:501-505; 365-385 | finding=Same toggle pattern; admin-gated; validated state; persisted via _persist_settings. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod invitewhitelist` | type=Command | source=bot\cogs\automod\cog.py:573 | status=WARNING | evidence=bot/cogs/automod/cog.py:573-582; 507-567 | finding=Admin-gated. Action constrained by choices (add/remove/list) but handler also accepts text; validates missing code; normalizes code. DB writes (INSERT/UPDATE paths) have no try/except around execute/invalidate (unlike _persist_settings) so DB errors may bubble to generic handler. | severity=low | repair=Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings). | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod badwordsadd` | type=Command | source=bot\cogs\automod\cog.py:617 | status=WARNING | evidence=bot/cogs/automod/cog.py:617-621; 588-610 | finding=Admin-gated. Validates non-empty/lowercased word and duplicate. DB write/json load has broad exception fallback for parse but no try/except around DB execute; DB failure may surface as unhandled error. | severity=low | repair=Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings). | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod badwordsremove` | type=Command | source=bot\cogs\automod\cog.py:653 | status=WARNING | evidence=bot/cogs/automod/cog.py:653-657; 627-646 | finding=Admin-gated. Validates existence. No try/except around DB execute on removal path. | severity=low | repair=Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings). | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod badwordslist` | type=Command | source=bot\cogs\automod\cog.py:691 | status=PASS | evidence=bot/cogs/automod/cog.py:691-694; 663-684 | finding=Admin-gated; defers ephemeral; reads DB with JSON parse fallback; shows spoilered words in ephemeral response (limits disclosure). | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod capslimit` | type=Command | source=bot\cogs\automod\cog.py:720 | status=PASS | evidence=bot/cogs/automod/cog.py:720-724; 700-713 | finding=Admin-gated. Validates range 50-100; persists and invalidates cache. No DB try/except (minor reliability gap, shared pattern). | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod emojilimit` | type=Command | source=bot\cogs\automod\cog.py:750 | status=PASS | evidence=bot/cogs/automod/cog.py:750-754; 730-743 | finding=Admin-gated. Validates range 1-50; persists and invalidates cache. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod mentionlimit` | type=Command | source=bot\cogs\automod\cog.py:783 | status=PASS | evidence=bot/cogs/automod/cog.py:783-787; 760-776 | finding=Admin-gated. Validates range 1-20; persists and invalidates cache. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod floodlimit` | type=Command | source=bot\cogs\automod\cog.py:819 | status=PASS | evidence=bot/cogs/automod/cog.py:819-823; 793-812 | finding=Admin-gated. Validates messages 2-30 and seconds 1-60; persists both repeat/flood fields and invalidates cache. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod automodruleadd` | type=Command | source=bot\cogs\automod\cog.py:865 | status=PASS | evidence=bot/cogs/automod/cog.py:865-873; 829-857 | finding=Admin-gated. Validates rule_type/action allowlists; validates regex compilation; parameterized INSERT; invalidates cache. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod automodruleremove` | type=Command | source=bot\cogs\automod\cog.py:898 | status=PASS | evidence=bot/cogs/automod/cog.py:898-902; 879-891 | finding=Admin-gated. Confirms rule exists for guild before delete; parameterized DELETE scoped by rule_id+guild_id; invalidates cache. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod automodruleedit` | type=Command | source=bot\cogs\automod\cog.py:952 | status=PASS | evidence=bot/cogs/automod/cog.py:952-957; 908-945 | finding=Admin-gated. Field allowlist prevents SQL field injection; validates action/enabled/regex; parameterized update values; guild-scoped; invalidates cache. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod automodexempt` | type=Command | source=bot\cogs\automod\cog.py:1062 | status=WARNING | evidence=bot/cogs/automod/cog.py:1062-1067; 963-1055 | finding=Admin-gated. Validates operation add/remove and resolves target by ID/mention/name; guild-scoped. Uses raw-ID parsing and name matching (ambiguous names possible) but no privilege escalation. DB writes lack try/except. | severity=low | repair=Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings). | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod automodlogs` | type=Command | source=bot\cogs\automod\cog.py:1106 | status=PASS | evidence=bot/cogs/automod/cog.py:1106-1110; 1073-1099 | finding=Admin-gated; defers; clamps limit 1-25; parameterized guild-scoped SELECT; handles empty result. Displays user mentions/content snippets (admin-only). | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/automod config` | type=Command | source=bot\cogs\automod\cog.py:1441 | status=PASS | evidence=bot/cogs/automod/cog.py:1441-1444; 1165-1211 | finding=Admin-gated; requires runtime service; reads settings with exception handling and shape validation; renders summary only (no secrets). | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
 - `/booster` | type=Group | source=None:None | status=NOT_STARTED
-- `/booster create` | type=Command | source=bot\cogs\booster\cog.py:291 | status=NOT_STARTED
-- `/booster color` | type=Command | source=bot\cogs\booster\cog.py:296 | status=NOT_STARTED
-- `/booster name` | type=Command | source=bot\cogs\booster\cog.py:301 | status=NOT_STARTED
-- `/booster delete` | type=Command | source=bot\cogs\booster\cog.py:306 | status=NOT_STARTED
-- `/booster setup` | type=Command | source=bot\cogs\booster\cog.py:310 | status=NOT_STARTED
+- `/booster create` | type=Command | source=bot\cogs\booster\cog.py:291 | status=PASS | evidence=bot/cogs/booster/cog.py:291-295; 95-137 (handler region) / create handler uses _execute_role_create path; actual create inspected at 95-138 | finding=App command exposed; handler checks guild/member context, booster eligibility, color/name validation, DB availability, existing role; creates role + assigns + saves DB; handles Discord HTTPException. (Source-inspected handler body.) | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/booster color` | type=Command | source=bot\cogs\booster\cog.py:296 | status=PASS | evidence=bot/cogs/booster/cog.py:296-299; 139-179 | finding=Checks guild/member, booster eligibility, hex color parse, DB availability, existing record; handles missing role by deleting stale DB record; updates role color with exception handling. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/booster name` | type=Command | source=bot\cogs\booster\cog.py:301 | status=PASS | evidence=bot/cogs/booster/cog.py:301-304; 181-216 | finding=Checks guild/member, booster eligibility, name length 1-32, DB availability/record; cleans stale missing-role DB record; updates role name with exception handling. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/booster delete` | type=Command | source=bot\cogs\booster\cog.py:306 | status=WARNING | evidence=bot/cogs/booster/cog.py:306-308; 218-242 | finding=Checks guild/member and DB availability/record; deletes Discord role if exists and removes DB record. No explicit booster-eligibility check (allows non-booster owner of stale record to delete own record) ? likely acceptable but worth noting. Role delete exception is swallowed then DB record still removed. | severity=low | repair=Consider explicit eligibility/ownership messaging consistency; current behavior may be intentional. | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/booster setup` | type=Command | source=bot\cogs\booster\cog.py:310 | status=PASS | evidence=bot/cogs/booster/cog.py:310-314; 244-268 | finding=Admin-gated (default_permissions + runtime admin check). Validates guild/member/DB; updates anchor role setting; clear/set messages. | severity=info | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
 - `/echo` | type=Group | source=None:None | status=NOT_STARTED
-- `/echo remember` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:29 | status=NOT_STARTED
-- `/echo recall` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:35 | status=NOT_STARTED
-- `/echo timeline` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:45 | status=NOT_STARTED
+- `/echo remember` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:29 | status=WARNING | evidence=bot/cogs/echo/cog.py:29-33 | finding=No permission check and no guild-only restriction (falls back to "dm" scope); any user can write memory records. Input goes to service; service-level validation not fully audited in this batch. | severity=low | repair=Confirm intended access model; consider permission/guild checks if memories are sensitive. | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/echo recall` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:35 | status=WARNING | evidence=bot/cogs/echo/cog.py:35-43 | finding=No permission check; any user can query stored memories. Uses embed output; keyword passed to service (service behavior not fully audited). | severity=low | repair=Confirm intended access model; consider permission/guild checks if memories are sensitive. | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
+- `/echo timeline` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:45 | status=WARNING | evidence=bot/cogs/echo/cog.py:45-50 | finding=No permission check; any user can read timeline. Page clamped via max(1,page) but no upper bound; service behavior not fully audited. | severity=low | repair=Confirm intended access model; consider permission/guild checks if memories are sensitive. | note=Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.
 - `/echo pattern` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:52 | status=NOT_STARTED
 - `/echo status` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:59 | status=NOT_STARTED
 - `/echo forget` | type=HybridAppCommand | source=bot\cogs\echo\cog.py:65 | status=NOT_STARTED

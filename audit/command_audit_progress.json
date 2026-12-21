@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 31,
-  "passed": 29,
+  "completed": 56,
+  "passed": 46,
   "failed": 0,
-  "warnings": 1,
+  "warnings": 9,
   "not_verified": 0,
-  "not_started": 1066,
-  "last_completed_command_id": "slash:/automod filteremoji",
+  "not_started": 1041,
+  "last_completed_command_id": "slash:/echo timeline",
   "batches": [
     {
       "batch": 1,
@@ -53,6 +53,38 @@
         "slash:/automod filteremoji"
       ],
       "note": "Source-inspected handler-level batch in automod cog; shared helper internals not fully line-audited for all commands."
+    },
+    {
+      "batch": 3,
+      "count": 25,
+      "command_ids": [
+        "slash:/automod filtermentions",
+        "slash:/automod filterflood",
+        "slash:/automod filterzalgo",
+        "slash:/automod invitewhitelist",
+        "slash:/automod badwordsadd",
+        "slash:/automod badwordsremove",
+        "slash:/automod badwordslist",
+        "slash:/automod capslimit",
+        "slash:/automod emojilimit",
+        "slash:/automod mentionlimit",
+        "slash:/automod floodlimit",
+        "slash:/automod automodruleadd",
+        "slash:/automod automodruleremove",
+        "slash:/automod automodruleedit",
+        "slash:/automod automodexempt",
+        "slash:/automod automodlogs",
+        "slash:/automod config",
+        "slash:/booster create",
+        "slash:/booster color",
+        "slash:/booster name",
+        "slash:/booster delete",
+        "slash:/booster setup",
+        "slash:/echo remember",
+        "slash:/echo recall",
+        "slash:/echo timeline"
+      ],
+      "note": "Handler+delegated-helper source inspection. Shared service/DB internals not fully traced for all cases; no runtime tests."
     }
   ],
   "items": [
@@ -1561,15 +1593,20 @@
       "source_line": 1724,
       "audit_status": "WARNING",
       "reviewed_line_ranges": [
-        "bot/cogs/automod/cog.py:1724-1738"
+        "bot/cogs/automod/cog.py:1724-1739",
+        "bot/cogs/automod/cog.py:124-150"
       ],
       "findings": [
-        "Admin-gated and confirm-guarded; deletes guild incident history. Destructive but guarded; no per-action audit log observed in handler."
+        "Admin-gated + confirm=True guard (1724-1733).",
+        "Calls _persist_settings which only UPDATEs automod_settings columns (124-150) and invalidates cache; no DELETE from automod_violations/incidents or automod_rules.",
+        "Success message explicitly states \"Custom rules and incident history were preserved\" (1505/1739).",
+        "No explicit audit-log entry for this admin reset action observed in handler or _persist_settings (logging only on DB failure)."
       ],
-      "severity": "medium",
-      "required_repair": "Consider audit log for incident-history clear",
+      "severity": "low",
+      "required_repair": "Optional: add audit-log/event log entry for admin reset action; no destructive data deletion confirmed.",
       "test_reference": null,
-      "batch_number": 2
+      "batch_number": 2,
+      "audit_notes": "Batch 3 follow-up: prior note said \"deletes guild incident history\" was incorrect; source confirms settings reset only, history preserved. Missing audit log remains a minor observability gap."
     },
     {
       "command_id": "slash:/automod automod",
@@ -1710,12 +1747,19 @@
       "name": "filtermentions",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 471,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:471-475",
+        "365-385"
+      ],
+      "findings": [
+        "Slash handler admin-gated; delegates to _execute_toggle (validates state enable/disable, maps column, persists via _persist_settings, invalidates cache)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod filterflood",
@@ -1724,12 +1768,19 @@
       "name": "filterflood",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 486,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:486-490",
+        "365-385"
+      ],
+      "findings": [
+        "Same toggle pattern; admin-gated; validated state; persisted via _persist_settings."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod filterzalgo",
@@ -1738,12 +1789,19 @@
       "name": "filterzalgo",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 501,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:501-505",
+        "365-385"
+      ],
+      "findings": [
+        "Same toggle pattern; admin-gated; validated state; persisted via _persist_settings."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod invitewhitelist",
@@ -1752,12 +1810,19 @@
       "name": "invitewhitelist",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 573,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:573-582",
+        "507-567"
+      ],
+      "findings": [
+        "Admin-gated. Action constrained by choices (add/remove/list) but handler also accepts text; validates missing code; normalizes code. DB writes (INSERT/UPDATE paths) have no try/except around execute/invalidate (unlike _persist_settings) so DB errors may bubble to generic handler."
+      ],
+      "severity": "low",
+      "required_repair": "Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings).",
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod badwordsadd",
@@ -1766,12 +1831,19 @@
       "name": "badwordsadd",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 617,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:617-621",
+        "588-610"
+      ],
+      "findings": [
+        "Admin-gated. Validates non-empty/lowercased word and duplicate. DB write/json load has broad exception fallback for parse but no try/except around DB execute; DB failure may surface as unhandled error."
+      ],
+      "severity": "low",
+      "required_repair": "Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings).",
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod badwordsremove",
@@ -1780,12 +1852,19 @@
       "name": "badwordsremove",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 653,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:653-657",
+        "627-646"
+      ],
+      "findings": [
+        "Admin-gated. Validates existence. No try/except around DB execute on removal path."
+      ],
+      "severity": "low",
+      "required_repair": "Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings).",
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod badwordslist",
@@ -1794,12 +1873,19 @@
       "name": "badwordslist",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 691,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:691-694",
+        "663-684"
+      ],
+      "findings": [
+        "Admin-gated; defers ephemeral; reads DB with JSON parse fallback; shows spoilered words in ephemeral response (limits disclosure)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod capslimit",
@@ -1808,12 +1894,19 @@
       "name": "capslimit",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 720,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:720-724",
+        "700-713"
+      ],
+      "findings": [
+        "Admin-gated. Validates range 50-100; persists and invalidates cache. No DB try/except (minor reliability gap, shared pattern)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod emojilimit",
@@ -1822,12 +1915,19 @@
       "name": "emojilimit",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 750,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:750-754",
+        "730-743"
+      ],
+      "findings": [
+        "Admin-gated. Validates range 1-50; persists and invalidates cache."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod mentionlimit",
@@ -1836,12 +1936,19 @@
       "name": "mentionlimit",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 783,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:783-787",
+        "760-776"
+      ],
+      "findings": [
+        "Admin-gated. Validates range 1-20; persists and invalidates cache."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod floodlimit",
@@ -1850,12 +1957,19 @@
       "name": "floodlimit",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 819,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:819-823",
+        "793-812"
+      ],
+      "findings": [
+        "Admin-gated. Validates messages 2-30 and seconds 1-60; persists both repeat/flood fields and invalidates cache."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod automodruleadd",
@@ -1864,12 +1978,19 @@
       "name": "automodruleadd",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 865,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:865-873",
+        "829-857"
+      ],
+      "findings": [
+        "Admin-gated. Validates rule_type/action allowlists; validates regex compilation; parameterized INSERT; invalidates cache."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod automodruleremove",
@@ -1878,12 +1999,19 @@
       "name": "automodruleremove",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 898,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:898-902",
+        "879-891"
+      ],
+      "findings": [
+        "Admin-gated. Confirms rule exists for guild before delete; parameterized DELETE scoped by rule_id+guild_id; invalidates cache."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod automodruleedit",
@@ -1892,12 +2020,19 @@
       "name": "automodruleedit",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 952,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:952-957",
+        "908-945"
+      ],
+      "findings": [
+        "Admin-gated. Field allowlist prevents SQL field injection; validates action/enabled/regex; parameterized update values; guild-scoped; invalidates cache."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod automodexempt",
@@ -1906,12 +2041,19 @@
       "name": "automodexempt",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1062,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1062-1067",
+        "963-1055"
+      ],
+      "findings": [
+        "Admin-gated. Validates operation add/remove and resolves target by ID/mention/name; guild-scoped. Uses raw-ID parsing and name matching (ambiguous names possible) but no privilege escalation. DB writes lack try/except."
+      ],
+      "severity": "low",
+      "required_repair": "Consider wrapping DB writes in try/except with user-facing error (consistency with _persist_settings).",
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod automodlogs",
@@ -1920,12 +2062,19 @@
       "name": "automodlogs",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1106,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1106-1110",
+        "1073-1099"
+      ],
+      "findings": [
+        "Admin-gated; defers; clamps limit 1-25; parameterized guild-scoped SELECT; handles empty result. Displays user mentions/content snippets (admin-only)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/automod config",
@@ -1934,12 +2083,19 @@
       "name": "config",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1441,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1441-1444",
+        "1165-1211"
+      ],
+      "findings": [
+        "Admin-gated; requires runtime service; reads settings with exception handling and shape validation; renders summary only (no secrets)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/booster",
@@ -1962,12 +2118,19 @@
       "name": "create",
       "source_file": "bot\\cogs\\booster\\cog.py",
       "source_line": 291,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/booster/cog.py:291-295",
+        "95-137 (handler region) / create handler uses _execute_role_create path; actual create inspected at 95-138"
+      ],
+      "findings": [
+        "App command exposed; handler checks guild/member context, booster eligibility, color/name validation, DB availability, existing role; creates role + assigns + saves DB; handles Discord HTTPException. (Source-inspected handler body.)"
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/booster color",
@@ -1976,12 +2139,19 @@
       "name": "color",
       "source_file": "bot\\cogs\\booster\\cog.py",
       "source_line": 296,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/booster/cog.py:296-299",
+        "139-179"
+      ],
+      "findings": [
+        "Checks guild/member, booster eligibility, hex color parse, DB availability, existing record; handles missing role by deleting stale DB record; updates role color with exception handling."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/booster name",
@@ -1990,12 +2160,19 @@
       "name": "name",
       "source_file": "bot\\cogs\\booster\\cog.py",
       "source_line": 301,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/booster/cog.py:301-304",
+        "181-216"
+      ],
+      "findings": [
+        "Checks guild/member, booster eligibility, name length 1-32, DB availability/record; cleans stale missing-role DB record; updates role name with exception handling."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/booster delete",
@@ -2004,12 +2181,19 @@
       "name": "delete",
       "source_file": "bot\\cogs\\booster\\cog.py",
       "source_line": 306,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/booster/cog.py:306-308",
+        "218-242"
+      ],
+      "findings": [
+        "Checks guild/member and DB availability/record; deletes Discord role if exists and removes DB record. No explicit booster-eligibility check (allows non-booster owner of stale record to delete own record) ? likely acceptable but worth noting. Role delete exception is swallowed then DB record still removed."
+      ],
+      "severity": "low",
+      "required_repair": "Consider explicit eligibility/ownership messaging consistency; current behavior may be intentional.",
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/booster setup",
@@ -2018,12 +2202,19 @@
       "name": "setup",
       "source_file": "bot\\cogs\\booster\\cog.py",
       "source_line": 310,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/booster/cog.py:310-314",
+        "244-268"
+      ],
+      "findings": [
+        "Admin-gated (default_permissions + runtime admin check). Validates guild/member/DB; updates anchor role setting; clear/set messages."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/echo",
@@ -2046,12 +2237,18 @@
       "name": "remember",
       "source_file": "bot\\cogs\\echo\\cog.py",
       "source_line": 29,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/echo/cog.py:29-33"
+      ],
+      "findings": [
+        "No permission check and no guild-only restriction (falls back to \"dm\" scope); any user can write memory records. Input goes to service; service-level validation not fully audited in this batch."
+      ],
+      "severity": "low",
+      "required_repair": "Confirm intended access model; consider permission/guild checks if memories are sensitive.",
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/echo recall",
@@ -2060,12 +2257,18 @@
       "name": "recall",
       "source_file": "bot\\cogs\\echo\\cog.py",
       "source_line": 35,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/echo/cog.py:35-43"
+      ],
+      "findings": [
+        "No permission check; any user can query stored memories. Uses embed output; keyword passed to service (service behavior not fully audited)."
+      ],
+      "severity": "low",
+      "required_repair": "Confirm intended access model; consider permission/guild checks if memories are sensitive.",
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/echo timeline",
@@ -2074,12 +2277,18 @@
       "name": "timeline",
       "source_file": "bot\\cogs\\echo\\cog.py",
       "source_line": 45,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/echo/cog.py:45-50"
+      ],
+      "findings": [
+        "No permission check; any user can read timeline. Page clamped via max(1,page) but no upper bound; service behavior not fully audited."
+      ],
+      "severity": "low",
+      "required_repair": "Confirm intended access model; consider permission/guild checks if memories are sensitive.",
+      "test_reference": null,
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution.",
+      "batch_number": 3
     },
     {
       "command_id": "slash:/echo pattern",
