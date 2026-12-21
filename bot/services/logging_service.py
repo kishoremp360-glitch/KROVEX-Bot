@@ -163,6 +163,116 @@ def _get_ordinal(n: int) -> str:
     return f"{n}{suffix}"
 
 
+def _human_permission_name(name: str) -> str:
+    """Convert a discord.py permission attribute name to a readable label."""
+    return str(name).replace("_", " ").strip().title()
+
+
+def _diff_permissions(before: discord.Permissions, after: discord.Permissions) -> tuple[list[str], list[str]]:
+    """Return (added, removed) readable permission names between two permission sets."""
+    added: list[str] = []
+    removed: list[str] = []
+    for perm_name, before_value in before:
+        after_value = getattr(after, perm_name, before_value)
+        if before_value == after_value:
+            continue
+        label = _human_permission_name(perm_name)
+        if after_value and not before_value:
+            added.append(label)
+        elif before_value and not after_value:
+            removed.append(label)
+        else:
+            # Defensive fallback; should not happen for boolean permissions.
+            changed_to = "Enabled" if after_value else "Disabled"
+            added.append(f"{label} ({changed_to})")
+    # Deduplicate while preserving order
+    def _dedupe(items: list[str]) -> list[str]:
+        seen: set[str] = set()
+        out: list[str] = []
+        for item in items:
+            if item in seen:
+                continue
+            seen.add(item)
+            out.append(item)
+        return out
+    return _dedupe(added), _dedupe(removed)
+
+
+def _safe_role_name(role: Optional[discord.Role], guild: Optional[discord.Guild] = None) -> str:
+    """Return a safe human-readable role name without raw IDs."""
+    if role is None:
+        return "Unknown Role"
+    guild_obj = guild or getattr(role, "guild", None)
+    default_role = getattr(guild_obj, "default_role", None) if guild_obj else None
+    if default_role is not None and getattr(role, "id", None) == getattr(default_role, "id", None):
+        return "@everyone"
+    name = getattr(role, "name", None)
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    return "Unknown Role"
+
+
+def _format_permission_change_lines(added: list[str], removed: list[str], *, max_items: int = 20) -> tuple[str, str]:
+    def _fmt(items: list[str]) -> str:
+        if not items:
+            return "- None"
+        shown = items[:max_items]
+        lines = [f"- {item}" for item in shown]
+        remaining = len(items) - len(shown)
+        if remaining > 0:
+            lines.append(f"- ... and {remaining} more")
+        return "\n".join(lines)
+    return _fmt(added), _fmt(removed)
+
+
+def _safe_overwrite_target_name(target: object, guild: Optional[discord.Guild] = None) -> str:
+    if isinstance(target, discord.Role):
+        return _safe_role_name(target, guild)
+    name = getattr(target, "name", None)
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    return "Unknown Target"
+
+
+def _diff_overwrite_permissions(before: Optional[discord.PermissionOverwrite], after: Optional[discord.PermissionOverwrite]) -> tuple[list[str], list[str]]:
+    """Return (allowed/granted changes, denied/removed changes) as readable lines."""
+    before = before or discord.PermissionOverwrite()
+    after = after or discord.PermissionOverwrite()
+    added: list[str] = []
+    removed: list[str] = []
+    keys = set(dict(before).keys()) | set(dict(after).keys())
+    for perm_name in sorted(keys):
+        b = dict(before).get(perm_name)
+        a = dict(after).get(perm_name)
+        if b == a:
+            continue
+        label = _human_permission_name(perm_name)
+        if a is True:
+            added.append(f"{label} (Allowed)")
+        elif a is False:
+            added.append(f"{label} (Denied)")
+        else:
+            # cleared / reset to inherit
+            if b is True:
+                removed.append(f"{label} (Allowed -> Inherit)")
+            elif b is False:
+                removed.append(f"{label} (Denied -> Inherit)")
+            else:
+                removed.append(f"{label} (Reset)")
+    return _dedupe_strings(added), _dedupe_strings(removed)
+
+
+def _dedupe_strings(items: list[str]) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in items:
+        if item in seen:
+            continue
+        seen.add(item)
+        out.append(item)
+    return out
+
+
 class LoggingService(commands.Cog):
     """Event listener service dispatching audit logs to configured channels."""
 
@@ -507,9 +617,9 @@ class LoggingService(commands.Cog):
             embed = discord.Embed(
                 title="✏️ Message Edited",
                 description=(
-                    f"**User:** {disp_name}\\n"
-                    f"**Username:** {handle}\\n"
-                    f"**Channel:** {before.channel.mention}\\n"
+                    f"**User:** {disp_name}\n"
+                    f"**Username:** {handle}\n"
+                    f"**Channel:** {before.channel.mention}\n"
                     f"[Jump to Message]({after.jump_url})"
                 ),
                 color=0xFFA500,
@@ -526,7 +636,7 @@ class LoggingService(commands.Cog):
             pin_title = "Message Pinned" if after.pinned else "Message Unpinned"
             pin_embed = discord.Embed(
                 title=pin_title,
-                description=f"**User:** {before.author.mention}\\n**Channel:** {before.channel.mention}\\n[Jump to Message]({after.jump_url})",
+                description=f"**User:** {before.author.mention}\n**Channel:** {before.channel.mention}\n[Jump to Message]({after.jump_url})",
                 color=0x8B5CF6,
                 timestamp=datetime.now(timezone.utc),
             )
@@ -1040,23 +1150,38 @@ class LoggingService(commands.Cog):
             changes.append(f"**Mentionable:** `{before.mentionable}` ➔ `{after.mentionable}`")
 
         if changes:
+            role_name = _safe_role_name(after, after.guild)
             embed = discord.Embed(
                 title="Role updated",
-                description=f"**Role:** {after.mention}\\n" + "\\n".join(changes),
+                description=f"**Role:** {role_name}\n" + "\n".join(changes),
                 color=0x2B2D31,
                 timestamp=datetime.now(timezone.utc),
             )
             embed.set_footer(text=f"Role ID: {after.id}")
-            await self._emit_log(after.guild, "server", "role_update", embed, f"Role updated: {after.name} ({after.id})")
+            await self._emit_log(after.guild, "server", "role_update", embed, f"Role updated: {role_name} ({after.id})")
 
         if before.permissions != after.permissions:
+            role_name = _safe_role_name(after, after.guild)
+            added, removed = _diff_permissions(before.permissions, after.permissions)
+            added_text, removed_text = _format_permission_change_lines(added, removed)
             permission_embed = discord.Embed(
                 title="Role Permissions Changed",
-                description=f"Role: {after.name}\\nPermission bitfield changed from {before.permissions.value} to {after.permissions.value}.",
+                description=f"**Role:** {role_name}",
                 color=0xF59E0B,
                 timestamp=datetime.now(timezone.utc),
             )
-            await self._emit_log(after.guild, "server", "role_permissions_update", permission_embed, f"Role permissions changed: {after.id}")
+            if added or removed:
+                permission_embed.add_field(name="Added", value=added_text, inline=False)
+                permission_embed.add_field(name="Removed", value=removed_text, inline=False)
+            else:
+                permission_embed.add_field(
+                    name="Changes",
+                    value="Permissions were updated, but no individual permission flag differences were detected.",
+                    inline=False,
+                )
+            permission_embed.add_field(name="Actor", value="Unknown (audit log actor unavailable)", inline=False)
+            permission_embed.set_footer(text=f"Role ID: {after.id}")
+            await self._emit_log(after.guild, "server", "role_permissions_update", permission_embed, f"Role permissions changed: {after.name} ({after.id})")
     @commands.Cog.listener()
     async def on_guild_channel_update(self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel) -> None:
         if await self._is_channel_ignored(after.guild, after):
@@ -1069,7 +1194,43 @@ class LoggingService(commands.Cog):
             embed = discord.Embed(title="Channel Updated", description=f"{getattr(after, 'name', 'Unknown')}\n" + "\n".join(changes), color=BRAND_COLOR, timestamp=datetime.now(timezone.utc))
             await self._emit_log(after.guild, "server", "channel_update", embed, f"Channel updated: {after.id}")
         if getattr(before, "overwrites", {}) != getattr(after, "overwrites", {}):
-            embed = discord.Embed(title="Channel Permissions Updated", description=f"Channel: {after.name}\nPermission overwrites changed.", color=0xF59E0B, timestamp=datetime.now(timezone.utc))
+            before_overwrites = getattr(before, "overwrites", {}) or {}
+            after_overwrites = getattr(after, "overwrites", {}) or {}
+            targets = list(dict.fromkeys([*before_overwrites.keys(), *after_overwrites.keys()]))
+            lines: list[str] = []
+            for target in targets[:10]:
+                b = before_overwrites.get(target)
+                a = after_overwrites.get(target)
+                if b == a:
+                    continue
+                target_name = _safe_overwrite_target_name(target, after.guild)
+                if b is None and a is not None:
+                    lines.append(f"**{target_name}**: overwrite added")
+                    added, removed = _diff_overwrite_permissions(None, a)
+                elif a is None and b is not None:
+                    lines.append(f"**{target_name}**: overwrite removed")
+                    added, removed = _diff_overwrite_permissions(b, None)
+                else:
+                    lines.append(f"**{target_name}**: overwrite updated")
+                    added, removed = _diff_overwrite_permissions(b, a)
+                if added:
+                    lines.append("Added/Allowed: " + ", ".join(added[:10]) + (" ..." if len(added) > 10 else ""))
+                if removed:
+                    lines.append("Removed/Reset: " + ", ".join(removed[:10]) + (" ..." if len(removed) > 10 else ""))
+                if not added and not removed:
+                    lines.append("No explicit allow/deny flag differences detected.")
+            if not lines:
+                lines = ["Permission overwrites changed, but no target differences could be summarized."]
+            remaining_targets = max(0, len(targets) - 10)
+            if remaining_targets > 0:
+                lines.append(f"... and {remaining_targets} more target(s)")
+            embed = discord.Embed(
+                title="Channel Permissions Updated",
+                description=f"**Channel:** {getattr(after, 'name', 'Unknown Channel')}\n" + "\n".join(lines[:25]),
+                color=0xF59E0B,
+                timestamp=datetime.now(timezone.utc),
+            )
+            embed.add_field(name="Actor", value="Unknown (audit log actor unavailable)", inline=False)
             await self._emit_log(after.guild, "server", "channel_permission_update", embed, f"Channel permissions changed: {after.id}")
 
     @commands.Cog.listener()
@@ -1310,7 +1471,7 @@ class LoggingService(commands.Cog):
         command_name = ctx.command.qualified_name if ctx.command else "unknown"
         embed = discord.Embed(
             title="Prefix Command Failed",
-            description=f"Command: {command_name}\\nUser: {ctx.author.mention}\\nError type: {type(error).__name__}",
+            description=f"Command: {command_name}\nUser: {ctx.author.mention}\nError type: {type(error).__name__}",
             color=0xEF4444,
             timestamp=datetime.now(timezone.utc),
         )
