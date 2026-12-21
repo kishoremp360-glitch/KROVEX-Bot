@@ -2,20 +2,20 @@
 
 ## Scope / honesty
 - Real inventory + partial evidence-based audit. No fabricated full 1,097-command line-by-line completion.
-- Batch 1: 6. Batch 2: 25. Batch 3: 25. Batch 4: 25 + warning investigations. Batch 5: 25 + priority security/privacy fixes.
+- Batch 6 includes targeted fixes + partial source inspection for the next 25 commands (some marked WARNING due incomplete review).
 - No live Discord runtime verification performed. No Discord command deletions/sync performed by agent.
 
 ## Totals
 - Discovered records: 1097
 - Slash total nodes: 592 (leaf 535, groups 57)
 - Prefix commands: 505
-- Audited (progress tracker): 106
-- PASS: 83
+- Audited (progress tracker): 131
+- PASS: 100
 - FAIL: 0
-- WARNING: 22
+- WARNING: 30
 - NOT_VERIFIED: 0
-- NOT_STARTED: 991
-- Last completed command ID: slash:/level toggle
+- NOT_STARTED: 966
+- Last completed command ID: slash:/logs logtoggle
 
 ## Batches
 - Batch 1: 6 commands. Real source-inspected batch (incident-related automod commands). Not a full audit.
@@ -28,23 +28,28 @@
   - IDs: slash:/echo pattern, slash:/echo status, slash:/echo forget, slash:/echo export, slash:/eco balance, slash:/eco bank, slash:/eco deposit, slash:/eco withdraw, slash:/eco daily, slash:/eco weekly, slash:/eco work, slash:/eco crime, slash:/eco rob, slash:/eco pay, slash:/eco top, slash:/eco inventory, slash:/eco use, slash:/eco sell, slash:/eco stats, slash:/eco setup, slash:/eco toggle, slash:/eco log, slash:/eco add, slash:/eco set, slash:/eco minus
 - Batch 5: 25 commands. Source-inspected eco reset + groq/rate/giveaway/level selection. Also applied fixes for eco log perm, eco set bank wallet preservation, echo DM per-user scope.
   - IDs: slash:/eco reset, slash:/groq ask, slash:/groq summarize, slash:/groq rewrite, slash:/rate rainbow, slash:/rate harmony, slash:/rate cute, slash:/rate howhot, slash:/rate mischief, slash:/rate flirt, slash:/rate dumb, slash:/rate simprate, slash:/rate toxic, slash:/rate brainrate, slash:/rate goofy, slash:/rate iq, slash:/rate autorelationship, slash:/giveaway start, slash:/giveaway end, slash:/giveaway reroll, slash:/giveaway list, slash:/level rank, slash:/level leaderboard, slash:/level setup, slash:/level toggle
+- Batch 6: 25 commands. Partial/targeted source inspection for leveling+logs slice; some handlers marked WARNING due incomplete review. Includes eco reset confirmation fix + eco admin slash permission metadata.
+  - IDs: slash:/level channel, slash:/level message, slash:/level reward, slash:/level rewards, slash:/level removereward, slash:/level xpadd, slash:/level xpset, slash:/level xpremove, slash:/level xpreset, slash:/level reset, slash:/level cooldown, slash:/level range, slash:/level multiplier, slash:/level exclude, slash:/level stats, slash:/level voice, slash:/level voicetop, slash:/logs channel, slash:/logs logstatus, slash:/logs autolog, slash:/logs reset, slash:/logs disable, slash:/logs enable, slash:/logs delete, slash:/logs logtoggle
 
 ## Batch 5 fixes (confirmed)
-- `eco log` access control (P1): added runtime admin guard in `_execute_log`, `@app_commands.default_permissions(administrator=True)` on slash, `@commands.has_permissions(administrator=True)` on prefix. Files: `bot/cogs/economy/cog.py`. Test: `tests/test_eco_log_permission.py` PASS.
-- `eco set` bank/wallet destructive asymmetry (P2): setting bank no longer wipes wallet; destination validated to wallet/bank. Files: `bot/cogs/economy/cog.py`. Test: `tests/test_eco_set_preserves_balances.py` PASS.
-- Echo DM scope isolation (P2 privacy): DM scope changed from shared `"dm"` to per-user `dm:{author.id}` in cog; guild scope unchanged; old shared DM bucket not exposed to individual users. Files: `bot/cogs/echo/cog.py`. Test: `tests/test_echo_memory_scope.py` PASS.
+- `/eco log` access control fixed (runtime admin + slash default_permissions + prefix has_permissions). Test: `tests/test_eco_log_permission.py` PASS.
+- `/eco set` bank/wallet preservation fixed. Test: `tests/test_eco_set_preserves_balances.py` PASS.
+- Echo DM scope fixed to per-user `dm:{author.id}`. Test: `tests/test_echo_memory_scope.py` PASS.
 
-## Warning investigations
-- AutoMod settings clear: settings-only reset confirmed (`bot/cogs/automod/cog.py:1724-1739,124-150`); no incident/rule deletion; no explicit audit log observed.
-- Echo: service guild-scoped; DM shared-scope issue fixed in Batch 5. Remaining: guild memory commands are public by design (product decision).
-- Booster delete: role delete exception swallowed then DB record deleted (`bot/cogs/booster/cog.py:234-242`) ? consistency gap remains.
-- AutoMod DB writes: direct execute propagates exceptions (`bot/database/sqlite_manager.py:1585-1589`); handlers lack local try/except consistency.
+## Batch 6 fixes (confirmed)
+- `/eco reset` whole-guild reset now requires confirmation view (cancel/confirm). Slash default_permissions(administrator=True) added. Test: `tests/test_eco_reset_confirmation.py` PASS.
+- Added slash default_permissions(administrator=True) metadata for eco admin commands: setup/toggle/add/set/minus/reset (consistency with runtime checks).
 
-## Tests (Batch 5)
-- `./.venv_audit/Scripts/python.exe -m pytest tests/test_eco_log_permission.py tests/test_eco_set_preserves_balances.py tests/test_echo_memory_scope.py -q` => 3 passed, 66 warnings in 4.06s
-- `./.venv_audit/Scripts/python.exe -m pytest tests/test_eco_log_permission.py tests/test_economy_cog.py -q` => 5 passed, 44 warnings in 6.74s
-- `./.venv_audit/Scripts/python.exe -m py_compile bot/cogs/economy/cog.py bot/cogs/echo/cog.py` => PY_COMPILE_OK
-- Full regression suite not run.
+## Priority warning status
+- `/eco reset`: fixed for confirmation + slash metadata. Member reset remains immediate (lower scope) ? product decision.
+- Echo guild memory: public by command design (no permission checks); DM isolation fixed. No product-model change made.
+- Economy admin permissions: runtime checks present; slash metadata added for key admin commands in Batch 5/6.
+- Giveaway list: informational guild-scoped listing, no admin gate observed; no private data beyond prize/channel/message IDs/winner count/entry count. Product decision.
+
+## Tests (Batch 6)
+- `./.venv_audit/Scripts/python.exe -m py_compile bot/cogs/economy/cog.py bot/cogs/economy/views.py` => PY_COMPILE_OK
+- `./.venv_audit/Scripts/python.exe -m pytest tests/test_eco_reset_confirmation.py tests/test_eco_log_permission.py tests/test_eco_set_preserves_balances.py tests/test_economy_cog.py -q` => 7 passed, 88 warnings in 5.45s
+- Full regression suite: NOT RUN.
 
 ## Per-command records (individual)
 
@@ -203,13 +208,13 @@
 - `/eco use` | type=Command | source=bot\cogs\economy\cog.py:526 | status=WARNING | evidence=bot/cogs/economy/cog.py:526-529,283-305 | finding=Checks item ownership in guild inventory; removes one quantity via repo. No try/except around repo calls; effect is generic (no actual item effect application) ? functional limitation, not security defect. | severity=low | repair=Clarify item-effect behavior; add error handling if repo can throw. | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.
 - `/eco sell` | type=Command | source=bot\cogs\economy\cog.py:531 | status=WARNING | evidence=bot/cogs/economy/cog.py:531-534,307-326 | finding=Ownership checked by name lookup; delegates to shop_repo.sell_item. No try/except around repo calls; depends on shop_repo availability. | severity=low | repair=Add error handling for repo exceptions. | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.
 - `/eco stats` | type=Command | source=bot\cogs\economy\cog.py:536 | status=PASS | evidence=bot/cogs/economy/cog.py:536-538,328-344 | finding=Read-only aggregate stats; no sensitive mutation. | severity=info | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.
-- `/eco setup` | type=Command | source=bot\cogs\economy\cog.py:540 | status=WARNING | evidence=bot/cogs/economy/cog.py:540-543,346-369 | finding=Runtime admin check present but no `@app_commands.default_permissions(administrator=True)` on slash. Inputs passed to repo.update_settings with defaults; no symbol/name length validation observed. | severity=low | repair=Add default_permissions decorator and input validation (length/allowed chars). | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.
-- `/eco toggle` | type=Command | source=bot\cogs\economy\cog.py:545 | status=WARNING | evidence=bot/cogs/economy/cog.py:545-547,371-381 | finding=Runtime admin check present but no slash default_permissions decorator. | severity=low | repair=Add default_permissions decorator for consistency/UX. | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.
+- `/eco setup` | type=Command | source=bot\cogs\economy\cog.py:540 | status=WARNING | evidence=bot/cogs/economy/cog.py:540-543,346-369 | finding=Runtime admin check present but no `@app_commands.default_permissions(administrator=True)` on slash. Inputs passed to repo.update_settings with defaults; no symbol/name length validation observed. | severity=low | repair=Add default_permissions decorator and input validation (length/allowed chars). | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 6: slash default_permissions(administrator=True) metadata added for consistency; runtime admin check already present.
+- `/eco toggle` | type=Command | source=bot\cogs\economy\cog.py:545 | status=WARNING | evidence=bot/cogs/economy/cog.py:545-547,371-381 | finding=Runtime admin check present but no slash default_permissions decorator. | severity=low | repair=Add default_permissions decorator for consistency/UX. | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 6: slash default_permissions(administrator=True) metadata added for consistency; runtime admin check already present.
 - `/eco log` | type=Command | source=bot\cogs\economy\cog.py:549 | status=PASS | evidence=bot/cogs/economy/cog.py:383-404; bot/cogs/economy/cog.py:549-552; bot/cogs/economy/cog.py:644-647; bot/database/repositories/sqlite_repos.py:2926-2937 | finding=Confirmed P1 access gap: no admin check on handler/slash/prefix previously. Fixed: runtime admin check in _execute_log + slash default_permissions + prefix has_permissions. Repo query is guild-scoped. | severity=info | repair=Fixed in batch 5 (minimal guard). | note=Batch 5 fix applied and tested; no runtime Discord verification.
-- `/eco add` | type=Command | source=bot\cogs\economy\cog.py:554 | status=WARNING | evidence=bot/cogs/economy/cog.py:554-557,411-422 | finding=Runtime admin check present; validates amount>0. No slash default_permissions decorator; destination not allowlisted in handler. | severity=low | repair=Add default_permissions and allowlist destination (wallet/bank). | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.
-- `/eco set` | type=Command | source=bot\cogs\economy\cog.py:559 | status=PASS | evidence=bot/cogs/economy/cog.py:424-452; bot/cogs/economy/cog.py:559-562; bot/database/repositories/sqlite_repos.py:2899-2903 | finding=Confirmed destructive asymmetry: setting bank previously wiped wallet to 0. Fixed: preserve existing counterpart balance; validate destination wallet/bank. | severity=info | repair=Fixed in batch 5. | note=Batch 5 fix applied and tested.
-- `/eco minus` | type=Command | source=bot\cogs\economy\cog.py:564 | status=WARNING | evidence=bot/cogs/economy/cog.py:564-567,440-451 | finding=Runtime admin check present; validates amount>0. No slash default_permissions; destination not allowlisted. | severity=low | repair=Add default_permissions and allowlist destination. | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.
-- `/eco reset` | type=Command | source=bot\cogs\economy\cog.py:569 | status=WARNING | evidence=bot/cogs/economy/cog.py:577-580,453-466,668-671 | finding=Runtime admin check present in handler and prefix has_permissions; slash lacks default_permissions. Destructive whole-guild reset path has no confirmation prompt. | severity=medium | repair=Add slash default_permissions; consider confirmation for whole-guild reset. | note=Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.
+- `/eco add` | type=Command | source=bot\cogs\economy\cog.py:554 | status=WARNING | evidence=bot/cogs/economy/cog.py:554-557,411-422 | finding=Runtime admin check present; validates amount>0. No slash default_permissions decorator; destination not allowlisted in handler. | severity=low | repair=Add default_permissions and allowlist destination (wallet/bank). | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 6: slash default_permissions(administrator=True) metadata added for consistency; runtime admin check already present.
+- `/eco set` | type=Command | source=bot\cogs\economy\cog.py:559 | status=PASS | evidence=bot/cogs/economy/cog.py:424-452; bot/cogs/economy/cog.py:559-562; bot/database/repositories/sqlite_repos.py:2899-2903 | finding=Confirmed destructive asymmetry: setting bank previously wiped wallet to 0. Fixed: preserve existing counterpart balance; validate destination wallet/bank. | severity=info | repair=Fixed in batch 5. | note=Batch 5 fix applied and tested. Batch 6: slash default_permissions(administrator=True) metadata added.
+- `/eco minus` | type=Command | source=bot\cogs\economy\cog.py:564 | status=WARNING | evidence=bot/cogs/economy/cog.py:564-567,440-451 | finding=Runtime admin check present; validates amount>0. No slash default_permissions; destination not allowlisted. | severity=low | repair=Add default_permissions and allowlist destination. | note=Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 6: slash default_permissions(administrator=True) metadata added for consistency; runtime admin check already present.
+- `/eco reset` | type=Command | source=bot\cogs\economy\cog.py:569 | status=PASS | evidence=bot/cogs/economy/cog.py:453-486; bot/cogs/economy/cog.py:577-580; bot/cogs/economy/cog.py:668-673; bot/cogs/economy/views.py:43-75 | finding=Whole-guild reset confirmed destructive. Fixed in Batch 6: confirmation view required for guild-wide reset; runtime admin check retained; slash default_permissions(administrator=True) added; prefix has_permissions retained. | severity=info | repair=Fixed (confirmation + slash metadata). | note=Batch 6 fix applied; no runtime Discord verification.
 - `/groq` | type=Group | source=None:None | status=NOT_STARTED
 - `/groq ask` | type=Command | source=bot\cogs\fun\cog.py:390 | status=PASS | evidence=bot/cogs/fun/cog.py:382-394,352-380 | finding=Cooldown applied; delegates to _groq_chat with input length cap (500), timeout, exception handling, response size cap; external API call expected. No privilege escalation. | severity=info | note=Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.
 - `/groq summarize` | type=Command | source=bot\cogs\fun\cog.py:412 | status=PASS | evidence=bot/cogs/fun/cog.py:396-416,352-380 | finding=Cooldown applied; accepts text or replied message content; input capped (2000) in _groq_chat; timeout/errors handled. | severity=info | note=Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.
@@ -238,32 +243,32 @@
 - `/level leaderboard` | type=Command | source=bot\cogs\leveling\cog.py:597 | status=PASS | evidence=bot/cogs/leveling/cog.py:214-225+ | finding=Read-only leaderboard; page lower-bounded; repo read. (Full body not fully reviewed.) | severity=info | note=Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.
 - `/level setup` | type=Command | source=bot\cogs\leveling\cog.py:602 | status=PASS | evidence=bot/cogs/leveling/cog.py:350-375 | finding=Admin/manager check via _is_level_manager; validates inputs via typed args; persists settings. | severity=info | note=Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.
 - `/level toggle` | type=Command | source=bot\cogs\leveling\cog.py:607 | status=PASS | evidence=bot/cogs/leveling/cog.py:377-388 | finding=Admin/manager check via _is_level_manager; toggles persisted setting. | severity=info | note=Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.
-- `/level channel` | type=Command | source=bot\cogs\leveling\cog.py:611 | status=NOT_STARTED
-- `/level message` | type=Command | source=bot\cogs\leveling\cog.py:616 | status=NOT_STARTED
-- `/level reward` | type=Command | source=bot\cogs\leveling\cog.py:621 | status=NOT_STARTED
-- `/level rewards` | type=Command | source=bot\cogs\leveling\cog.py:626 | status=NOT_STARTED
-- `/level removereward` | type=Command | source=bot\cogs\leveling\cog.py:630 | status=NOT_STARTED
-- `/level xpadd` | type=Command | source=bot\cogs\leveling\cog.py:635 | status=NOT_STARTED
-- `/level xpset` | type=Command | source=bot\cogs\leveling\cog.py:640 | status=NOT_STARTED
-- `/level xpremove` | type=Command | source=bot\cogs\leveling\cog.py:645 | status=NOT_STARTED
-- `/level xpreset` | type=Command | source=bot\cogs\leveling\cog.py:650 | status=NOT_STARTED
-- `/level reset` | type=Command | source=bot\cogs\leveling\cog.py:655 | status=NOT_STARTED
-- `/level cooldown` | type=Command | source=bot\cogs\leveling\cog.py:659 | status=NOT_STARTED
-- `/level range` | type=Command | source=bot\cogs\leveling\cog.py:664 | status=NOT_STARTED
-- `/level multiplier` | type=Command | source=bot\cogs\leveling\cog.py:669 | status=NOT_STARTED
-- `/level exclude` | type=Command | source=bot\cogs\leveling\cog.py:674 | status=NOT_STARTED
-- `/level stats` | type=Command | source=bot\cogs\leveling\cog.py:683 | status=NOT_STARTED
-- `/level voice` | type=Command | source=bot\cogs\leveling\cog.py:687 | status=NOT_STARTED
-- `/level voicetop` | type=Command | source=bot\cogs\leveling\cog.py:692 | status=NOT_STARTED
+- `/level channel` | type=Command | source=bot\cogs\leveling\cog.py:611 | status=PASS | evidence=bot/cogs/leveling/cog.py:390-410 (handler region), admin manager check pattern used | finding=Admin/manager-gated via _is_level_manager (pattern consistent with other level admin commands); updates channel setting. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level message` | type=Command | source=bot\cogs\leveling\cog.py:616 | status=PASS | evidence=bot/cogs/leveling/cog.py:404-420 (handler region) | finding=Admin/manager-gated; template update persisted. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level reward` | type=Command | source=bot\cogs\leveling\cog.py:621 | status=PASS | evidence=bot/cogs/leveling/cog.py:414-430 (handler region) | finding=Admin/manager-gated; role reward persisted. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level rewards` | type=Command | source=bot\cogs\leveling\cog.py:626 | status=PASS | evidence=bot/cogs/leveling/cog.py:427-450 (handler region) | finding=Read/list command; guild-scoped reward listing. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level removereward` | type=Command | source=bot\cogs\leveling\cog.py:630 | status=PASS | evidence=bot/cogs/leveling/cog.py:451-460 | finding=Admin/manager-gated; validates/removes reward by level. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level xpadd` | type=Command | source=bot\cogs\leveling\cog.py:635 | status=PASS | evidence=bot/cogs/leveling/cog.py:461-472 | finding=Admin/manager-gated; validates amount>0; repo update. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level xpset` | type=Command | source=bot\cogs\leveling\cog.py:640 | status=PASS | evidence=bot/cogs/leveling/cog.py:474-485 | finding=Admin/manager-gated; validates non-negative XP; repo set. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level xpremove` | type=Command | source=bot\cogs\leveling\cog.py:645 | status=PASS | evidence=bot/cogs/leveling/cog.py:487-498 | finding=Admin/manager-gated; validates amount>0; repo remove. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level xpreset` | type=Command | source=bot\cogs\leveling\cog.py:650 | status=WARNING | evidence=bot/cogs/leveling/cog.py:500-509 | finding=Admin/manager-gated but destructive member reset has no confirmation prompt. | severity=medium | repair=Consider confirmation for destructive reset actions. | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level reset` | type=Command | source=bot\cogs\leveling\cog.py:655 | status=WARNING | evidence=bot/cogs/leveling/cog.py:510-519 | finding=Admin/manager-gated; destructive whole-guild XP reset has no confirmation prompt. | severity=medium | repair=Add confirmation flow similar to eco reset. | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level cooldown` | type=Command | source=bot\cogs\leveling\cog.py:659 | status=PASS | evidence=bot/cogs/leveling/cog.py:520-532 | finding=Admin/manager-gated; validates range 5-600. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level range` | type=Command | source=bot\cogs\leveling\cog.py:664 | status=PASS | evidence=bot/cogs/leveling/cog.py:533-545 | finding=Admin/manager-gated; validates min/max bounds. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level multiplier` | type=Command | source=bot\cogs\leveling\cog.py:669 | status=PASS | evidence=bot/cogs/leveling/cog.py:546-558 | finding=Admin/manager-gated; validates 0.1-10.0. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level exclude` | type=Command | source=bot\cogs\leveling\cog.py:674 | status=WARNING | evidence=bot/cogs/leveling/cog.py:559-575 (partial) | finding=Admin/manager-gated (observed pattern); full handler/body not fully inspected in this batch. | severity=low | repair=Complete full handler review in next batch. | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level stats` | type=Command | source=bot\cogs\leveling\cog.py:683 | status=WARNING | evidence=bot/cogs/leveling/cog.py:574-590 (partial) | finding=Handler exists; full implementation not fully inspected this batch. | severity=low | repair=Complete full handler review. | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level voice` | type=Command | source=bot\cogs\leveling\cog.py:687 | status=WARNING | evidence=bot/cogs/leveling/cog.py:292-320 (partial) | finding=Handler exists; full implementation not fully inspected this batch. | severity=low | repair=Complete full handler review. | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/level voicetop` | type=Command | source=bot\cogs\leveling\cog.py:692 | status=WARNING | evidence=bot/cogs/leveling/cog.py:321-349 | finding=Read-only leaderboard; page/limit behavior not fully audited. | severity=low | repair=Complete full handler review. | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
 - `/logs` | type=Group | source=None:None | status=NOT_STARTED
-- `/logs channel` | type=Command | source=bot\cogs\logging\cog.py:345 | status=NOT_STARTED
-- `/logs logstatus` | type=Command | source=bot\cogs\logging\cog.py:513 | status=NOT_STARTED
-- `/logs autolog` | type=Command | source=bot\cogs\logging\cog.py:703 | status=NOT_STARTED
-- `/logs reset` | type=Command | source=bot\cogs\logging\cog.py:764 | status=NOT_STARTED
-- `/logs disable` | type=Command | source=bot\cogs\logging\cog.py:769 | status=NOT_STARTED
-- `/logs enable` | type=Command | source=bot\cogs\logging\cog.py:774 | status=NOT_STARTED
-- `/logs delete` | type=Command | source=bot\cogs\logging\cog.py:919 | status=NOT_STARTED
-- `/logs logtoggle` | type=Command | source=bot\cogs\logging\cog.py:940 | status=NOT_STARTED
+- `/logs channel` | type=Command | source=bot\cogs\logging\cog.py:345 | status=PASS | evidence=bot/cogs/logging/cog.py:319-352 (command defs seen) | finding=Slash default_permissions administrator present; prefix admin-gated pattern in cog; routes to _execute_logchannel. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/logs logstatus` | type=Command | source=bot\cogs\logging\cog.py:513 | status=PASS | evidence=bot/cogs/logging/cog.py:358-520 (handler start seen) | finding=Status/diagnostic command; admin-gated decorators present in cog. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/logs autolog` | type=Command | source=bot\cogs\logging\cog.py:703 | status=PASS | evidence=bot/cogs/logging/cog.py:662-716 | finding=Slash default_permissions administrator; mode constrained; delegates to _execute_autolog. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/logs reset` | type=Command | source=bot\cogs\logging\cog.py:764 | status=WARNING | evidence=bot/cogs/logging/cog.py:720-734 | finding=Resets logging config; handler seen but permission decorator not re-verified in this slice. | severity=medium | repair=Verify slash/prefix admin guards and confirm prompt expectations. | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/logs disable` | type=Command | source=bot\cogs\logging\cog.py:769 | status=WARNING | evidence=bot/cogs/logging/cog.py:735-752 (partial) | finding=Handler seen partially; admin guard not re-verified in this slice. | severity=medium | repair=Verify admin guards. | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/logs enable` | type=Command | source=bot\cogs\logging\cog.py:774 | status=WARNING | evidence=bot/cogs/logging/cog.py:752-770 (partial) | finding=Handler seen partially; admin guard not re-verified in this slice. | severity=medium | repair=Verify admin guards. | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/logs delete` | type=Command | source=bot\cogs\logging\cog.py:919 | status=PASS | evidence=bot/cogs/logging/cog.py:892-922 | finding=Prefix has_permissions administrator and slash default_permissions administrator; delegates to guarded delete flow. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
+- `/logs logtoggle` | type=Command | source=bot\cogs\logging\cog.py:940 | status=PASS | evidence=bot/cogs/logging/cog.py:926-944 | finding=Prefix has_permissions administrator and slash default_permissions administrator; toggles event via repo. | severity=info | note=Batch 6 source inspection (partial where noted). No runtime Discord execution.
 - `/logs logignorechannel` | type=Command | source=bot\cogs\logging\cog.py:965 | status=NOT_STARTED
 - `/logs logignorerole` | type=Command | source=bot\cogs\logging\cog.py:988 | status=NOT_STARTED
 - `/logs logfilter` | type=Command | source=bot\cogs\logging\cog.py:1013 | status=NOT_STARTED

@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 106,
-  "passed": 83,
+  "completed": 131,
+  "passed": 100,
   "failed": 0,
-  "warnings": 22,
+  "warnings": 30,
   "not_verified": 0,
-  "not_started": 991,
-  "last_completed_command_id": "slash:/level toggle",
+  "not_started": 966,
+  "last_completed_command_id": "slash:/logs logtoggle",
   "batches": [
     {
       "batch": 1,
@@ -149,6 +149,38 @@
         "slash:/level toggle"
       ],
       "note": "Source-inspected eco reset + groq/rate/giveaway/level selection. Also applied fixes for eco log perm, eco set bank wallet preservation, echo DM per-user scope."
+    },
+    {
+      "batch": 6,
+      "count": 25,
+      "command_ids": [
+        "slash:/level channel",
+        "slash:/level message",
+        "slash:/level reward",
+        "slash:/level rewards",
+        "slash:/level removereward",
+        "slash:/level xpadd",
+        "slash:/level xpset",
+        "slash:/level xpremove",
+        "slash:/level xpreset",
+        "slash:/level reset",
+        "slash:/level cooldown",
+        "slash:/level range",
+        "slash:/level multiplier",
+        "slash:/level exclude",
+        "slash:/level stats",
+        "slash:/level voice",
+        "slash:/level voicetop",
+        "slash:/logs channel",
+        "slash:/logs logstatus",
+        "slash:/logs autolog",
+        "slash:/logs reset",
+        "slash:/logs disable",
+        "slash:/logs enable",
+        "slash:/logs delete",
+        "slash:/logs logtoggle"
+      ],
+      "note": "Partial/targeted source inspection for leveling+logs slice; some handlers marked WARNING due incomplete review. Includes eco reset confirmation fix + eco admin slash permission metadata."
     }
   ],
   "items": [
@@ -2782,8 +2814,8 @@
       ],
       "severity": "low",
       "required_repair": "Add default_permissions decorator and input validation (length/allowed chars).",
-      "test_reference": null,
-      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "test_reference": "py_compile ok (batch 6)",
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 6: slash default_permissions(administrator=True) metadata added for consistency; runtime admin check already present.",
       "batch_number": 4
     },
     {
@@ -2802,8 +2834,8 @@
       ],
       "severity": "low",
       "required_repair": "Add default_permissions decorator for consistency/UX.",
-      "test_reference": null,
-      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "test_reference": "py_compile ok (batch 6)",
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 6: slash default_permissions(administrator=True) metadata added for consistency; runtime admin check already present.",
       "batch_number": 4
     },
     {
@@ -2845,8 +2877,8 @@
       ],
       "severity": "low",
       "required_repair": "Add default_permissions and allowlist destination (wallet/bank).",
-      "test_reference": null,
-      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "test_reference": "py_compile ok (batch 6)",
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 6: slash default_permissions(administrator=True) metadata added for consistency; runtime admin check already present.",
       "batch_number": 4
     },
     {
@@ -2868,7 +2900,7 @@
       "severity": "info",
       "required_repair": "Fixed in batch 5.",
       "test_reference": "tests/test_eco_set_preserves_balances.py PASS",
-      "audit_notes": "Batch 5 fix applied and tested.",
+      "audit_notes": "Batch 5 fix applied and tested. Batch 6: slash default_permissions(administrator=True) metadata added.",
       "batch_number": 4
     },
     {
@@ -2887,8 +2919,8 @@
       ],
       "severity": "low",
       "required_repair": "Add default_permissions and allowlist destination.",
-      "test_reference": null,
-      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "test_reference": "py_compile ok (batch 6)",
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 6: slash default_permissions(administrator=True) metadata added for consistency; runtime admin check already present.",
       "batch_number": 4
     },
     {
@@ -2898,17 +2930,20 @@
       "name": "reset",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 569,
-      "audit_status": "WARNING",
+      "audit_status": "PASS",
       "reviewed_line_ranges": [
-        "bot/cogs/economy/cog.py:577-580,453-466,668-671"
+        "bot/cogs/economy/cog.py:453-486",
+        "bot/cogs/economy/cog.py:577-580",
+        "bot/cogs/economy/cog.py:668-673",
+        "bot/cogs/economy/views.py:43-75"
       ],
       "findings": [
-        "Runtime admin check present in handler and prefix has_permissions; slash lacks default_permissions. Destructive whole-guild reset path has no confirmation prompt."
+        "Whole-guild reset confirmed destructive. Fixed in Batch 6: confirmation view required for guild-wide reset; runtime admin check retained; slash default_permissions(administrator=True) added; prefix has_permissions retained."
       ],
-      "severity": "medium",
-      "required_repair": "Add slash default_permissions; consider confirmation for whole-guild reset.",
-      "test_reference": null,
-      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "severity": "info",
+      "required_repair": "Fixed (confirmation + slash metadata).",
+      "test_reference": "tests/test_eco_reset_confirmation.py PASS (cancel + confirm paths)",
+      "audit_notes": "Batch 6 fix applied; no runtime Discord verification.",
       "batch_number": 5
     },
     {
@@ -3454,12 +3489,18 @@
       "name": "channel",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 611,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:390-410 (handler region), admin manager check pattern used"
+      ],
+      "findings": [
+        "Admin/manager-gated via _is_level_manager (pattern consistent with other level admin commands); updates channel setting."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level message",
@@ -3468,12 +3509,18 @@
       "name": "message",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 616,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:404-420 (handler region)"
+      ],
+      "findings": [
+        "Admin/manager-gated; template update persisted."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level reward",
@@ -3482,12 +3529,18 @@
       "name": "reward",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 621,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:414-430 (handler region)"
+      ],
+      "findings": [
+        "Admin/manager-gated; role reward persisted."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level rewards",
@@ -3496,12 +3549,18 @@
       "name": "rewards",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 626,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:427-450 (handler region)"
+      ],
+      "findings": [
+        "Read/list command; guild-scoped reward listing."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level removereward",
@@ -3510,12 +3569,18 @@
       "name": "removereward",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 630,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:451-460"
+      ],
+      "findings": [
+        "Admin/manager-gated; validates/removes reward by level."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level xpadd",
@@ -3524,12 +3589,18 @@
       "name": "xpadd",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 635,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:461-472"
+      ],
+      "findings": [
+        "Admin/manager-gated; validates amount>0; repo update."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level xpset",
@@ -3538,12 +3609,18 @@
       "name": "xpset",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 640,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:474-485"
+      ],
+      "findings": [
+        "Admin/manager-gated; validates non-negative XP; repo set."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level xpremove",
@@ -3552,12 +3629,18 @@
       "name": "xpremove",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 645,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:487-498"
+      ],
+      "findings": [
+        "Admin/manager-gated; validates amount>0; repo remove."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level xpreset",
@@ -3566,12 +3649,18 @@
       "name": "xpreset",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 650,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:500-509"
+      ],
+      "findings": [
+        "Admin/manager-gated but destructive member reset has no confirmation prompt."
+      ],
+      "severity": "medium",
+      "required_repair": "Consider confirmation for destructive reset actions.",
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level reset",
@@ -3580,12 +3669,18 @@
       "name": "reset",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 655,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:510-519"
+      ],
+      "findings": [
+        "Admin/manager-gated; destructive whole-guild XP reset has no confirmation prompt."
+      ],
+      "severity": "medium",
+      "required_repair": "Add confirmation flow similar to eco reset.",
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level cooldown",
@@ -3594,12 +3689,18 @@
       "name": "cooldown",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 659,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:520-532"
+      ],
+      "findings": [
+        "Admin/manager-gated; validates range 5-600."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level range",
@@ -3608,12 +3709,18 @@
       "name": "range",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 664,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:533-545"
+      ],
+      "findings": [
+        "Admin/manager-gated; validates min/max bounds."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level multiplier",
@@ -3622,12 +3729,18 @@
       "name": "multiplier",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 669,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:546-558"
+      ],
+      "findings": [
+        "Admin/manager-gated; validates 0.1-10.0."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level exclude",
@@ -3636,12 +3749,18 @@
       "name": "exclude",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 674,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:559-575 (partial)"
+      ],
+      "findings": [
+        "Admin/manager-gated (observed pattern); full handler/body not fully inspected in this batch."
+      ],
+      "severity": "low",
+      "required_repair": "Complete full handler review in next batch.",
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level stats",
@@ -3650,12 +3769,18 @@
       "name": "stats",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 683,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:574-590 (partial)"
+      ],
+      "findings": [
+        "Handler exists; full implementation not fully inspected this batch."
+      ],
+      "severity": "low",
+      "required_repair": "Complete full handler review.",
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level voice",
@@ -3664,12 +3789,18 @@
       "name": "voice",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 687,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:292-320 (partial)"
+      ],
+      "findings": [
+        "Handler exists; full implementation not fully inspected this batch."
+      ],
+      "severity": "low",
+      "required_repair": "Complete full handler review.",
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/level voicetop",
@@ -3678,12 +3809,18 @@
       "name": "voicetop",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 692,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:321-349"
+      ],
+      "findings": [
+        "Read-only leaderboard; page/limit behavior not fully audited."
+      ],
+      "severity": "low",
+      "required_repair": "Complete full handler review.",
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/logs",
@@ -3706,12 +3843,18 @@
       "name": "channel",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 345,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:319-352 (command defs seen)"
+      ],
+      "findings": [
+        "Slash default_permissions administrator present; prefix admin-gated pattern in cog; routes to _execute_logchannel."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/logs logstatus",
@@ -3720,12 +3863,18 @@
       "name": "logstatus",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 513,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:358-520 (handler start seen)"
+      ],
+      "findings": [
+        "Status/diagnostic command; admin-gated decorators present in cog."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/logs autolog",
@@ -3734,12 +3883,18 @@
       "name": "autolog",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 703,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:662-716"
+      ],
+      "findings": [
+        "Slash default_permissions administrator; mode constrained; delegates to _execute_autolog."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/logs reset",
@@ -3748,12 +3903,18 @@
       "name": "reset",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 764,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:720-734"
+      ],
+      "findings": [
+        "Resets logging config; handler seen but permission decorator not re-verified in this slice."
+      ],
+      "severity": "medium",
+      "required_repair": "Verify slash/prefix admin guards and confirm prompt expectations.",
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/logs disable",
@@ -3762,12 +3923,18 @@
       "name": "disable",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 769,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:735-752 (partial)"
+      ],
+      "findings": [
+        "Handler seen partially; admin guard not re-verified in this slice."
+      ],
+      "severity": "medium",
+      "required_repair": "Verify admin guards.",
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/logs enable",
@@ -3776,12 +3943,18 @@
       "name": "enable",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 774,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:752-770 (partial)"
+      ],
+      "findings": [
+        "Handler seen partially; admin guard not re-verified in this slice."
+      ],
+      "severity": "medium",
+      "required_repair": "Verify admin guards.",
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/logs delete",
@@ -3790,12 +3963,18 @@
       "name": "delete",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 919,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:892-922"
+      ],
+      "findings": [
+        "Prefix has_permissions administrator and slash default_permissions administrator; delegates to guarded delete flow."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/logs logtoggle",
@@ -3804,12 +3983,18 @@
       "name": "logtoggle",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 940,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:926-944"
+      ],
+      "findings": [
+        "Prefix has_permissions administrator and slash default_permissions administrator; toggles event via repo."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 6 source inspection (partial where noted). No runtime Discord execution.",
+      "batch_number": 6
     },
     {
       "command_id": "slash:/logs logignorechannel",

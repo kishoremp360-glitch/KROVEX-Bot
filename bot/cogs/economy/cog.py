@@ -1,4 +1,4 @@
-"""Comprehensive Server-Specific Virtual Economy System Cog."""
+﻿"""Comprehensive Server-Specific Virtual Economy System Cog."""
 from __future__ import annotations
 
 import asyncio
@@ -8,7 +8,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from bot.cogs.economy.views import TransferConfirmView
+from bot.cogs.economy.views import ResetConfirmView, TransferConfirmView
 from bot.core.context import UnifiedContext
 from bot.utils.embeds import EmbedBuilder
 from bot.utils.emojis import KrovexEmoji
@@ -51,15 +51,15 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
         streak = bal.get("daily_streak", 0)
 
         embed = EmbedBuilder.base(
-            title=f"{sym} Financial Profile • {target.display_name}",
+            title=f"{sym} Financial Profile â€¢ {target.display_name}",
             color=BRAND_COLOR,
             thumbnail=target.display_avatar.url,
         )
         embed.add_field(name="Wallet Cash", value=f"{sym} **{wallet:,}** {cname}", inline=True)
-        embed.add_field(name="Bank Vault", value=f"🏦 **{bank:,}** {cname}", inline=True)
-        embed.add_field(name="Total Net Worth", value=f"💎 **{net_worth:,}** {cname}", inline=True)
-        embed.add_field(name="Daily Streak", value=f"🔥 **{streak}** days", inline=True)
-        embed.set_footer(text=f"{ctx.guild.name} • Virtual Economy", icon_url=ctx.guild.icon.url if ctx.guild.icon else None)
+        embed.add_field(name="Bank Vault", value=f"ðŸ¦ **{bank:,}** {cname}", inline=True)
+        embed.add_field(name="Total Net Worth", value=f"ðŸ’Ž **{net_worth:,}** {cname}", inline=True)
+        embed.add_field(name="Daily Streak", value=f"ðŸ”¥ **{streak}** days", inline=True)
+        embed.set_footer(text=f"{ctx.guild.name} â€¢ Virtual Economy", icon_url=ctx.guild.icon.url if ctx.guild.icon else None)
         await ctx.reply(embed=embed)
 
     async def _execute_bank(self, ctx: UnifiedContext) -> None:
@@ -74,12 +74,12 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
         pct = min(100.0, (bank / cap) * 100.0) if cap > 0 else 0.0
 
         embed = EmbedBuilder.base(
-            title="🏦 Server Vault & Bank Overview",
+            title="ðŸ¦ Server Vault & Bank Overview",
             description=(
                 f"Your Secure Savings: {sym} **{bank:,}** / **{cap:,}**\n"
                 f"Vault Capacity Used: **{pct:.1f}%**\n\n"
-                "• Deposit cash from your wallet to protect it from thieves (`deposit <amount>`).\n"
-                "• Withdraw cash whenever you need to spend it at the shop (`withdraw <amount>`)."
+                "â€¢ Deposit cash from your wallet to protect it from thieves (`deposit <amount>`).\n"
+                "â€¢ Withdraw cash whenever you need to spend it at the shop (`withdraw <amount>`)."
             ),
             color=BRAND_COLOR,
         )
@@ -142,7 +142,7 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
         if ok:
             embed = EmbedBuilder.success(
                 title=f"{KrovexEmoji.STARBUCKS} Daily Reward Claimed!",
-                description=f"{msg}\n\n🔥 **Current Streak:** `{streak}` day(s)! {KrovexEmoji.KITTY_MUFFIN}",
+                description=f"{msg}\n\nðŸ”¥ **Current Streak:** `{streak}` day(s)! {KrovexEmoji.KITTY_MUFFIN}",
             )
             await ctx.reply(embed=embed)
         else:
@@ -163,7 +163,7 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
             return
         ok, msg, payout, job = await self.bot.economy_repo.work(ctx.guild.id, ctx.author.id)
         if ok:
-            embed = EmbedBuilder.success(title=f"Shift Finished • {job}", description=msg)
+            embed = EmbedBuilder.success(title=f"Shift Finished â€¢ {job}", description=msg)
             await ctx.reply(embed=embed)
         else:
             await ctx.send_error("Work Cooldown Active", msg)
@@ -173,10 +173,10 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
             return
         ok, msg, amount, status = await self.bot.economy_repo.crime(ctx.guild.id, ctx.author.id)
         if status == "success":
-            embed = EmbedBuilder.success(title="🕶️ Heist Executed!", description=msg)
+            embed = EmbedBuilder.success(title="ðŸ•¶ï¸ Heist Executed!", description=msg)
             await ctx.reply(embed=embed)
         elif status == "failed":
-            embed = EmbedBuilder.danger(title="🚨 Busted by Authorities!", description=msg)
+            embed = EmbedBuilder.danger(title="ðŸš¨ Busted by Authorities!", description=msg)
             await ctx.reply(embed=embed)
         else:
             await ctx.send_error("Cooldown Active", msg)
@@ -190,7 +190,7 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
 
         ok, msg, amount = await self.bot.economy_repo.rob(ctx.guild.id, ctx.author.id, target.id)
         if ok:
-            embed = EmbedBuilder.success(title="💰 Successful Robbery!", description=msg)
+            embed = EmbedBuilder.success(title="ðŸ’° Successful Robbery!", description=msg)
             await ctx.reply(embed=embed)
         else:
             embed = EmbedBuilder.warning(title="Robbery Failed", description=msg)
@@ -244,15 +244,15 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
 
         lines = []
         for i, r in enumerate(rows, start=1):
-            medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"`#{i}`"
-            lines.append(f"{medal} <@{r['user_id']}> — **{r['net_worth']:,}** {sym} *(Wallet: `{r['wallet']:,}` | Bank: `{r['bank']:,}`)*")
+            medal = "ðŸ¥‡" if i == 1 else "ðŸ¥ˆ" if i == 2 else "ðŸ¥‰" if i == 3 else f"`#{i}`"
+            lines.append(f"{medal} <@{r['user_id']}> â€” **{r['net_worth']:,}** {sym} *(Wallet: `{r['wallet']:,}` | Bank: `{r['bank']:,}`)*")
 
         embed = EmbedBuilder.base(
             title=f"{sym} Server Wealth Leaderboard",
             description="\n".join(lines) if lines else "No wealth recorded yet.",
             color=BRAND_COLOR,
         )
-        embed.set_footer(text=f"{ctx.guild.name} • Top Net Worth", icon_url=ctx.guild.icon.url if ctx.guild.icon else None)
+        embed.set_footer(text=f"{ctx.guild.name} â€¢ Top Net Worth", icon_url=ctx.guild.icon.url if ctx.guild.icon else None)
         await ctx.reply(embed=embed)
 
     async def _execute_inventory(self, ctx: UnifiedContext, member: Optional[discord.Member] = None) -> None:
@@ -264,16 +264,16 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
 
         inv = await self.bot.economy_repo.get_inventory(ctx.guild.id, target.id)
         if not inv:
-            await ctx.reply(f"🎒 **{target.display_name}** has an empty inventory.")
+            await ctx.reply(f"ðŸŽ’ **{target.display_name}** has an empty inventory.")
             return
 
         lines = []
         for item in inv:
             role_tag = f" `[Role: <@&{item['role_id']}>]`" if item.get("role_id") else ""
-            lines.append(f"• **{item['name']}** x`{item['quantity']}` — {item.get('description', '')}{role_tag}")
+            lines.append(f"â€¢ **{item['name']}** x`{item['quantity']}` â€” {item.get('description', '')}{role_tag}")
 
         embed = EmbedBuilder.base(
-            title=f"🎒 Member Inventory • {target.display_name}",
+            title=f"ðŸŽ’ Member Inventory â€¢ {target.display_name}",
             description="\n".join(lines),
             color=BRAND_COLOR,
             thumbnail=target.display_avatar.url,
@@ -333,17 +333,17 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
         sym = settings.get("currency_symbol") or KrovexEmoji.CRYSTALS.discord_format
 
         embed = EmbedBuilder.base(
-            title=f"📊 Server Financial Health • {ctx.guild.name}",
+            title=f"ðŸ“Š Server Financial Health â€¢ {ctx.guild.name}",
             color=BRAND_COLOR,
         )
         embed.add_field(name="Total Accounts", value=f"`{stats['total_accounts']:,}`", inline=True)
         embed.add_field(name="Wallet Circulation", value=f"{sym} `{stats['total_wallet']:,}`", inline=True)
-        embed.add_field(name="Bank Reserves", value=f"🏦 `{stats['total_bank']:,}`", inline=True)
-        embed.add_field(name="Highest Net Worth", value=f"💎 `{stats['highest_net_worth']:,}`", inline=True)
-        embed.add_field(name="Recorded Transactions", value=f"🧾 `{stats['total_transactions']:,}`", inline=True)
+        embed.add_field(name="Bank Reserves", value=f"ðŸ¦ `{stats['total_bank']:,}`", inline=True)
+        embed.add_field(name="Highest Net Worth", value=f"ðŸ’Ž `{stats['highest_net_worth']:,}`", inline=True)
+        embed.add_field(name="Recorded Transactions", value=f"ðŸ§¾ `{stats['total_transactions']:,}`", inline=True)
         await ctx.reply(embed=embed)
 
-    async def _execute_setup(self, ctx: UnifiedContext, symbol: str = "🪙", name: str = "Coins", daily_min: int = 100, daily_max: int = 300) -> None:
+    async def _execute_setup(self, ctx: UnifiedContext, symbol: str = "ðŸª™", name: str = "Coins", daily_min: int = 100, daily_max: int = 300) -> None:
         if not ctx.guild or not self.bot.economy_repo:
             return
         if not ctx.author.guild_permissions.administrator:
@@ -359,11 +359,11 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
             enabled=True,
         )
         embed = EmbedBuilder.success(
-            title="🪙 Economy System Configured",
+            title="ðŸª™ Economy System Configured",
             description=(
                 f"**Currency Symbol:** `{symbol}`\n"
                 f"**Currency Name:** `{name}`\n"
-                f"**Daily Range:** `{daily_min} – {daily_max}` {symbol}"
+                f"**Daily Range:** `{daily_min} â€“ {daily_max}` {symbol}"
             ),
         )
         await ctx.reply(embed=embed)
@@ -391,12 +391,12 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
 
         lines = []
         for l in logs:
-            target_str = f" ➔ <@{l['target_id']}>" if l.get("target_id") else ""
+            target_str = f" âž” <@{l['target_id']}>" if l.get("target_id") else ""
             sign = "+" if l["amount"] >= 0 else ""
-            lines.append(f"• `{l['timestamp']}` | **{l['action']}** | `{sign}{l['amount']:,}` coins | <@{l['user_id']}>{target_str}")
+            lines.append(f"â€¢ `{l['timestamp']}` | **{l['action']}** | `{sign}{l['amount']:,}` coins | <@{l['user_id']}>{target_str}")
 
         embed = EmbedBuilder.base(
-            title=f"🧾 Transaction Ledger • {member.display_name if member else ctx.guild.name}",
+            title=f"ðŸ§¾ Transaction Ledger â€¢ {member.display_name if member else ctx.guild.name}",
             description="\n".join(lines) if lines else "No transactions recorded in ledger.",
             color=BRAND_COLOR,
         )
@@ -468,6 +468,15 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
             await self.bot.economy_repo.reset_economy(ctx.guild.id, member.id)
             await ctx.send_success("Account Reset", f"Wiped virtual balance and inventory for {member.mention}.")
         else:
+            view = ResetConfirmView(ctx.author.id, "entire server economy")
+            embed = EmbedBuilder.warning(
+                title="Confirm Economy Reset",
+                description="This will reset economy balances for **all accounts in this server**. This action cannot be undone.",
+            )
+            await ctx.reply(embed=embed, view=view)
+            await view.wait()
+            if not view.confirmed:
+                return
             c = await self.bot.economy_repo.reset_economy(ctx.guild.id)
             await ctx.send_success("Economy Wiped", f"Reset economy balances for `{c}` accounts in this server.")
 
@@ -545,11 +554,13 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
         await self._execute_stats(UnifiedContext.from_interaction(interaction))
 
     @app_commands.command(name="setup", description="Configure server currency symbol and rewards.")
-    @app_commands.describe(symbol="Currency symbol (e.g. 🪙)", name="Currency name", daily_min="Min daily", daily_max="Max daily")
-    async def slash_setup(self, interaction: discord.Interaction, symbol: str = "🪙", name: str = "Coins", daily_min: int = 100, daily_max: int = 300) -> None:
+    @app_commands.default_permissions(administrator=True)
+    @app_commands.describe(symbol="Currency symbol (e.g. ðŸª™)", name="Currency name", daily_min="Min daily", daily_max="Max daily")
+    async def slash_setup(self, interaction: discord.Interaction, symbol: str = "ðŸª™", name: str = "Coins", daily_min: int = 100, daily_max: int = 300) -> None:
         await self._execute_setup(UnifiedContext.from_interaction(interaction), symbol, name, daily_min, daily_max)
 
     @app_commands.command(name="toggle", description="Enable or disable economy features in this server.")
+    @app_commands.default_permissions(administrator=True)
     async def slash_toggle(self, interaction: discord.Interaction) -> None:
         await self._execute_toggle(UnifiedContext.from_interaction(interaction))
 
@@ -560,21 +571,25 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
         await self._execute_log(UnifiedContext.from_interaction(interaction), member)
 
     @app_commands.command(name="add", description="Admin command to add currency to a user.")
+    @app_commands.default_permissions(administrator=True)
     @app_commands.describe(member="Target member", amount="Amount to add", destination="wallet or bank")
     async def slash_add(self, interaction: discord.Interaction, member: discord.Member, amount: int, destination: str = "wallet") -> None:
         await self._execute_add(UnifiedContext.from_interaction(interaction), member, amount, destination)
 
     @app_commands.command(name="set", description="Admin command to set user balance.")
+    @app_commands.default_permissions(administrator=True)
     @app_commands.describe(member="Target member", amount="New balance", destination="wallet or bank")
     async def slash_set(self, interaction: discord.Interaction, member: discord.Member, amount: int, destination: str = "wallet") -> None:
         await self._execute_set(UnifiedContext.from_interaction(interaction), member, amount, destination)
 
     @app_commands.command(name="minus", description="Admin command to deduct currency from a user.")
+    @app_commands.default_permissions(administrator=True)
     @app_commands.describe(member="Target member", amount="Amount to deduct", destination="wallet or bank")
     async def slash_minus(self, interaction: discord.Interaction, member: discord.Member, amount: int, destination: str = "wallet") -> None:
         await self._execute_minus(UnifiedContext.from_interaction(interaction), member, amount, destination)
 
     @app_commands.command(name="reset", description="Admin command to wipe economy progress.")
+    @app_commands.default_permissions(administrator=True)
     @app_commands.describe(member="Optional member to reset (leave blank to reset whole server)")
     async def slash_reset(self, interaction: discord.Interaction, member: Optional[discord.Member] = None) -> None:
         await self._execute_reset(UnifiedContext.from_interaction(interaction), member)
@@ -641,7 +656,7 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
 
     @commands.command(name="economysetup", help="Configure server currency settings.")
     @commands.has_permissions(administrator=True)
-    async def prefix_economysetup(self, ctx: commands.Context, symbol: str = "🪙", name: str = "Coins", daily_min: int = 100, daily_max: int = 300) -> None:
+    async def prefix_economysetup(self, ctx: commands.Context, symbol: str = "ðŸª™", name: str = "Coins", daily_min: int = 100, daily_max: int = 300) -> None:
         await self._execute_setup(UnifiedContext.from_prefix(ctx), symbol, name, daily_min, daily_max)
 
     @commands.command(name="economytoggle", help="Toggle economy features on/off.")

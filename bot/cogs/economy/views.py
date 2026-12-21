@@ -39,6 +39,35 @@ class TransferConfirmView(discord.ui.View):
         await interaction.response.edit_message(embed=embed, view=None)
 
 
+class ResetConfirmView(discord.ui.View):
+    """Safety confirmation for destructive economy reset actions."""
+
+    def __init__(self, actor_id: int, scope_label: str, timeout: float = 60.0) -> None:
+        super().__init__(timeout=timeout)
+        self.actor_id = actor_id
+        self.scope_label = scope_label
+        self.confirmed: bool = False
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.actor_id:
+            await interaction.response.send_message(f"{KrovexEmoji.CROSS} This confirmation is not for you.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Confirm Reset", style=discord.ButtonStyle.danger, emoji="⚠️")
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        self.confirmed = True
+        self.stop()
+        await interaction.response.edit_message(content="Processing reset...", view=None)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary, emoji=KrovexEmoji.CROSS.partial)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        self.confirmed = False
+        self.stop()
+        embed = EmbedBuilder.warning(title="Reset Cancelled", description=f"The {self.scope_label} reset was cancelled.")
+        await interaction.response.edit_message(embed=embed, view=None)
+
+
 async def setup(bot: Any) -> None:
     """Extension dummy setup."""
     pass
