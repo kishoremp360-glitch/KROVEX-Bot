@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 131,
-  "passed": 109,
+  "completed": 156,
+  "passed": 131,
   "failed": 0,
-  "warnings": 21,
-  "not_verified": 0,
-  "not_started": 966,
-  "last_completed_command_id": "slash:/logs logtoggle",
+  "warnings": 23,
+  "not_verified": 1,
+  "not_started": 941,
+  "last_completed_command_id": "slash:/game minigames higherlower",
   "batches": [
     {
       "batch": 1,
@@ -197,6 +197,38 @@
         "slash:/logs enable"
       ],
       "note": "Completed 7 partial Batch 6 reviews + fixed level xpreset/level reset confirmations. Next 25 commands NOT audited in this batch (budget/scope limit)."
+    },
+    {
+      "batch": 8,
+      "count": 25,
+      "command_ids": [
+        "slash:/logs logignorechannel",
+        "slash:/logs logignorerole",
+        "slash:/logs logfilter",
+        "slash:/logs loghistory",
+        "slash:/logs logclear",
+        "slash:/logs logmsgdelete",
+        "slash:/logs logmsgedit",
+        "slash:/logs logbulkdelete",
+        "slash:/logs logmemberjoin",
+        "slash:/logs logmemberleave",
+        "slash:/logs logvoice",
+        "slash:/logs logroles",
+        "slash:/logs logchannels",
+        "slash:/logs logserver",
+        "slash:/logs logtest",
+        "slash:/mentionalert unblock",
+        "slash:/game minigames coinflip",
+        "slash:/game minigames dice",
+        "slash:/game minigames rps",
+        "slash:/game minigames roulette",
+        "slash:/game minigames diceduel",
+        "slash:/game minigames tictactoe",
+        "slash:/game minigames connectfour",
+        "slash:/game minigames blackjack",
+        "slash:/game minigames higherlower"
+      ],
+      "note": "Logging handlers + mentionalert unblock + minigames handlers inspected. logtest marked NOT_VERIFIED (not inspected)."
     }
   ],
   "items": [
@@ -4019,12 +4051,18 @@
       "name": "logignorechannel",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 965,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:948-969"
+      ],
+      "findings": [
+        "Admin-gated (prefix has_permissions + slash default_permissions). Guild-scoped filter add/remove by channel ID; input is typed channel."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logignorerole",
@@ -4033,12 +4071,18 @@
       "name": "logignorerole",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 988,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:971-992"
+      ],
+      "findings": [
+        "Admin-gated. Guild-scoped filter add/remove by role ID."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logfilter",
@@ -4047,12 +4091,18 @@
       "name": "logfilter",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1013,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:994-1017"
+      ],
+      "findings": [
+        "Admin-gated. Guild-scoped keyword filter add/remove; keyword normalized."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs loghistory",
@@ -4061,12 +4111,18 @@
       "name": "loghistory",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1044,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1019-1048"
+      ],
+      "findings": [
+        "Admin-gated. Guild-scoped DB read; limit clamped 1-25; optional event_type filter."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logclear",
@@ -4075,12 +4131,18 @@
       "name": "logclear",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1062,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1050-1066"
+      ],
+      "findings": [
+        "Admin-gated but destructive DB purge (clear_logs) has no confirmation prompt. Guild-scoped."
+      ],
+      "severity": "medium",
+      "required_repair": "Add confirmation for destructive history purge.",
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logmsgdelete",
@@ -4089,12 +4151,18 @@
       "name": "logmsgdelete",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1082,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1070-1086"
+      ],
+      "findings": [
+        "Admin-gated quick toggle via _quick_toggle; guild-scoped repo.toggle_event."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logmsgedit",
@@ -4103,12 +4171,18 @@
       "name": "logmsgedit",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1093,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1088-1097"
+      ],
+      "findings": [
+        "Admin-gated quick toggle; guild-scoped."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logbulkdelete",
@@ -4117,12 +4191,18 @@
       "name": "logbulkdelete",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1104,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1099-1108"
+      ],
+      "findings": [
+        "Admin-gated quick toggle; guild-scoped."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logmemberjoin",
@@ -4131,12 +4211,18 @@
       "name": "logmemberjoin",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1115,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1110-1119"
+      ],
+      "findings": [
+        "Admin-gated quick toggle; guild-scoped."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logmemberleave",
@@ -4145,12 +4231,18 @@
       "name": "logmemberleave",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1126,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1121-1130"
+      ],
+      "findings": [
+        "Admin-gated quick toggle; guild-scoped."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logvoice",
@@ -4159,12 +4251,18 @@
       "name": "logvoice",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1137,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1132-1141"
+      ],
+      "findings": [
+        "Admin-gated quick toggle; guild-scoped."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logroles",
@@ -4173,12 +4271,18 @@
       "name": "logroles",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1148,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1143-1152"
+      ],
+      "findings": [
+        "Admin-gated quick toggle; guild-scoped."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logchannels",
@@ -4187,12 +4291,18 @@
       "name": "logchannels",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1159,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1154-1163"
+      ],
+      "findings": [
+        "Admin-gated quick toggle; guild-scoped."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logserver",
@@ -4201,12 +4311,18 @@
       "name": "logserver",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1170,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:1165-1174"
+      ],
+      "findings": [
+        "Admin-gated quick toggle; guild-scoped."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/logs logtest",
@@ -4215,12 +4331,18 @@
       "name": "logtest",
       "source_file": "bot\\cogs\\logging\\cog.py",
       "source_line": 1224,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/logging/cog.py:(handler not read this batch)"
+      ],
+      "findings": [
+        "Not inspected in Batch 8; selected by inventory but evidence not collected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect handler before marking PASS.",
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/mentionalert",
@@ -4243,12 +4365,18 @@
       "name": "unblock",
       "source_file": "bot\\cogs\\mention_notify\\cog.py",
       "source_line": 343,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/mention_notify/cog.py:336-349"
+      ],
+      "findings": [
+        "Guild-only guard; operates on invoking user's own mention-alert setting (user-scoped). No admin needed (self preference)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/game",
@@ -4285,12 +4413,18 @@
       "name": "coinflip",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 524,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:51-85,524-527"
+      ],
+      "findings": [
+        "Guild check; bet validated (non-negative) and balance checked; economy debit/credit and game record persisted. View internals not fully audited."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/game minigames dice",
@@ -4299,12 +4433,18 @@
       "name": "dice",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 529,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:86-128"
+      ],
+      "findings": [
+        "Guild check; bet validated and balance checked; outcome persisted."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/game minigames rps",
@@ -4313,12 +4453,18 @@
       "name": "rps",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 534,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:129-179"
+      ],
+      "findings": [
+        "Guild check; bet validated; opponent self/bot checks; PvP balance checks; view used for interaction."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/game minigames roulette",
@@ -4327,12 +4473,18 @@
       "name": "roulette",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 539,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:180-220"
+      ],
+      "findings": [
+        "Guild check; bet validated; opponent self/bot checks; both balances checked before PvP view."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/game minigames diceduel",
@@ -4341,12 +4493,18 @@
       "name": "diceduel",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 544,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:221-260"
+      ],
+      "findings": [
+        "Guild check; bet validated; opponent self/bot checks; both balances checked."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/game minigames tictactoe",
@@ -4355,12 +4513,18 @@
       "name": "tictactoe",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 549,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:261-278"
+      ],
+      "findings": [
+        "Guild check; opponent self/bot checks; interactive view launched."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/game minigames connectfour",
@@ -4369,12 +4533,18 @@
       "name": "connectfour",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 554,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:279-296"
+      ],
+      "findings": [
+        "Guild/opponent checks present but handler only sends static embed (no interactive game/view/turn logic observed) ? functional placeholder."
+      ],
+      "severity": "low",
+      "required_repair": "Implement actual game flow or mark as unavailable.",
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/game minigames blackjack",
@@ -4383,12 +4553,18 @@
       "name": "blackjack",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 559,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:297-312"
+      ],
+      "findings": [
+        "Guild check; bet validated and balance checked; view-driven game."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/game minigames higherlower",
@@ -4397,12 +4573,18 @@
       "name": "higherlower",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 564,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/minigames/cog.py:313-324"
+      ],
+      "findings": [
+        "Guild check; view-driven game; no bet/DB mutation in handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 8 source inspection (handler-level; view internals not fully audited where noted). No runtime Discord execution.",
+      "batch_number": 8
     },
     {
       "command_id": "slash:/game minigames guessnumber",
