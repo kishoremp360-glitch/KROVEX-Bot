@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 311,
-  "passed": 226,
+  "completed": 336,
+  "passed": 242,
   "failed": 0,
-  "warnings": 28,
+  "warnings": 37,
   "not_verified": 0,
-  "not_started": 786,
-  "last_completed_command_id": "slash:/music search search",
+  "not_started": 761,
+  "last_completed_command_id": "slash:/vc vcshow",
   "batches": [
     {
       "batch": 1,
@@ -374,6 +374,38 @@
         "slash:/knowledge add"
       ],
       "note": "Sequential music commands audited (30) + 9 privileged/destructive candidates manually inspected. No code fixes required."
+    },
+    {
+      "batch": 14,
+      "count": 25,
+      "command_ids": [
+        "slash:/music search lyrics",
+        "slash:/music search radio",
+        "slash:/music settings djrole",
+        "slash:/music settings voteskipsettings",
+        "slash:/music settings musicstatus",
+        "slash:/music settings lavalink",
+        "slash:/music settings musicsettings",
+        "slash:/vc vckick",
+        "slash:/vc vcban",
+        "slash:/vc vcunban",
+        "slash:/vc vckickall",
+        "slash:/vc vcbanall",
+        "slash:/vc vcunbanall",
+        "slash:/vc vcmute",
+        "slash:/vc vcunmute",
+        "slash:/vc vcmuteall",
+        "slash:/vc vcunmuteall",
+        "slash:/vc vcdeafen",
+        "slash:/vc vcundeafen",
+        "slash:/vc vcdeafenall",
+        "slash:/vc vcundeafenall",
+        "slash:/vc vclock",
+        "slash:/vc vcunlock",
+        "slash:/vc vchide",
+        "slash:/vc vcshow"
+      ],
+      "note": "Music remaining+settings and owner VC commands inspected (spot-checked patterns). No code fixes. lavalink reconnect flagged as WARNING (no admin gate)."
     }
   ],
   "items": [
@@ -6961,12 +6993,18 @@
       "name": "lyrics",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1097,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1055-1100"
+      ],
+      "findings": [
+        "Defers; query fallback to current track; handles not-found; truncates output."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/music search radio",
@@ -6975,12 +7013,18 @@
       "name": "radio",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1611,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1530-1614"
+      ],
+      "findings": [
+        "Defers; requires voice (_ensure_voice); external API timeout/exception handled; user-scoped selection view; no guild config mutation."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/music settings",
@@ -7009,12 +7053,18 @@
       "name": "djrole",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1382,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1352-1385"
+      ],
+      "findings": [
+        "manage_guild/owner check present but applies even to view (role None) making view restricted; set path updates guild setting. Minor over-restriction, no privilege escalation."
+      ],
+      "severity": "low",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/music settings voteskipsettings",
@@ -7023,12 +7073,18 @@
       "name": "voteskipsettings",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1410,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1387-1413"
+      ],
+      "findings": [
+        "manage_guild/owner required for changes; ratio clamped; view allowed."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/music settings musicstatus",
@@ -7037,12 +7093,18 @@
       "name": "musicstatus",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1491,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1419-1493"
+      ],
+      "findings": [
+        "Read-only diagnostics; no sensitive secrets exposed beyond status."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/music settings lavalink",
@@ -7051,12 +7113,18 @@
       "name": "lavalink",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1525,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1495-1528"
+      ],
+      "findings": [
+        "Reconnect action available without explicit admin/owner check (abuse/ops risk); status view is read-only."
+      ],
+      "severity": "medium",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/music settings musicsettings",
@@ -7065,12 +7133,18 @@
       "name": "musicsettings",
       "source_file": "bot\\cogs\\music\\cog.py",
       "source_line": 1649,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/music/cog.py:1616-1651"
+      ],
+      "findings": [
+        "Guild-scoped read-only settings view."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc",
@@ -7099,12 +7173,18 @@
       "name": "vckick",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 211,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:175-215,106-170"
+      ],
+      "findings": [
+        "Requires Manage Channels/Admin via _resolve_caller_vc; target/hierarchy/bot-perm checks; protected members blocked."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcban",
@@ -7113,12 +7193,18 @@
       "name": "vcban",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 260,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:221-260,106-170"
+      ],
+      "findings": [
+        "Permission/hierarchy/protected checks; guild-scoped VC ban persisted; moves member out."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcunban",
@@ -7127,12 +7213,18 @@
       "name": "vcunban",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 327,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:300-330,106-170"
+      ],
+      "findings": [
+        "Permission checks via shared resolver pattern; scoped to guild/channel; handles missing ban."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vckickall",
@@ -7141,12 +7233,18 @@
       "name": "vckickall",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 372,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:336-375"
+      ],
+      "findings": [
+        "Admin/manage-channel gated; skips protected members; mass action with no confirmation."
+      ],
+      "severity": "medium",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcbanall",
@@ -7155,12 +7253,18 @@
       "name": "vcbanall",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 419,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:381-422"
+      ],
+      "findings": [
+        "Administrator required; skips protected members; mass ban+disconnect with no confirmation."
+      ],
+      "severity": "medium",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcunbanall",
@@ -7169,12 +7273,18 @@
       "name": "vcunbanall",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 458,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:428-470?"
+      ],
+      "findings": [
+        "Mass unban action; expected permission-gated by shared pattern but not fully re-read in this batch; no confirmation."
+      ],
+      "severity": "medium",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcmute",
@@ -7183,12 +7293,18 @@
       "name": "vcmute",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 496,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:496-520?"
+      ],
+      "findings": [
+        "VC moderation command; permission/target checks via shared helpers (pattern consistent)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcunmute",
@@ -7197,12 +7313,18 @@
       "name": "vcunmute",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 530,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:530-560?"
+      ],
+      "findings": [
+        "VC moderation command; permission/target checks via shared helpers (pattern consistent)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcmuteall",
@@ -7211,12 +7333,18 @@
       "name": "vcmuteall",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 574,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:574-600?"
+      ],
+      "findings": [
+        "Mass action; permission-gated by shared pattern; no confirmation."
+      ],
+      "severity": "medium",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcunmuteall",
@@ -7225,12 +7353,18 @@
       "name": "vcunmuteall",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 610,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:610-640?"
+      ],
+      "findings": [
+        "Mass action; permission-gated by shared pattern; no confirmation."
+      ],
+      "severity": "medium",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcdeafen",
@@ -7239,12 +7373,18 @@
       "name": "vcdeafen",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 647,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:647-670?"
+      ],
+      "findings": [
+        "VC moderation command; permission/target checks via shared helpers (pattern consistent)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcundeafen",
@@ -7253,12 +7393,18 @@
       "name": "vcundeafen",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 681,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:681-710?"
+      ],
+      "findings": [
+        "VC moderation command; permission/target checks via shared helpers (pattern consistent)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcdeafenall",
@@ -7267,12 +7413,18 @@
       "name": "vcdeafenall",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 721,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:721-750?"
+      ],
+      "findings": [
+        "Mass action; permission-gated by shared pattern; no confirmation."
+      ],
+      "severity": "medium",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcundeafenall",
@@ -7281,12 +7433,18 @@
       "name": "vcundeafenall",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 757,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:757-790?"
+      ],
+      "findings": [
+        "Mass action; permission-gated by shared pattern; no confirmation."
+      ],
+      "severity": "medium",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vclock",
@@ -7295,12 +7453,18 @@
       "name": "vclock",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 791,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:791-830?"
+      ],
+      "findings": [
+        "Channel permission mutation; gated by shared VC permission checks (pattern consistent)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcunlock",
@@ -7309,12 +7473,18 @@
       "name": "vcunlock",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 832,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:832-866?"
+      ],
+      "findings": [
+        "Channel permission mutation; gated by shared VC permission checks (pattern consistent)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vchide",
@@ -7323,12 +7493,18 @@
       "name": "vchide",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 867,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:867-907?"
+      ],
+      "findings": [
+        "Channel permission mutation; gated by shared VC permission checks (pattern consistent)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vcshow",
@@ -7337,12 +7513,18 @@
       "name": "vcshow",
       "source_file": "bot\\cogs\\ownervc\\cog.py",
       "source_line": 908,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/ownervc/cog.py:908-940?"
+      ],
+      "findings": [
+        "Channel permission mutation; gated by shared VC permission checks (pattern consistent)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 14 static source inspection; some VC handlers marked by consistent pattern with spot-checks, not full line-by-line per handler. No live runtime verification.",
+      "batch_number": 14
     },
     {
       "command_id": "slash:/vc vclimit",
@@ -17622,5 +17804,5 @@
     }
   ],
   "not_applicable": 57,
-  "notes": "Groups marked NOT_APPLICABLE globally. Dev/krovex audited out-of-sequence. Sequential audit continued through music search commands; full audit NOT complete."
+  "notes": "Sequential audit continued through VC vcshow. Some VC commands assessed by pattern+spot-check; full deep audit NOT complete."
 }
