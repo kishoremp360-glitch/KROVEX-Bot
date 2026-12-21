@@ -383,6 +383,9 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
     async def _execute_log(self, ctx: UnifiedContext, member: Optional[discord.Member] = None) -> None:
         if not ctx.guild or not self.bot.economy_repo:
             return
+        if not getattr(getattr(ctx.author, "guild_permissions", None), "administrator", False):
+            await ctx.send_error("Permission Denied", "Administrator required.")
+            return
         user_id = member.id if member else None
         logs = await self.bot.economy_repo.get_transaction_logs(ctx.guild.id, user_id=user_id, limit=10)
 
@@ -430,11 +433,15 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
         if amount < 0:
             await ctx.send_error("Invalid Amount", "Balance cannot be negative.")
             return
+        if destination not in ("wallet", "bank"):
+            await ctx.send_error("Invalid Destination", "Destination must be `wallet` or `bank`.")
+            return
 
+        bal = await self.bot.economy_repo.get_balance(ctx.guild.id, member.id)
         if destination == "bank":
-            await self.bot.economy_repo.set_money(ctx.guild.id, member.id, wallet=0, bank=amount)
+            await self.bot.economy_repo.set_money(ctx.guild.id, member.id, wallet=bal["wallet"], bank=amount)
         else:
-            await self.bot.economy_repo.set_money(ctx.guild.id, member.id, wallet=amount)
+            await self.bot.economy_repo.set_money(ctx.guild.id, member.id, wallet=amount, bank=bal["bank"])
         await ctx.send_success("Balance Set", f"Set {member.mention}'s {destination} balance to **{amount:,}** coins.")
 
     async def _execute_minus(self, ctx: UnifiedContext, member: discord.Member, amount: int, destination: str = "wallet") -> None:
@@ -548,6 +555,7 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
 
     @app_commands.command(name="log", description="Inspect transaction audit logs.")
     @app_commands.describe(member="Filter by member")
+    @app_commands.default_permissions(administrator=True)
     async def slash_log(self, interaction: discord.Interaction, member: Optional[discord.Member] = None) -> None:
         await self._execute_log(UnifiedContext.from_interaction(interaction), member)
 
@@ -642,6 +650,7 @@ class EconomyCog(commands.GroupCog, group_name="eco"):
         await self._execute_toggle(UnifiedContext.from_prefix(ctx))
 
     @commands.command(name="economylog", help="Inspect transaction audit logs.")
+    @commands.has_permissions(administrator=True)
     async def prefix_economylog(self, ctx: commands.Context, member: Optional[discord.Member] = None) -> None:
         await self._execute_log(UnifiedContext.from_prefix(ctx), member)
 

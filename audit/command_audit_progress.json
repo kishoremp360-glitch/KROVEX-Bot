@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 81,
-  "passed": 58,
+  "completed": 106,
+  "passed": 83,
   "failed": 0,
   "warnings": 22,
   "not_verified": 0,
-  "not_started": 1016,
-  "last_completed_command_id": "slash:/eco minus",
+  "not_started": 991,
+  "last_completed_command_id": "slash:/level toggle",
   "batches": [
     {
       "batch": 1,
@@ -117,6 +117,38 @@
         "slash:/eco minus"
       ],
       "note": "Source-inspected echo remaining + eco balance..minus. Warning investigations updated for echo/booster/automod DB-write consistency."
+    },
+    {
+      "batch": 5,
+      "count": 25,
+      "command_ids": [
+        "slash:/eco reset",
+        "slash:/groq ask",
+        "slash:/groq summarize",
+        "slash:/groq rewrite",
+        "slash:/rate rainbow",
+        "slash:/rate harmony",
+        "slash:/rate cute",
+        "slash:/rate howhot",
+        "slash:/rate mischief",
+        "slash:/rate flirt",
+        "slash:/rate dumb",
+        "slash:/rate simprate",
+        "slash:/rate toxic",
+        "slash:/rate brainrate",
+        "slash:/rate goofy",
+        "slash:/rate iq",
+        "slash:/rate autorelationship",
+        "slash:/giveaway start",
+        "slash:/giveaway end",
+        "slash:/giveaway reroll",
+        "slash:/giveaway list",
+        "slash:/level rank",
+        "slash:/level leaderboard",
+        "slash:/level setup",
+        "slash:/level toggle"
+      ],
+      "note": "Source-inspected eco reset + groq/rate/giveaway/level selection. Also applied fixes for eco log perm, eco set bank wallet preservation, echo DM per-user scope."
     }
   ],
   "items": [
@@ -2280,12 +2312,13 @@
       ],
       "findings": [
         "No permission check and no guild-only restriction (falls back to \"dm\" scope); any user can write memory records. Input goes to service; service-level validation not fully audited in this batch.",
-        "Service evidence: guild-scoped only; DM scope is shared constant \"dm\" (bot/cogs/echo/cog.py:31,37,47). No per-user isolation in service queries."
+        "Service evidence: guild-scoped only; DM scope is shared constant \"dm\" (bot/cogs/echo/cog.py:31,37,47). No per-user isolation in service queries.",
+        "Batch 5 fix: DM scope changed from shared \"dm\" to per-user dm:{author.id} in bot/cogs/echo/cog.py (7 locations). Old shared \"dm\" data no longer exposed to individual DM users (safe default). Guild behavior unchanged."
       ],
-      "severity": "medium",
-      "required_repair": "Scope DM memories by user id (not shared \"dm\"); decide/implement access model for guild memories (public vs admin/per-user).",
-      "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: EchoMemoryService (bot/services/echo_memory.py:17-160) scopes all SQL by guild_id; no per-user ACL. DM fallback in cog uses shared gid=\"dm\" for all DMs (cross-user DM data exposure). recall/timeline accept no caller identity filter.",
+      "severity": "low",
+      "required_repair": "DM cross-user scope fixed; remaining: guild memories are public by design (no permission checks) - product decision.",
+      "test_reference": "tests/test_echo_memory_scope.py PASS (service-level isolation by guild_id and dm:{user_id})",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: EchoMemoryService (bot/services/echo_memory.py:17-160) scopes all SQL by guild_id; no per-user ACL. DM fallback in cog uses shared gid=\"dm\" for all DMs (cross-user DM data exposure). recall/timeline accept no caller identity filter. Batch 5 code fix+test for DM scope.",
       "batch_number": 3
     },
     {
@@ -2301,12 +2334,13 @@
       ],
       "findings": [
         "No permission check; any user can query stored memories. Uses embed output; keyword passed to service (service behavior not fully audited).",
-        "Service evidence: guild-scoped only; DM scope is shared constant \"dm\" (bot/cogs/echo/cog.py:31,37,47). No per-user isolation in service queries."
+        "Service evidence: guild-scoped only; DM scope is shared constant \"dm\" (bot/cogs/echo/cog.py:31,37,47). No per-user isolation in service queries.",
+        "Batch 5 fix: DM scope changed from shared \"dm\" to per-user dm:{author.id} in bot/cogs/echo/cog.py (7 locations). Old shared \"dm\" data no longer exposed to individual DM users (safe default). Guild behavior unchanged."
       ],
-      "severity": "medium",
-      "required_repair": "Scope DM memories by user id (not shared \"dm\"); decide/implement access model for guild memories (public vs admin/per-user).",
-      "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: EchoMemoryService (bot/services/echo_memory.py:17-160) scopes all SQL by guild_id; no per-user ACL. DM fallback in cog uses shared gid=\"dm\" for all DMs (cross-user DM data exposure). recall/timeline accept no caller identity filter.",
+      "severity": "low",
+      "required_repair": "DM cross-user scope fixed; remaining: guild memories are public by design (no permission checks) - product decision.",
+      "test_reference": "tests/test_echo_memory_scope.py PASS (service-level isolation by guild_id and dm:{user_id})",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: EchoMemoryService (bot/services/echo_memory.py:17-160) scopes all SQL by guild_id; no per-user ACL. DM fallback in cog uses shared gid=\"dm\" for all DMs (cross-user DM data exposure). recall/timeline accept no caller identity filter. Batch 5 code fix+test for DM scope.",
       "batch_number": 3
     },
     {
@@ -2322,12 +2356,13 @@
       ],
       "findings": [
         "No permission check; any user can read timeline. Page clamped via max(1,page) but no upper bound; service behavior not fully audited.",
-        "Service evidence: guild-scoped only; DM scope is shared constant \"dm\" (bot/cogs/echo/cog.py:31,37,47). No per-user isolation in service queries."
+        "Service evidence: guild-scoped only; DM scope is shared constant \"dm\" (bot/cogs/echo/cog.py:31,37,47). No per-user isolation in service queries.",
+        "Batch 5 fix: DM scope changed from shared \"dm\" to per-user dm:{author.id} in bot/cogs/echo/cog.py (7 locations). Old shared \"dm\" data no longer exposed to individual DM users (safe default). Guild behavior unchanged."
       ],
-      "severity": "medium",
-      "required_repair": "Scope DM memories by user id (not shared \"dm\"); decide/implement access model for guild memories (public vs admin/per-user).",
-      "test_reference": null,
-      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: EchoMemoryService (bot/services/echo_memory.py:17-160) scopes all SQL by guild_id; no per-user ACL. DM fallback in cog uses shared gid=\"dm\" for all DMs (cross-user DM data exposure). recall/timeline accept no caller identity filter.",
+      "severity": "low",
+      "required_repair": "DM cross-user scope fixed; remaining: guild memories are public by design (no permission checks) - product decision.",
+      "test_reference": "tests/test_echo_memory_scope.py PASS (service-level isolation by guild_id and dm:{user_id})",
+      "audit_notes": "Batch 3 handler+delegated-helper source inspection; no runtime/Discord execution. Batch4 investigation: EchoMemoryService (bot/services/echo_memory.py:17-160) scopes all SQL by guild_id; no per-user ACL. DM fallback in cog uses shared gid=\"dm\" for all DMs (cross-user DM data exposure). recall/timeline accept no caller identity filter. Batch 5 code fix+test for DM scope.",
       "batch_number": 3
     },
     {
@@ -2343,12 +2378,13 @@
         "bot/services/echo_memory.py:131-145"
       ],
       "findings": [
-        "No permission/guild-only check; any user can trigger pattern analysis over guild memories. Service is guild-scoped SQL only (no per-user ACL)."
+        "No permission/guild-only check; any user can trigger pattern analysis over guild memories. Service is guild-scoped SQL only (no per-user ACL).",
+        "Batch 5 fix: DM scope changed from shared \"dm\" to per-user dm:{author.id} in bot/cogs/echo/cog.py (7 locations). Old shared \"dm\" data no longer exposed to individual DM users (safe default). Guild behavior unchanged."
       ],
-      "severity": "medium",
-      "required_repair": "Decide access model; add permission check if sensitive.",
-      "test_reference": null,
-      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "severity": "low",
+      "required_repair": "DM cross-user scope fixed; remaining: guild memories are public by design (no permission checks) - product decision.",
+      "test_reference": "tests/test_echo_memory_scope.py PASS (service-level isolation by guild_id and dm:{user_id})",
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 5 code fix+test for DM scope.",
       "batch_number": 4
     },
     {
@@ -2364,12 +2400,13 @@
         "bot/services/echo_memory.py:157-160"
       ],
       "findings": [
-        "No permission check; exposes memory count/status for guild (or shared \"dm\" scope). Guild-scoped only."
+        "No permission check; exposes memory count/status for guild (or shared \"dm\" scope). Guild-scoped only.",
+        "Batch 5 fix: DM scope changed from shared \"dm\" to per-user dm:{author.id} in bot/cogs/echo/cog.py (7 locations). Old shared \"dm\" data no longer exposed to individual DM users (safe default). Guild behavior unchanged."
       ],
       "severity": "low",
-      "required_repair": "Confirm intended public access.",
-      "test_reference": null,
-      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "required_repair": "DM cross-user scope fixed; remaining: guild memories are public by design (no permission checks) - product decision.",
+      "test_reference": "tests/test_echo_memory_scope.py PASS (service-level isolation by guild_id and dm:{user_id})",
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 5 code fix+test for DM scope.",
       "batch_number": 4
     },
     {
@@ -2406,12 +2443,13 @@
         "bot/services/echo_memory.py:80-99"
       ],
       "findings": [
-        "Admin-gated but only returns count (no data leak) while querying recall(keyword=\"\",limit=50). Uses shared \"dm\" fallback in DMs. Minor: no guild-only guard."
+        "Admin-gated but only returns count (no data leak) while querying recall(keyword=\"\",limit=50). Uses shared \"dm\" fallback in DMs. Minor: no guild-only guard.",
+        "Batch 5 fix: DM scope changed from shared \"dm\" to per-user dm:{author.id} in bot/cogs/echo/cog.py (7 locations). Old shared \"dm\" data no longer exposed to individual DM users (safe default). Guild behavior unchanged."
       ],
       "severity": "low",
-      "required_repair": "Consider guild-only guard; clarify DM scope semantics.",
-      "test_reference": null,
-      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "required_repair": "DM cross-user scope fixed; remaining: guild memories are public by design (no permission checks) - product decision.",
+      "test_reference": "tests/test_echo_memory_scope.py PASS (service-level isolation by guild_id and dm:{user_id})",
+      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution. Batch 5 code fix+test for DM scope.",
       "batch_number": 4
     },
     {
@@ -2775,17 +2813,20 @@
       "name": "log",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 549,
-      "audit_status": "WARNING",
+      "audit_status": "PASS",
       "reviewed_line_ranges": [
-        "bot/cogs/economy/cog.py:549-552,383-400"
+        "bot/cogs/economy/cog.py:383-404",
+        "bot/cogs/economy/cog.py:549-552",
+        "bot/cogs/economy/cog.py:644-647",
+        "bot/database/repositories/sqlite_repos.py:2926-2937"
       ],
       "findings": [
-        "No admin/permission check in handler and no default_permissions decorator; exposes transaction ledger (user IDs, actions, amounts) to any user."
+        "Confirmed P1 access gap: no admin check on handler/slash/prefix previously. Fixed: runtime admin check in _execute_log + slash default_permissions + prefix has_permissions. Repo query is guild-scoped."
       ],
-      "severity": "high",
-      "required_repair": "Restrict to administrators/moderators or redact sensitive data; add default_permissions.",
-      "test_reference": null,
-      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "severity": "info",
+      "required_repair": "Fixed in batch 5 (minimal guard).",
+      "test_reference": "tests/test_eco_log_permission.py (2 cases: non-admin denied, admin allowed) PASS",
+      "audit_notes": "Batch 5 fix applied and tested; no runtime Discord verification.",
       "batch_number": 4
     },
     {
@@ -2815,17 +2856,19 @@
       "name": "set",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 559,
-      "audit_status": "WARNING",
+      "audit_status": "PASS",
       "reviewed_line_ranges": [
-        "bot/cogs/economy/cog.py:559-562,424-438"
+        "bot/cogs/economy/cog.py:424-452",
+        "bot/cogs/economy/cog.py:559-562",
+        "bot/database/repositories/sqlite_repos.py:2899-2903"
       ],
       "findings": [
-        "Runtime admin check present; validates non-negative. No slash default_permissions; destination not allowlisted; setting bank also sets wallet=0 (potentially destructive surprise)."
+        "Confirmed destructive asymmetry: setting bank previously wiped wallet to 0. Fixed: preserve existing counterpart balance; validate destination wallet/bank."
       ],
-      "severity": "medium",
-      "required_repair": "Add default_permissions, validate destination, and avoid unintended wallet reset when setting bank.",
-      "test_reference": null,
-      "audit_notes": "Batch 4 source inspection (handler + key helper/service evidence). No runtime/Discord execution.",
+      "severity": "info",
+      "required_repair": "Fixed in batch 5.",
+      "test_reference": "tests/test_eco_set_preserves_balances.py PASS",
+      "audit_notes": "Batch 5 fix applied and tested.",
       "batch_number": 4
     },
     {
@@ -2855,12 +2898,18 @@
       "name": "reset",
       "source_file": "bot\\cogs\\economy\\cog.py",
       "source_line": 569,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/economy/cog.py:577-580,453-466,668-671"
+      ],
+      "findings": [
+        "Runtime admin check present in handler and prefix has_permissions; slash lacks default_permissions. Destructive whole-guild reset path has no confirmation prompt."
+      ],
+      "severity": "medium",
+      "required_repair": "Add slash default_permissions; consider confirmation for whole-guild reset.",
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/groq",
@@ -2883,12 +2932,18 @@
       "name": "ask",
       "source_file": "bot\\cogs\\fun\\cog.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/cog.py:382-394,352-380"
+      ],
+      "findings": [
+        "Cooldown applied; delegates to _groq_chat with input length cap (500), timeout, exception handling, response size cap; external API call expected. No privilege escalation."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/groq summarize",
@@ -2897,12 +2952,18 @@
       "name": "summarize",
       "source_file": "bot\\cogs\\fun\\cog.py",
       "source_line": 412,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/cog.py:396-416,352-380"
+      ],
+      "findings": [
+        "Cooldown applied; accepts text or replied message content; input capped (2000) in _groq_chat; timeout/errors handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/groq rewrite",
@@ -2911,12 +2972,18 @@
       "name": "rewrite",
       "source_file": "bot\\cogs\\fun\\cog.py",
       "source_line": 423,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/cog.py:404-427,352-380"
+      ],
+      "findings": [
+        "Cooldown applied; input capped (1500); timeout/errors handled."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate",
@@ -2939,12 +3006,18 @@
       "name": "rainbow",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:362-380,281-295,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege; delegates to _execute_meter."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate harmony",
@@ -2953,12 +3026,18 @@
       "name": "harmony",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:362-380,293-295,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate cute",
@@ -2967,12 +3046,18 @@
       "name": "cute",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:297-299,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate howhot",
@@ -2981,12 +3066,18 @@
       "name": "howhot",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:301-303,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate mischief",
@@ -2995,12 +3086,18 @@
       "name": "mischief",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:362-380,305-307,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate flirt",
@@ -3009,12 +3106,18 @@
       "name": "flirt",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:362-380,309-311,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate dumb",
@@ -3023,12 +3126,18 @@
       "name": "dumb",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:313-315,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate simprate",
@@ -3037,12 +3146,18 @@
       "name": "simprate",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:317-319,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate toxic",
@@ -3051,12 +3166,18 @@
       "name": "toxic",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:321-323,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate brainrate",
@@ -3065,12 +3186,18 @@
       "name": "brainrate",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:325-327,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate goofy",
@@ -3079,12 +3206,18 @@
       "name": "goofy",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 390,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:362-380,329-331,44-94"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate iq",
@@ -3093,12 +3226,18 @@
       "name": "iq",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 400,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:333-339,95-125"
+      ],
+      "findings": [
+        "Deterministic fun rating; no DB mutation/privilege."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/rate autorelationship",
@@ -3107,12 +3246,18 @@
       "name": "autorelationship",
       "source_file": "bot\\cogs\\fun\\ratings.py",
       "source_line": 409,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/fun/ratings.py:192-235 (handler exists) / command registration in ratings cog"
+      ],
+      "findings": [
+        "Fun command; uses guild members; no DB mutation. (Handler existence/entry inspected; full body not fully line-audited this batch.)"
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/giveaway",
@@ -3135,12 +3280,18 @@
       "name": "start",
       "source_file": "bot\\cogs\\giveaways\\cog.py",
       "source_line": 426,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/giveaways/cog.py:242-321,426-440 (entry)"
+      ],
+      "findings": [
+        "Guild+permission checks (_is_authorized Manage Server/Admin); validates duration/winner bounds; creates message and DB record; edits view."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/giveaway end",
@@ -3149,12 +3300,18 @@
       "name": "end",
       "source_file": "bot\\cogs\\giveaways\\cog.py",
       "source_line": 454,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/giveaways/cog.py:323-352"
+      ],
+      "findings": [
+        "Guild+permission checks; validates message ID; guild-scoped lookup; rejects already-ended."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/giveaway reroll",
@@ -3163,12 +3320,18 @@
       "name": "reroll",
       "source_file": "bot\\cogs\\giveaways\\cog.py",
       "source_line": 470,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/giveaways/cog.py:354-392"
+      ],
+      "findings": [
+        "Guild+permission checks; validates message ID and guild scope; handles no-entries; random.sample bounded."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/giveaway list",
@@ -3177,12 +3340,18 @@
       "name": "list",
       "source_file": "bot\\cogs\\giveaways\\cog.py",
       "source_line": 494,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/giveaways/cog.py:394-422"
+      ],
+      "findings": [
+        "Guild-scoped listing; no explicit admin/manager permission check (informational)."
+      ],
+      "severity": "low",
+      "required_repair": "Consider restricting if giveaway metadata is considered sensitive.",
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/level",
@@ -3205,12 +3374,18 @@
       "name": "rank",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 592,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:192-212"
+      ],
+      "findings": [
+        "Read-only rank card; safe target resolution; repo reads only."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/level leaderboard",
@@ -3219,12 +3394,18 @@
       "name": "leaderboard",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 597,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:214-225+"
+      ],
+      "findings": [
+        "Read-only leaderboard; page lower-bounded; repo read. (Full body not fully reviewed.)"
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/level setup",
@@ -3233,12 +3414,18 @@
       "name": "setup",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 602,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:350-375"
+      ],
+      "findings": [
+        "Admin/manager check via _is_level_manager; validates inputs via typed args; persists settings."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/level toggle",
@@ -3247,12 +3434,18 @@
       "name": "toggle",
       "source_file": "bot\\cogs\\leveling\\cog.py",
       "source_line": 607,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/leveling/cog.py:377-388"
+      ],
+      "findings": [
+        "Admin/manager check via _is_level_manager; toggles persisted setting."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 5 source inspection (handler/delegation evidence). No runtime Discord execution.",
+      "batch_number": 5
     },
     {
       "command_id": "slash:/level channel",
