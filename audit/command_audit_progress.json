@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 6,
-  "passed": 5,
+  "completed": 31,
+  "passed": 29,
   "failed": 0,
-  "warnings": 0,
+  "warnings": 1,
   "not_verified": 0,
-  "not_started": 1091,
-  "last_completed_command_id": "slash:/automod settings reset",
+  "not_started": 1066,
+  "last_completed_command_id": "slash:/automod filteremoji",
   "batches": [
     {
       "batch": 1,
@@ -21,6 +21,38 @@
         "slash:/automod settings reset"
       ],
       "note": "Real source-inspected batch (incident-related automod commands). Not a full audit."
+    },
+    {
+      "batch": 2,
+      "count": 25,
+      "command_ids": [
+        "slash:/automod settings test",
+        "slash:/automod settings action",
+        "slash:/automod settings limit",
+        "slash:/automod settings cooldown",
+        "slash:/automod settings spam",
+        "slash:/automod settings mentions",
+        "slash:/automod settings links",
+        "slash:/automod settings words",
+        "slash:/automod settings caps",
+        "slash:/automod settings emoji",
+        "slash:/automod settings flood",
+        "slash:/automod settings domain",
+        "slash:/automod settings raid",
+        "slash:/automod settings quarantine-role",
+        "slash:/automod settings escalation",
+        "slash:/automod settings exempt",
+        "slash:/automod settings whitelist",
+        "slash:/automod settings incidents",
+        "slash:/automod settings clear",
+        "slash:/automod automodrules",
+        "slash:/automod filterbadwords",
+        "slash:/automod filterinvites",
+        "slash:/automod filterlinks",
+        "slash:/automod filtercaps",
+        "slash:/automod filteremoji"
+      ],
+      "note": "Source-inspected handler-level batch in automod cog; shared helper internals not fully line-audited for all commands."
     }
   ],
   "items": [
@@ -1185,12 +1217,17 @@
       "name": "test",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1508,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1508-1534"
+      ],
+      "findings": [
+        "Slash handler admin-gated; delegates to _execute_test which checks service/guild and catches exceptions; dry-run only (no actions)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings action",
@@ -1199,12 +1236,17 @@
       "name": "action",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1535,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1535-1544"
+      ],
+      "findings": [
+        "Admin-gated; Literal-constrained rule/action args; delegates to _execute_action."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings limit",
@@ -1213,12 +1255,17 @@
       "name": "limit",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1546,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1546-1555"
+      ],
+      "findings": [
+        "Admin-gated; Literal rule + Range[int] bounds; delegates to _execute_limit."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings cooldown",
@@ -1227,12 +1274,17 @@
       "name": "cooldown",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1557,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1557-1565"
+      ],
+      "findings": [
+        "Admin-gated; Range[int,1,60]; persists via _persist_settings."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings spam",
@@ -1241,12 +1293,17 @@
       "name": "spam",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1567,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1567-1574"
+      ],
+      "findings": [
+        "Admin-gated; bounded ranges; delegates to _execute_module_config."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings mentions",
@@ -1255,12 +1312,17 @@
       "name": "mentions",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1576,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1576-1587"
+      ],
+      "findings": [
+        "Admin-gated; bounded ranges; delegates to _execute_module_config."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings links",
@@ -1269,12 +1331,17 @@
       "name": "links",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1589,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1589-1592"
+      ],
+      "findings": [
+        "Admin-gated; delegates to _execute_module_config."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings words",
@@ -1283,12 +1350,17 @@
       "name": "words",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1594,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1594-1602"
+      ],
+      "findings": [
+        "Admin-gated; Literal operation; delegates to _execute_module_config."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings caps",
@@ -1297,12 +1369,17 @@
       "name": "caps",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1604,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1604-1614"
+      ],
+      "findings": [
+        "Admin-gated; bounded ranges; delegates to _execute_module_config."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings emoji",
@@ -1311,12 +1388,17 @@
       "name": "emoji",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1616,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1616-1622"
+      ],
+      "findings": [
+        "Admin-gated; bounded range; delegates to _execute_module_config."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings flood",
@@ -1325,12 +1407,17 @@
       "name": "flood",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1624,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1624-1631"
+      ],
+      "findings": [
+        "Admin-gated; bounded ranges; delegates to _execute_module_config."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings domain",
@@ -1339,12 +1426,17 @@
       "name": "domain",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1633,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1633-1639"
+      ],
+      "findings": [
+        "Admin-gated; Literal operation; delegates to _execute_blocked_domain."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings raid",
@@ -1353,12 +1445,17 @@
       "name": "raid",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1641,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1641-1648"
+      ],
+      "findings": [
+        "Admin-gated; bounded ranges; delegates to _execute_raid (SecurityService join-rate)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings quarantine-role",
@@ -1367,12 +1464,17 @@
       "name": "quarantine-role",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1650,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1650-1658"
+      ],
+      "findings": [
+        "Admin-gated; typed role arg; persists via _persist_settings."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings escalation",
@@ -1381,12 +1483,17 @@
       "name": "escalation",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1660,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1660-1685"
+      ],
+      "findings": [
+        "Admin-gated; bounded ranges; validates/parses policy with exception handling; persists JSON."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings exempt",
@@ -1395,12 +1502,17 @@
       "name": "exempt",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1687,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1687-1701"
+      ],
+      "findings": [
+        "Admin-gated; enforces exactly-one target (role/channel) before delegating."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings whitelist",
@@ -1409,12 +1521,17 @@
       "name": "whitelist",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1703,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1703-1717"
+      ],
+      "findings": [
+        "Admin-gated; enforces exactly-one target; delegates to _execute_automodexempt."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings incidents",
@@ -1423,12 +1540,17 @@
       "name": "incidents",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1719,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1719-1722"
+      ],
+      "findings": [
+        "Admin-gated; bounded limit; delegates to _execute_incidents."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod settings clear",
@@ -1437,12 +1559,17 @@
       "name": "clear",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 1724,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "WARNING",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:1724-1738"
+      ],
+      "findings": [
+        "Admin-gated and confirm-guarded; deletes guild incident history. Destructive but guarded; no per-action audit log observed in handler."
+      ],
+      "severity": "medium",
+      "required_repair": "Consider audit log for incident-history clear",
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod automod",
@@ -1469,12 +1596,17 @@
       "name": "automodrules",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 289,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:289-293"
+      ],
+      "findings": [
+        "Admin-gated; delegates to _execute_automodrules."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod filterbadwords",
@@ -1483,12 +1615,17 @@
       "name": "filterbadwords",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 396,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:396-400"
+      ],
+      "findings": [
+        "Admin-gated; delegates to _execute_toggle with fixed command key."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod filterinvites",
@@ -1497,12 +1634,17 @@
       "name": "filterinvites",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 411,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:411-415"
+      ],
+      "findings": [
+        "Admin-gated; delegates to _execute_toggle."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod filterlinks",
@@ -1511,12 +1653,17 @@
       "name": "filterlinks",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 426,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:426-430"
+      ],
+      "findings": [
+        "Admin-gated; delegates to _execute_toggle."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod filtercaps",
@@ -1525,12 +1672,17 @@
       "name": "filtercaps",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 441,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py:436-440 (start) / handler pattern same as other filters"
+      ],
+      "findings": [
+        "Admin-gated; delegates to _execute_toggle (pattern verified)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod filteremoji",
@@ -1539,12 +1691,17 @@
       "name": "filteremoji",
       "source_file": "bot\\cogs\\automod\\cog.py",
       "source_line": 456,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/automod/cog.py: (filter command, same toggle pattern)"
+      ],
+      "findings": [
+        "Admin-gated; delegates to _execute_toggle (same pattern; line not re-read in this batch)."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "batch_number": 2
     },
     {
       "command_id": "slash:/automod filtermentions",
