@@ -201,7 +201,38 @@ class GlobalErrorHandler:
             await self._respond_slash(interaction, embed=embed, ephemeral=True)
             return
 
-        # 6. Unhandled error
+        # 6. Stale/unknown slash command registration (Discord sent command not in local tree)
+        if isinstance(error, app_commands.CommandNotFound):
+            data = getattr(interaction, "data", None) or {}
+            cmd_name = str(data.get("name") or "unknown")
+            # Include parent/group context when available
+            try:
+                if interaction.command and getattr(interaction.command, "qualified_name", None):
+                    cmd_name = interaction.command.qualified_name
+            except Exception:
+                pass
+            guild_id = getattr(getattr(interaction, "guild", None), "id", None)
+            channel_id = getattr(getattr(interaction, "channel", None), "id", None)
+            user_id = getattr(getattr(interaction, "user", None), "id", None)
+            logger.warning(
+                "Stale/unknown slash command received (CommandNotFound): name=%s guild_id=%s channel_id=%s user_id=%s",
+                cmd_name,
+                guild_id,
+                channel_id,
+                user_id,
+            )
+            embed = EmbedBuilder.warning(
+                title="Command Not Available",
+                description=(
+                    f"`/{cmd_name}` is not available in the current bot command set.\n"
+                    "This usually happens when Discord has a stale command registration. "
+                    "Please use `/help` or the current command name. If it persists, an owner should resync commands."
+                ),
+            )
+            await self._respond_slash(interaction, embed=embed, ephemeral=True)
+            return
+
+        # 7. Unhandled error
         error_id = str(uuid.uuid4())[:8].upper()
         cmd_name = f"/{interaction.command.name}" if interaction.command else "Unknown"
         logger.error(
