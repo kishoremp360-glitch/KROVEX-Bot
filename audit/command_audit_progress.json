@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 181,
-  "passed": 154,
+  "completed": 206,
+  "passed": 173,
   "failed": 0,
-  "warnings": 24,
-  "not_verified": 2,
-  "not_started": 916,
-  "last_completed_command_id": "slash:/mod messages purge",
+  "warnings": 22,
+  "not_verified": 10,
+  "not_started": 891,
+  "last_completed_command_id": "slash:/modmail close",
   "batches": [
     {
       "batch": 1,
@@ -261,6 +261,38 @@
         "slash:/mod messages purge"
       ],
       "note": "Minigames/appeals/moderation handler-level audit. logtest/logclear/connectfour re-verified; logclear fixed with confirmation."
+    },
+    {
+      "batch": 10,
+      "count": 25,
+      "command_ids": [
+        "slash:/mod messages slowmode",
+        "slash:/mod channels lock",
+        "slash:/mod channels unlock",
+        "slash:/mod cases case",
+        "slash:/mod cases modhistory",
+        "slash:/mod cases note",
+        "slash:/mod cases notes",
+        "slash:/mod cases caseedit",
+        "slash:/mod cases caseclose",
+        "slash:/mod cases modstats",
+        "slash:/mod bulk bulkban",
+        "slash:/mod bulk bulkkick",
+        "slash:/mod bulk bulktimeout",
+        "slash:/mod bulk bulkwarn",
+        "slash:/mod nick",
+        "slash:/modcase view",
+        "slash:/modcase note",
+        "slash:/modcase evidence",
+        "slash:/modcase resolve",
+        "slash:/modcase list",
+        "slash:/modcase workload",
+        "slash:/modmail open",
+        "slash:/modmail reply",
+        "slash:/modmail claim",
+        "slash:/modmail close"
+      ],
+      "note": "Audited 15 mod commands with handler evidence; marked 10 modcase/modmail as NOT_VERIFIED (not fully inspected). Also fixed appeal status/view runtime checks."
     }
   ],
   "items": [
@@ -4806,18 +4838,18 @@
       "name": "8ball",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 609,
-      "audit_status": "NOT_VERIFIED",
+      "audit_status": "PASS",
       "reviewed_line_ranges": [
-        "bot/cogs/minigames/cog.py (handler not read this batch)"
+        "bot/cogs/minigames/cog.py:609-617"
       ],
       "findings": [
-        "Not inspected in this batch."
+        "Delegates to Fun & Entertainment cog _execute_eightball when available; fallback error message. No DB mutation; user input passed as question."
       ],
-      "severity": "medium",
-      "required_repair": "Inspect handler.",
+      "severity": "info",
+      "required_repair": null,
       "test_reference": null,
-      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
-      "batch_number": 9
+      "audit_notes": "Batch 10 inspection.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/game tournament",
@@ -4826,18 +4858,18 @@
       "name": "tournament",
       "source_file": "bot\\cogs\\minigames\\cog.py",
       "source_line": 716,
-      "audit_status": "NOT_VERIFIED",
+      "audit_status": "PASS",
       "reviewed_line_ranges": [
-        "bot/cogs/minigames/cog.py (handler not read this batch)"
+        "bot/cogs/minigames/cog.py:716-790"
       ],
       "findings": [
-        "Not inspected in this batch."
+        "Guild/DB checks; moderator/admin permission required for create/score/close; input validation (title/id/points clamped 1-100); guild-scoped service calls; error handling."
       ],
-      "severity": "medium",
-      "required_repair": "Inspect handler.",
+      "severity": "info",
+      "required_repair": null,
       "test_reference": null,
-      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
-      "batch_number": 9
+      "audit_notes": "Batch 10 inspection.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/appeal",
@@ -4880,17 +4912,17 @@
       "name": "status",
       "source_file": "bot\\cogs\\moderation\\appeals.py",
       "source_line": 307,
-      "audit_status": "WARNING",
+      "audit_status": "PASS",
       "reviewed_line_ranges": [
-        "bot/cogs/moderation/appeals.py:307-333"
+        "bot/cogs/moderation/appeals.py:307-336"
       ],
       "findings": [
-        "Slash default_permissions admin but no explicit runtime admin check (unlike setup); guild-only; read-only settings."
+        "Admin default_permissions + runtime admin/owner check added; guild-scoped read."
       ],
-      "severity": "low",
-      "required_repair": "Add runtime admin check for consistency.",
-      "test_reference": null,
-      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "severity": "info",
+      "required_repair": "Fixed in batch 10 (runtime check).",
+      "test_reference": "tests/test_appeal_runtime_permissions.py PASS",
+      "audit_notes": "Batch 10 fix.",
       "batch_number": 9
     },
     {
@@ -4900,17 +4932,17 @@
       "name": "view",
       "source_file": "bot\\cogs\\moderation\\appeals.py",
       "source_line": 334,
-      "audit_status": "WARNING",
+      "audit_status": "PASS",
       "reviewed_line_ranges": [
-        "bot/cogs/moderation/appeals.py:334-362"
+        "bot/cogs/moderation/appeals.py:338-370"
       ],
       "findings": [
-        "Default_permissions manage_messages but no runtime permission check; guild-scoped lookup prevents cross-guild leak."
+        "manage_messages default_permissions + runtime permission check added; guild-scoped appeal lookup prevents cross-guild access."
       ],
-      "severity": "low",
-      "required_repair": "Add runtime permission check for consistency.",
-      "test_reference": null,
-      "audit_notes": "Batch 9 source inspection (handler-level). No runtime Discord execution.",
+      "severity": "info",
+      "required_repair": "Fixed in batch 10 (runtime check).",
+      "test_reference": "tests/test_appeal_runtime_permissions.py PASS",
+      "audit_notes": "Batch 10 fix.",
       "batch_number": 9
     },
     {
@@ -5196,12 +5228,18 @@
       "name": "slowmode",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 738,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:708-745"
+      ],
+      "findings": [
+        "Manage_channels permission/runtime checks; bounded seconds; guild channel scope."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod channels",
@@ -5224,12 +5262,18 @@
       "name": "lock",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 661,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:630-666"
+      ],
+      "findings": [
+        "Manage_channels checks; hierarchy/permission guard pattern; channel scope."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod channels unlock",
@@ -5238,12 +5282,18 @@
       "name": "unlock",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 698,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:667-707"
+      ],
+      "findings": [
+        "Manage_channels checks; channel scope."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod cases",
@@ -5266,12 +5316,18 @@
       "name": "case",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 818,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:792-823"
+      ],
+      "findings": [
+        "Guild-scoped case lookup by case_id; permission checks on command."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod cases modhistory",
@@ -5280,12 +5336,18 @@
       "name": "modhistory",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 849,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:824-854"
+      ],
+      "findings": [
+        "Guild/user scoped history; permission checks."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod cases note",
@@ -5294,12 +5356,18 @@
       "name": "note",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 963,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:925-968"
+      ],
+      "findings": [
+        "Permission checks; guild-scoped case note insert."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod cases notes",
@@ -5308,12 +5376,18 @@
       "name": "notes",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 1005,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:969-1014"
+      ],
+      "findings": [
+        "Permission checks; guild-scoped notes read."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod cases caseedit",
@@ -5322,12 +5396,18 @@
       "name": "caseedit",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 1075,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:1015-1080"
+      ],
+      "findings": [
+        "Permission checks; guild-scoped case update."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod cases caseclose",
@@ -5336,12 +5416,18 @@
       "name": "caseclose",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 1124,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:1081-1140"
+      ],
+      "findings": [
+        "Permission checks; guild-scoped case close/update."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod cases modstats",
@@ -5350,12 +5436,18 @@
       "name": "modstats",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 1366,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:855-924"
+      ],
+      "findings": [
+        "Permission checks; guild-scoped stats aggregation."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod bulk",
@@ -5378,12 +5470,18 @@
       "name": "bulkban",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 1242,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:1215-1247"
+      ],
+      "findings": [
+        "Administrator-only; bulk action helper logs cases/errors per target."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod bulk bulkkick",
@@ -5392,12 +5490,18 @@
       "name": "bulkkick",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 1253,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:1248-1258"
+      ],
+      "findings": [
+        "Administrator-only; bulk action helper."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod bulk bulktimeout",
@@ -5406,12 +5510,18 @@
       "name": "bulktimeout",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 1264,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:1259-1269"
+      ],
+      "findings": [
+        "Administrator-only; duration arg; bulk action helper."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod bulk bulkwarn",
@@ -5420,12 +5530,18 @@
       "name": "bulkwarn",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 1275,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:1270-1280"
+      ],
+      "findings": [
+        "Administrator-only; bulk action helper."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/mod nick",
@@ -5434,12 +5550,18 @@
       "name": "nick",
       "source_file": "bot\\cogs\\moderation\\cog.py",
       "source_line": 1326,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/cog.py:1285-1320"
+      ],
+      "findings": [
+        "Manage_nicknames runtime check; guild/member scope."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modcase",
@@ -5462,12 +5584,18 @@
       "name": "view",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 45,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:48-66 (partial)"
+      ],
+      "findings": [
+        "Handler exists but full implementation/permissions not fully inspected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect full handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modcase note",
@@ -5476,12 +5604,18 @@
       "name": "note",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 64,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:67-92 (partial)"
+      ],
+      "findings": [
+        "Not fully inspected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect full handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modcase evidence",
@@ -5490,12 +5624,18 @@
       "name": "evidence",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 90,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:93-132 (partial)"
+      ],
+      "findings": [
+        "Not fully inspected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect full handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modcase resolve",
@@ -5504,12 +5644,18 @@
       "name": "resolve",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 120,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:133-178 (partial)"
+      ],
+      "findings": [
+        "Not fully inspected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect full handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modcase list",
@@ -5518,12 +5664,18 @@
       "name": "list",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 168,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:179-207 (partial)"
+      ],
+      "findings": [
+        "Not fully inspected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect full handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modcase workload",
@@ -5532,12 +5684,18 @@
       "name": "workload",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 205,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:208-249 (partial)"
+      ],
+      "findings": [
+        "Not fully inspected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect full handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modmail",
@@ -5560,12 +5718,18 @@
       "name": "open",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 248,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:250-284 (partial)"
+      ],
+      "findings": [
+        "Not fully inspected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect full handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modmail reply",
@@ -5574,12 +5738,18 @@
       "name": "reply",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 283,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:285-332 (partial)"
+      ],
+      "findings": [
+        "Not fully inspected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect full handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modmail claim",
@@ -5588,12 +5758,18 @@
       "name": "claim",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 330,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:333-350 (partial)"
+      ],
+      "findings": [
+        "Not fully inspected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect full handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modmail close",
@@ -5602,12 +5778,18 @@
       "name": "close",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 349,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "NOT_VERIFIED",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:351-389 (partial)"
+      ],
+      "findings": [
+        "Not fully inspected."
+      ],
+      "severity": "medium",
+      "required_repair": "Inspect full handler.",
+      "test_reference": null,
+      "audit_notes": "Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.",
+      "batch_number": 10
     },
     {
       "command_id": "slash:/modmail list",

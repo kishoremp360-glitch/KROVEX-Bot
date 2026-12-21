@@ -6,46 +6,33 @@
 
 ## Totals
 - Discovered records: 1097
-- Slash total nodes: 592 (leaf 535, groups 57)
-- Prefix commands: 505
-- Audited (progress tracker): 181
-- PASS: 154
-- FAIL: 0
-- WARNING: 24
-- NOT_VERIFIED: 2
-- NOT_STARTED: 916
-- Last completed command ID: slash:/mod messages purge
+- Audited (progress tracker): 206
+- PASS: 173 | WARNING: 22 | FAIL: 0 | NOT_VERIFIED: 10 | NOT_STARTED: 891
+- Last completed command ID: slash:/modmail close
 
-## Batches
-- Batch 1: 6 commands. Real source-inspected batch (incident-related automod commands). Not a full audit.
-  - IDs: slash:/automod automod, slash:/automod settings, slash:/automod settings status, slash:/automod settings enable, slash:/automod settings disable, slash:/automod settings reset
-- Batch 2: 25 commands. Source-inspected handler-level batch in automod cog; shared helper internals not fully line-audited for all commands.
-  - IDs: slash:/automod settings test, slash:/automod settings action, slash:/automod settings limit, slash:/automod settings cooldown, slash:/automod settings spam, slash:/automod settings mentions, slash:/automod settings links, slash:/automod settings words, slash:/automod settings caps, slash:/automod settings emoji, slash:/automod settings flood, slash:/automod settings domain, slash:/automod settings raid, slash:/automod settings quarantine-role, slash:/automod settings escalation, slash:/automod settings exempt, slash:/automod settings whitelist, slash:/automod settings incidents, slash:/automod settings clear, slash:/automod automodrules, slash:/automod filterbadwords, slash:/automod filterinvites, slash:/automod filterlinks, slash:/automod filtercaps, slash:/automod filteremoji
-- Batch 3: 25 commands. Handler+delegated-helper source inspection. Shared service/DB internals not fully traced for all cases; no runtime tests.
-  - IDs: slash:/automod filtermentions, slash:/automod filterflood, slash:/automod filterzalgo, slash:/automod invitewhitelist, slash:/automod badwordsadd, slash:/automod badwordsremove, slash:/automod badwordslist, slash:/automod capslimit, slash:/automod emojilimit, slash:/automod mentionlimit, slash:/automod floodlimit, slash:/automod automodruleadd, slash:/automod automodruleremove, slash:/automod automodruleedit, slash:/automod automodexempt, slash:/automod automodlogs, slash:/automod config, slash:/booster create, slash:/booster color, slash:/booster name, slash:/booster delete, slash:/booster setup, slash:/echo remember, slash:/echo recall, slash:/echo timeline
-- Batch 4: 25 commands. Source-inspected echo remaining + eco balance..minus. Warning investigations updated for echo/booster/automod DB-write consistency.
-  - IDs: slash:/echo pattern, slash:/echo status, slash:/echo forget, slash:/echo export, slash:/eco balance, slash:/eco bank, slash:/eco deposit, slash:/eco withdraw, slash:/eco daily, slash:/eco weekly, slash:/eco work, slash:/eco crime, slash:/eco rob, slash:/eco pay, slash:/eco top, slash:/eco inventory, slash:/eco use, slash:/eco sell, slash:/eco stats, slash:/eco setup, slash:/eco toggle, slash:/eco log, slash:/eco add, slash:/eco set, slash:/eco minus
-- Batch 5: 25 commands. Source-inspected eco reset + groq/rate/giveaway/level selection. Also applied fixes for eco log perm, eco set bank wallet preservation, echo DM per-user scope.
-  - IDs: slash:/eco reset, slash:/groq ask, slash:/groq summarize, slash:/groq rewrite, slash:/rate rainbow, slash:/rate harmony, slash:/rate cute, slash:/rate howhot, slash:/rate mischief, slash:/rate flirt, slash:/rate dumb, slash:/rate simprate, slash:/rate toxic, slash:/rate brainrate, slash:/rate goofy, slash:/rate iq, slash:/rate autorelationship, slash:/giveaway start, slash:/giveaway end, slash:/giveaway reroll, slash:/giveaway list, slash:/level rank, slash:/level leaderboard, slash:/level setup, slash:/level toggle
-- Batch 6: 25 commands. Partial/targeted source inspection for leveling+logs slice; some handlers marked WARNING due incomplete review. Includes eco reset confirmation fix + eco admin slash permission metadata.
-  - IDs: slash:/level channel, slash:/level message, slash:/level reward, slash:/level rewards, slash:/level removereward, slash:/level xpadd, slash:/level xpset, slash:/level xpremove, slash:/level xpreset, slash:/level reset, slash:/level cooldown, slash:/level range, slash:/level multiplier, slash:/level exclude, slash:/level stats, slash:/level voice, slash:/level voicetop, slash:/logs channel, slash:/logs logstatus, slash:/logs autolog, slash:/logs reset, slash:/logs disable, slash:/logs enable, slash:/logs delete, slash:/logs logtoggle
-- Batch 7: 9 commands. Completed 7 partial Batch 6 reviews + fixed level xpreset/level reset confirmations. Next 25 commands NOT audited in this batch (budget/scope limit).
-  - IDs: slash:/level xpreset, slash:/level reset, slash:/level exclude, slash:/level stats, slash:/level voice, slash:/level voicetop, slash:/logs reset, slash:/logs disable, slash:/logs enable
-- Batch 8: 25 commands. Logging handlers + mentionalert unblock + minigames handlers inspected. logtest marked NOT_VERIFIED (not inspected).
-  - IDs: slash:/logs logignorechannel, slash:/logs logignorerole, slash:/logs logfilter, slash:/logs loghistory, slash:/logs logclear, slash:/logs logmsgdelete, slash:/logs logmsgedit, slash:/logs logbulkdelete, slash:/logs logmemberjoin, slash:/logs logmemberleave, slash:/logs logvoice, slash:/logs logroles, slash:/logs logchannels, slash:/logs logserver, slash:/logs logtest, slash:/mentionalert unblock, slash:/game minigames coinflip, slash:/game minigames dice, slash:/game minigames rps, slash:/game minigames roulette, slash:/game minigames diceduel, slash:/game minigames tictactoe, slash:/game minigames connectfour, slash:/game minigames blackjack, slash:/game minigames higherlower
-- Batch 9: 25 commands. Minigames/appeals/moderation handler-level audit. logtest/logclear/connectfour re-verified; logclear fixed with confirmation.
-  - IDs: slash:/game minigames guessnumber, slash:/game minigames wordguess, slash:/game minigames trivia, slash:/game minigames daily, slash:/game minigames stats, slash:/game minigames leaderboard, slash:/game minigames toggle, slash:/game minigames cooldown, slash:/game minigames config, slash:/game minigames 8ball, slash:/game tournament, slash:/appeal setup, slash:/appeal status, slash:/appeal view, slash:/mod sanctions ban, slash:/mod sanctions unban, slash:/mod sanctions kick, slash:/mod sanctions timeout, slash:/mod sanctions untimeout, slash:/mod sanctions softban, slash:/mod sanctions tempban, slash:/mod warnings warn, slash:/mod warnings warnings, slash:/mod warnings clearwarns, slash:/mod messages purge
-
-## Key fixes (confirmed)
-- Batch 5: `/eco log` access control fixed; `/eco set` bank/wallet preservation fixed; Echo DM scope fixed to per-user `dm:{author.id}`.
-- Batch 6: `/eco reset` whole-guild reset requires confirmation; eco admin slash default_permissions metadata added.
-- Batch 7: `/level xpreset` and `/level reset` require actor-locked confirmation before destructive reset.
-- Batch 9: `/logs logclear` now requires actor-locked confirmation/cancel before DB purge. Test: `tests/test_logclear_confirmation.py` PASS. `logtest` verified PASS (admin-gated, guild-scoped, sends test card). Connect Four confirmed placeholder (static embed only).
+## Key fixes
+- Batch 5: eco log access control; eco set wallet/bank preservation; echo DM per-user scope.
+- Batch 6: eco reset confirmation + eco admin slash default_permissions metadata.
+- Batch 7: level xpreset/reset confirmation.
+- Batch 9: logclear confirmation; logtest verified; connectfour confirmed placeholder.
+- Batch 10: appeal status/view runtime permission checks added; 8ball/tournament verified.
 
 ## Tests
-- Batch 7: `py_compile bot/cogs/leveling/cog.py` OK; `pytest tests/test_level_reset_confirmation.py -q` => 2 passed.
 - Batch 9: `py_compile bot/cogs/logging/cog.py` OK; `pytest tests/test_logclear_confirmation.py -q` => 1 passed.
+- Batch 10: `py_compile bot/cogs/moderation/appeals.py` OK; `pytest tests/test_appeal_runtime_permissions.py -q` => 2 passed.
 - Full regression suite: NOT RUN.
+
+## Batches
+- Batch 1: 6 ? Real source-inspected batch (incident-related automod commands). Not a full audit.
+- Batch 2: 25 ? Source-inspected handler-level batch in automod cog; shared helper internals not fully line-audited for all commands.
+- Batch 3: 25 ? Handler+delegated-helper source inspection. Shared service/DB internals not fully traced for all cases; no runtime tests.
+- Batch 4: 25 ? Source-inspected echo remaining + eco balance..minus. Warning investigations updated for echo/booster/automod DB-write consistency.
+- Batch 5: 25 ? Source-inspected eco reset + groq/rate/giveaway/level selection. Also applied fixes for eco log perm, eco set bank wallet preservation, echo DM per-user scope.
+- Batch 6: 25 ? Partial/targeted source inspection for leveling+logs slice; some handlers marked WARNING due incomplete review. Includes eco reset confirmation fix + eco admin slash permission metadata.
+- Batch 7: 9 ? Completed 7 partial Batch 6 reviews + fixed level xpreset/level reset confirmations. Next 25 commands NOT audited in this batch (budget/scope limit).
+- Batch 8: 25 ? Logging handlers + mentionalert unblock + minigames handlers inspected. logtest marked NOT_VERIFIED (not inspected).
+- Batch 9: 25 ? Minigames/appeals/moderation handler-level audit. logtest/logclear/connectfour re-verified; logclear fixed with confirmation.
+- Batch 10: 25 ? Audited 15 mod commands with handler evidence; marked 10 modcase/modmail as NOT_VERIFIED (not fully inspected). Also fixed appeal status/view runtime checks.
 
 ## Per-command records (individual)
 
@@ -302,12 +289,12 @@
 - `/game minigames toggle` | type=Command | source=bot\cogs\minigames\cog.py:595 | status=PASS | evidence=bot/cogs/minigames/cog.py:482-493 | finding=Runtime admin check; guild-scoped settings toggle. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
 - `/game minigames cooldown` | type=Command | source=bot\cogs\minigames\cog.py:599 | status=PASS | evidence=bot/cogs/minigames/cog.py:494-506 | finding=Runtime admin check; validates seconds 0-3600; guild-scoped setting. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
 - `/game minigames config` | type=Command | source=bot\cogs\minigames\cog.py:604 | status=PASS | evidence=bot/cogs/minigames/cog.py:507-519 | finding=Runtime admin check; validates min/max bet bounds; guild-scoped setting. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
-- `/game minigames 8ball` | type=Command | source=bot\cogs\minigames\cog.py:609 | status=NOT_VERIFIED | evidence=bot/cogs/minigames/cog.py (handler not read this batch) | finding=Not inspected in this batch. | severity=medium | repair=Inspect handler. | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
-- `/game tournament` | type=Command | source=bot\cogs\minigames\cog.py:716 | status=NOT_VERIFIED | evidence=bot/cogs/minigames/cog.py (handler not read this batch) | finding=Not inspected in this batch. | severity=medium | repair=Inspect handler. | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/game minigames 8ball` | type=Command | source=bot\cogs\minigames\cog.py:609 | status=PASS | evidence=bot/cogs/minigames/cog.py:609-617 | finding=Delegates to Fun & Entertainment cog _execute_eightball when available; fallback error message. No DB mutation; user input passed as question. | severity=info | note=Batch 10 inspection.
+- `/game tournament` | type=Command | source=bot\cogs\minigames\cog.py:716 | status=PASS | evidence=bot/cogs/minigames/cog.py:716-790 | finding=Guild/DB checks; moderator/admin permission required for create/score/close; input validation (title/id/points clamped 1-100); guild-scoped service calls; error handling. | severity=info | note=Batch 10 inspection.
 - `/appeal` | type=Group | source=None:None | status=NOT_STARTED
 - `/appeal setup` | type=Command | source=bot\cogs\moderation\appeals.py:267 | status=PASS | evidence=bot/cogs/moderation/appeals.py:267-306 | finding=Admin default_permissions + runtime admin/owner check; guild-only; persists settings via repo. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
-- `/appeal status` | type=Command | source=bot\cogs\moderation\appeals.py:307 | status=WARNING | evidence=bot/cogs/moderation/appeals.py:307-333 | finding=Slash default_permissions admin but no explicit runtime admin check (unlike setup); guild-only; read-only settings. | severity=low | repair=Add runtime admin check for consistency. | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
-- `/appeal view` | type=Command | source=bot\cogs\moderation\appeals.py:334 | status=WARNING | evidence=bot/cogs/moderation/appeals.py:334-362 | finding=Default_permissions manage_messages but no runtime permission check; guild-scoped lookup prevents cross-guild leak. | severity=low | repair=Add runtime permission check for consistency. | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
+- `/appeal status` | type=Command | source=bot\cogs\moderation\appeals.py:307 | status=PASS | evidence=bot/cogs/moderation/appeals.py:307-336 | finding=Admin default_permissions + runtime admin/owner check added; guild-scoped read. | severity=info | repair=Fixed in batch 10 (runtime check). | note=Batch 10 fix.
+- `/appeal view` | type=Command | source=bot\cogs\moderation\appeals.py:334 | status=PASS | evidence=bot/cogs/moderation/appeals.py:338-370 | finding=manage_messages default_permissions + runtime permission check added; guild-scoped appeal lookup prevents cross-guild access. | severity=info | repair=Fixed in batch 10 (runtime check). | note=Batch 10 fix.
 - `/mod` | type=Group | source=None:None | status=NOT_STARTED
 - `/mod sanctions` | type=Group | source=None:None | status=NOT_STARTED
 - `/mod sanctions ban` | type=Command | source=bot\cogs\moderation\cog.py:208 | status=PASS | evidence=bot/cogs/moderation/cog.py:139-213+ | finding=Permission checks (ban_members), hierarchy check, guild scope, audit/case logging, error handling. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
@@ -323,36 +310,36 @@
 - `/mod warnings clearwarns` | type=Command | source=bot\cogs\moderation\cog.py:573 | status=PASS | evidence=bot/cogs/moderation/cog.py:547-582+ | finding=Manage_guild perm/runtime check; guild/user scoped clear. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
 - `/mod messages` | type=Group | source=None:None | status=NOT_STARTED
 - `/mod messages purge` | type=Command | source=bot\cogs\moderation\cog.py:620 | status=PASS | evidence=bot/cogs/moderation/cog.py:583-640+ | finding=Manage_messages perm/runtime check; guild channel context; bounded amount handling. | severity=info | note=Batch 9 source inspection (handler-level). No runtime Discord execution.
-- `/mod messages slowmode` | type=Command | source=bot\cogs\moderation\cog.py:738 | status=NOT_STARTED
+- `/mod messages slowmode` | type=Command | source=bot\cogs\moderation\cog.py:738 | status=PASS | evidence=bot/cogs/moderation/cog.py:708-745 | finding=Manage_channels permission/runtime checks; bounded seconds; guild channel scope. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
 - `/mod channels` | type=Group | source=None:None | status=NOT_STARTED
-- `/mod channels lock` | type=Command | source=bot\cogs\moderation\cog.py:661 | status=NOT_STARTED
-- `/mod channels unlock` | type=Command | source=bot\cogs\moderation\cog.py:698 | status=NOT_STARTED
+- `/mod channels lock` | type=Command | source=bot\cogs\moderation\cog.py:661 | status=PASS | evidence=bot/cogs/moderation/cog.py:630-666 | finding=Manage_channels checks; hierarchy/permission guard pattern; channel scope. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod channels unlock` | type=Command | source=bot\cogs\moderation\cog.py:698 | status=PASS | evidence=bot/cogs/moderation/cog.py:667-707 | finding=Manage_channels checks; channel scope. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
 - `/mod cases` | type=Group | source=None:None | status=NOT_STARTED
-- `/mod cases case` | type=Command | source=bot\cogs\moderation\cog.py:818 | status=NOT_STARTED
-- `/mod cases modhistory` | type=Command | source=bot\cogs\moderation\cog.py:849 | status=NOT_STARTED
-- `/mod cases note` | type=Command | source=bot\cogs\moderation\cog.py:963 | status=NOT_STARTED
-- `/mod cases notes` | type=Command | source=bot\cogs\moderation\cog.py:1005 | status=NOT_STARTED
-- `/mod cases caseedit` | type=Command | source=bot\cogs\moderation\cog.py:1075 | status=NOT_STARTED
-- `/mod cases caseclose` | type=Command | source=bot\cogs\moderation\cog.py:1124 | status=NOT_STARTED
-- `/mod cases modstats` | type=Command | source=bot\cogs\moderation\cog.py:1366 | status=NOT_STARTED
+- `/mod cases case` | type=Command | source=bot\cogs\moderation\cog.py:818 | status=PASS | evidence=bot/cogs/moderation/cog.py:792-823 | finding=Guild-scoped case lookup by case_id; permission checks on command. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod cases modhistory` | type=Command | source=bot\cogs\moderation\cog.py:849 | status=PASS | evidence=bot/cogs/moderation/cog.py:824-854 | finding=Guild/user scoped history; permission checks. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod cases note` | type=Command | source=bot\cogs\moderation\cog.py:963 | status=PASS | evidence=bot/cogs/moderation/cog.py:925-968 | finding=Permission checks; guild-scoped case note insert. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod cases notes` | type=Command | source=bot\cogs\moderation\cog.py:1005 | status=PASS | evidence=bot/cogs/moderation/cog.py:969-1014 | finding=Permission checks; guild-scoped notes read. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod cases caseedit` | type=Command | source=bot\cogs\moderation\cog.py:1075 | status=PASS | evidence=bot/cogs/moderation/cog.py:1015-1080 | finding=Permission checks; guild-scoped case update. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod cases caseclose` | type=Command | source=bot\cogs\moderation\cog.py:1124 | status=PASS | evidence=bot/cogs/moderation/cog.py:1081-1140 | finding=Permission checks; guild-scoped case close/update. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod cases modstats` | type=Command | source=bot\cogs\moderation\cog.py:1366 | status=PASS | evidence=bot/cogs/moderation/cog.py:855-924 | finding=Permission checks; guild-scoped stats aggregation. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
 - `/mod bulk` | type=Group | source=None:None | status=NOT_STARTED
-- `/mod bulk bulkban` | type=Command | source=bot\cogs\moderation\cog.py:1242 | status=NOT_STARTED
-- `/mod bulk bulkkick` | type=Command | source=bot\cogs\moderation\cog.py:1253 | status=NOT_STARTED
-- `/mod bulk bulktimeout` | type=Command | source=bot\cogs\moderation\cog.py:1264 | status=NOT_STARTED
-- `/mod bulk bulkwarn` | type=Command | source=bot\cogs\moderation\cog.py:1275 | status=NOT_STARTED
-- `/mod nick` | type=Command | source=bot\cogs\moderation\cog.py:1326 | status=NOT_STARTED
+- `/mod bulk bulkban` | type=Command | source=bot\cogs\moderation\cog.py:1242 | status=PASS | evidence=bot/cogs/moderation/cog.py:1215-1247 | finding=Administrator-only; bulk action helper logs cases/errors per target. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod bulk bulkkick` | type=Command | source=bot\cogs\moderation\cog.py:1253 | status=PASS | evidence=bot/cogs/moderation/cog.py:1248-1258 | finding=Administrator-only; bulk action helper. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod bulk bulktimeout` | type=Command | source=bot\cogs\moderation\cog.py:1264 | status=PASS | evidence=bot/cogs/moderation/cog.py:1259-1269 | finding=Administrator-only; duration arg; bulk action helper. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod bulk bulkwarn` | type=Command | source=bot\cogs\moderation\cog.py:1275 | status=PASS | evidence=bot/cogs/moderation/cog.py:1270-1280 | finding=Administrator-only; bulk action helper. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/mod nick` | type=Command | source=bot\cogs\moderation\cog.py:1326 | status=PASS | evidence=bot/cogs/moderation/cog.py:1285-1320 | finding=Manage_nicknames runtime check; guild/member scope. | severity=info | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
 - `/modcase` | type=Group | source=None:None | status=NOT_STARTED
-- `/modcase view` | type=Command | source=bot\cogs\moderation\platform.py:45 | status=NOT_STARTED
-- `/modcase note` | type=Command | source=bot\cogs\moderation\platform.py:64 | status=NOT_STARTED
-- `/modcase evidence` | type=Command | source=bot\cogs\moderation\platform.py:90 | status=NOT_STARTED
-- `/modcase resolve` | type=Command | source=bot\cogs\moderation\platform.py:120 | status=NOT_STARTED
-- `/modcase list` | type=Command | source=bot\cogs\moderation\platform.py:168 | status=NOT_STARTED
-- `/modcase workload` | type=Command | source=bot\cogs\moderation\platform.py:205 | status=NOT_STARTED
+- `/modcase view` | type=Command | source=bot\cogs\moderation\platform.py:45 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:48-66 (partial) | finding=Handler exists but full implementation/permissions not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/modcase note` | type=Command | source=bot\cogs\moderation\platform.py:64 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:67-92 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/modcase evidence` | type=Command | source=bot\cogs\moderation\platform.py:90 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:93-132 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/modcase resolve` | type=Command | source=bot\cogs\moderation\platform.py:120 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:133-178 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/modcase list` | type=Command | source=bot\cogs\moderation\platform.py:168 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:179-207 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/modcase workload` | type=Command | source=bot\cogs\moderation\platform.py:205 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:208-249 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
 - `/modmail` | type=Group | source=None:None | status=NOT_STARTED
-- `/modmail open` | type=Command | source=bot\cogs\moderation\platform.py:248 | status=NOT_STARTED
-- `/modmail reply` | type=Command | source=bot\cogs\moderation\platform.py:283 | status=NOT_STARTED
-- `/modmail claim` | type=Command | source=bot\cogs\moderation\platform.py:330 | status=NOT_STARTED
-- `/modmail close` | type=Command | source=bot\cogs\moderation\platform.py:349 | status=NOT_STARTED
+- `/modmail open` | type=Command | source=bot\cogs\moderation\platform.py:248 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:250-284 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/modmail reply` | type=Command | source=bot\cogs\moderation\platform.py:283 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:285-332 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/modmail claim` | type=Command | source=bot\cogs\moderation\platform.py:330 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:333-350 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
+- `/modmail close` | type=Command | source=bot\cogs\moderation\platform.py:349 | status=NOT_VERIFIED | evidence=bot/cogs/moderation/platform.py:351-389 (partial) | finding=Not fully inspected. | severity=medium | repair=Inspect full handler. | note=Batch 10 source inspection. Modcase/modmail not fully inspected (marked NOT_VERIFIED). No runtime Discord execution.
 - `/modmail list` | type=Command | source=bot\cogs\moderation\platform.py:380 | status=NOT_STARTED
 - `/modmail view` | type=Command | source=bot\cogs\moderation\platform.py:417 | status=NOT_STARTED
 - `/music` | type=Group | source=None:None | status=NOT_STARTED

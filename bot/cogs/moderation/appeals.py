@@ -310,6 +310,9 @@ class ModerationAppeals(commands.GroupCog, group_name="appeal", group_descriptio
         if not interaction.guild:
             await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
             return
+        if not interaction.user.guild_permissions.administrator and interaction.user.id != interaction.guild.owner_id:
+            await interaction.response.send_message("Administrator permission required.", ephemeral=True)
+            return
 
         if not hasattr(self.bot, "appeal_repo") or not self.bot.appeal_repo:
             await interaction.response.send_message("Appeal repository unavailable.", ephemeral=True)
@@ -337,6 +340,10 @@ class ModerationAppeals(commands.GroupCog, group_name="appeal", group_descriptio
     async def appeal_view(self, interaction: discord.Interaction, appeal_id: int) -> None:
         if not interaction.guild:
             await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+            return
+        perms = getattr(interaction.user, "guild_permissions", None)
+        if not (perms and (perms.manage_messages or perms.administrator)) and interaction.user.id != interaction.guild.owner_id:
+            await interaction.response.send_message("Manage Messages permission required.", ephemeral=True)
             return
 
         if not hasattr(self.bot, "appeal_repo") or not self.bot.appeal_repo:
