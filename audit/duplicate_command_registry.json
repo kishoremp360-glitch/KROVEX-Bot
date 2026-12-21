@@ -1,0 +1,31 @@
+{
+  "generated_from": "audit/command_inventory.json",
+  "branch": "fix/full-command-audit-and-duplicate-cleanup",
+  "scope": "Phase A static/registry duplicate scan only (no live Discord remote reconciliation)",
+  "summary": {
+    "slash_entries": 592,
+    "prefix_entries": 505,
+    "duplicate_slash_full_paths": [],
+    "duplicate_prefix_names": [],
+    "alias_name_collisions": [],
+    "alias_multi_owner": {},
+    "confirmed_accidental_local_duplicates_removed": [],
+    "potential_duplicates_retained": [
+      {
+        "kind": "prefix_alias_compatibility",
+        "note": "Known historical collisions (bonk/highfive/intelligence) were previously guarded by runtime collision checks in cogs; no inventory name/alias collision detected in current registry.",
+        "evidence": [
+          "bot/cogs/social/interactions.py",
+          "bot/cogs/fun/ratings.py"
+        ]
+      }
+    ],
+    "remote_only_stale_registrations": [
+      {
+        "name": "/status (stale top-level)",
+        "status": "NOT REMOTELY VERIFIED/NOT REMOVED",
+        "note": "Previously observed stale Discord registration causing CommandNotFound; no Discord API access in this session."
+      }
+    ]
+  }
+}

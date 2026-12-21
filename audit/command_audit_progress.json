@@ -1,13 +1,13 @@
 {
   "source_inventory_commit": "843a788",
   "total_commands": 1097,
-  "completed": 206,
-  "passed": 183,
+  "completed": 272,
+  "passed": 193,
   "failed": 0,
   "warnings": 22,
   "not_verified": 0,
-  "not_started": 891,
-  "last_completed_command_id": "slash:/modmail close",
+  "not_started": 825,
+  "last_completed_command_id": "slash:/modmail view",
   "batches": [
     {
       "batch": 1,
@@ -310,6 +310,24 @@
         "slash:/modmail close"
       ],
       "note": "Resolved 10 NOT_VERIFIED modcase/modmail commands with full handler inspection. Next 25 after modmail close NOT audited (budget limit)."
+    },
+    {
+      "batch": 12,
+      "count": 11,
+      "command_ids": [
+        "slash:/modmail list",
+        "slash:/modmail view",
+        "slash:/dev modules",
+        "slash:/dev module-info",
+        "slash:/dev module-health",
+        "slash:/dev integrations",
+        "slash:/dev api-status",
+        "slash:/dev perf",
+        "slash:/dev kb",
+        "slash:/krovex module",
+        "(57 group nodes marked NOT_APPLICABLE)"
+      ],
+      "note": "Resolved modmail list/view; audited dev/krovex commands; added owner gate to 5 dev diagnostics. Marked group nodes NOT_APPLICABLE. Full audit NOT complete."
     }
   ],
   "items": [
@@ -320,12 +338,18 @@
       "name": "admin",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/admin prefix",
@@ -516,12 +540,18 @@
       "name": "dev",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/dev modules",
@@ -530,12 +560,18 @@
       "name": "modules",
       "source_file": "bot\\cogs\\admin\\developer.py",
       "source_line": 30,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/developer.py:30-48"
+      ],
+      "findings": [
+        "Owner-gated developer diagnostic (fixed this session); ephemeral response."
+      ],
+      "severity": "warning",
+      "required_repair": "Added is_bot_owner runtime gate.",
+      "test_reference": null,
+      "audit_notes": "Batch 12 fixed+inspected.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/dev module-info",
@@ -544,12 +580,18 @@
       "name": "module-info",
       "source_file": "bot\\cogs\\admin\\developer.py",
       "source_line": 50,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/developer.py:50-77"
+      ],
+      "findings": [
+        "Owner-gated developer diagnostic (fixed this session); ephemeral response."
+      ],
+      "severity": "warning",
+      "required_repair": "Added is_bot_owner runtime gate.",
+      "test_reference": null,
+      "audit_notes": "Batch 12 fixed+inspected.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/dev module-health",
@@ -558,12 +600,18 @@
       "name": "module-health",
       "source_file": "bot\\cogs\\admin\\developer.py",
       "source_line": 75,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/developer.py:79-111"
+      ],
+      "findings": [
+        "Owner-gated developer diagnostic (fixed this session); ephemeral response."
+      ],
+      "severity": "warning",
+      "required_repair": "Added is_bot_owner runtime gate.",
+      "test_reference": null,
+      "audit_notes": "Batch 12 fixed+inspected.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/dev integrations",
@@ -572,12 +620,18 @@
       "name": "integrations",
       "source_file": "bot\\cogs\\admin\\developer.py",
       "source_line": 105,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/developer.py:113-138"
+      ],
+      "findings": [
+        "Owner-gated developer diagnostic (fixed this session); ephemeral response."
+      ],
+      "severity": "warning",
+      "required_repair": "Added is_bot_owner runtime gate.",
+      "test_reference": null,
+      "audit_notes": "Batch 12 fixed+inspected.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/dev api-status",
@@ -586,12 +640,18 @@
       "name": "api-status",
       "source_file": "bot\\cogs\\admin\\developer.py",
       "source_line": 127,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
-      "required_repair": null,
-      "test_reference": null
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/developer.py:140-160"
+      ],
+      "findings": [
+        "Owner-gated developer diagnostic (fixed this session); ephemeral response."
+      ],
+      "severity": "warning",
+      "required_repair": "Added is_bot_owner runtime gate.",
+      "test_reference": null,
+      "audit_notes": "Batch 12 fixed+inspected.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/dev perf",
@@ -600,12 +660,18 @@
       "name": "perf",
       "source_file": "bot\\cogs\\admin\\developer.py",
       "source_line": 145,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/developer.py:162-185"
+      ],
+      "findings": [
+        "Owner-only runtime check present; ephemeral."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 12 static inspection.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/dev kb",
@@ -614,12 +680,18 @@
       "name": "kb",
       "source_file": "bot\\cogs\\admin\\developer.py",
       "source_line": 166,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/developer.py:187-206"
+      ],
+      "findings": [
+        "Owner flag passed to KB service; ephemeral; query validated."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 12 static inspection (owner-scoped answer path).",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/krovex",
@@ -628,12 +700,18 @@
       "name": "krovex",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/krovex module",
@@ -642,12 +720,18 @@
       "name": "module",
       "source_file": "bot\\cogs\\admin\\developer.py",
       "source_line": 194,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/admin/developer.py:214-256"
+      ],
+      "findings": [
+        "Owner-only runtime check; protected core module; allowlisted registry only."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 12 static inspection.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/intelligence",
@@ -656,12 +740,18 @@
       "name": "intelligence",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/intelligence overview",
@@ -740,12 +830,18 @@
       "name": "memory",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/memory search",
@@ -796,12 +892,18 @@
       "name": "knowledge",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/knowledge search",
@@ -852,12 +954,18 @@
       "name": "ops",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/ops status",
@@ -922,12 +1030,18 @@
       "name": "owner",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/owner panel",
@@ -978,12 +1092,18 @@
       "name": "server",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/server overview",
@@ -1076,12 +1196,18 @@
       "name": "setup",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/setup server",
@@ -1202,12 +1328,18 @@
       "name": "workflow",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/workflow create",
@@ -1356,12 +1488,18 @@
       "name": "automod",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/automod settings",
@@ -1372,14 +1510,16 @@
       "source_line": null,
       "audit_status": "NOT_APPLICABLE",
       "reviewed_line_ranges": [
-        "bot/cogs/automod/cog.py: (group container)"
+        "group container"
       ],
       "findings": [
-        "App command group container; no executable callback reviewed."
+        "Group node; no executable handler."
       ],
       "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/automod settings stats",
@@ -2333,12 +2473,18 @@
       "name": "booster",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/booster create",
@@ -2453,12 +2599,18 @@
       "name": "echo",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/echo remember",
@@ -2620,12 +2772,18 @@
       "name": "eco",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/eco balance",
@@ -3082,12 +3240,18 @@
       "name": "groq",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/groq ask",
@@ -3156,12 +3320,18 @@
       "name": "rate",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/rate rainbow",
@@ -3430,12 +3600,18 @@
       "name": "giveaway",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/giveaway start",
@@ -3524,12 +3700,18 @@
       "name": "level",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/level rank",
@@ -3958,12 +4140,18 @@
       "name": "logs",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/logs channel",
@@ -4433,12 +4621,18 @@
       "name": "mentionalert",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/mentionalert unblock",
@@ -4467,12 +4661,18 @@
       "name": "game",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/game minigames",
@@ -4481,12 +4681,18 @@
       "name": "minigames",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/game minigames coinflip",
@@ -4895,12 +5101,18 @@
       "name": "appeal",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/appeal setup",
@@ -4969,12 +5181,18 @@
       "name": "mod",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/mod sanctions",
@@ -4983,12 +5201,18 @@
       "name": "sanctions",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/mod sanctions ban",
@@ -5137,12 +5361,18 @@
       "name": "warnings",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/mod warnings warn",
@@ -5211,12 +5441,18 @@
       "name": "messages",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/mod messages purge",
@@ -5265,12 +5501,18 @@
       "name": "channels",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/mod channels lock",
@@ -5319,12 +5561,18 @@
       "name": "cases",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/mod cases case",
@@ -5473,12 +5721,18 @@
       "name": "bulk",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/mod bulk bulkban",
@@ -5587,12 +5841,18 @@
       "name": "modcase",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/modcase view",
@@ -5721,12 +5981,18 @@
       "name": "modmail",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/modmail open",
@@ -5815,12 +6081,18 @@
       "name": "list",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 380,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:380-416"
+      ],
+      "findings": [
+        "default_permissions(manage_messages)+runtime _is_mod_staff; guild-scoped; status choice constrained."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 12 static inspection.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/modmail view",
@@ -5829,12 +6101,18 @@
       "name": "view",
       "source_file": "bot\\cogs\\moderation\\platform.py",
       "source_line": 417,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "PASS",
+      "reviewed_line_ranges": [
+        "bot/cogs/moderation/platform.py:417-446"
+      ],
+      "findings": [
+        "Guild-scoped; only staff or thread owner can view; returns thread messages."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Batch 12 static inspection.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/music",
@@ -5843,12 +6121,18 @@
       "name": "music",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/music filter",
@@ -5857,12 +6141,18 @@
       "name": "filter",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/music filter bass",
@@ -5941,12 +6231,18 @@
       "name": "playlist",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/music playlist create",
@@ -6025,12 +6321,18 @@
       "name": "playback",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/music playback play",
@@ -6137,12 +6439,18 @@
       "name": "queue",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/music queue queue",
@@ -6235,12 +6543,18 @@
       "name": "control",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/music control disconnect",
@@ -6333,12 +6647,18 @@
       "name": "search",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/music search search",
@@ -6389,12 +6709,18 @@
       "name": "settings",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/music settings djrole",
@@ -6473,12 +6799,18 @@
       "name": "vc",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/vc vckick",
@@ -6837,12 +7169,18 @@
       "name": "rr",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/rr rrcreate",
@@ -7075,12 +7413,18 @@
       "name": "security",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/security securitystatus",
@@ -7439,12 +7783,18 @@
       "name": "joingate",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/joingate setup",
@@ -7509,12 +7859,18 @@
       "name": "shop",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/shop view",
@@ -7747,12 +8103,18 @@
       "name": "social",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/social profile",
@@ -7957,12 +8319,18 @@
       "name": "interact",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/interact ship",
@@ -8321,12 +8689,18 @@
       "name": "react",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/react blush",
@@ -8615,12 +8989,18 @@
       "name": "soul",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/soul status",
@@ -8811,12 +9191,18 @@
       "name": "starboard",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/starboard setup",
@@ -8867,12 +9253,18 @@
       "name": "ticket",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/ticket setup",
@@ -9231,12 +9623,18 @@
       "name": "uno",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/uno create",
@@ -9301,12 +9699,18 @@
       "name": "util",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/util ping",
@@ -9567,12 +9971,18 @@
       "name": "suggest",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/suggest submit",
@@ -9651,12 +10061,18 @@
       "name": "welcome",
       "source_file": null,
       "source_line": null,
-      "audit_status": "NOT_STARTED",
-      "reviewed_line_ranges": [],
-      "findings": [],
-      "severity": null,
+      "audit_status": "NOT_APPLICABLE",
+      "reviewed_line_ranges": [
+        "group container"
+      ],
+      "findings": [
+        "Group node; no executable handler."
+      ],
+      "severity": "info",
       "required_repair": null,
-      "test_reference": null
+      "test_reference": null,
+      "audit_notes": "Group container only.",
+      "batch_number": 12
     },
     {
       "command_id": "slash:/welcome welcomestatus",
@@ -16924,5 +17340,7 @@
       "required_repair": null,
       "test_reference": null
     }
-  ]
+  ],
+  "not_applicable": 57,
+  "notes": "Groups marked NOT_APPLICABLE globally (non-executable containers). Dev/krovex commands audited out-of-sequence due to risk priority. Sequential next unreviewed executable command after modmail view is /music filter bass (music groups excluded). Full 1097 individual deep audit NOT complete."
 }
